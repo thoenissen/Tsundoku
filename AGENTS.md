@@ -16,8 +16,6 @@ The only exception are the localized UI resources for German (`*.de.resx`).
 
 ## Build, test and format
 
-> The solution is created in the solution structure issue; until then these commands have nothing to run.
-
 ```shell
 dotnet tool restore
 dotnet build -c Release

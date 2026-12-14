@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tsundoku.Shared\Tsundoku.Shared.csproj" />
+  </ItemGroup>
+
+</Project>
