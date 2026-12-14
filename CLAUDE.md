@@ -6,9 +6,35 @@ Everything above is imported from `AGENTS.md`, which holds the repository instru
 
 ## Environment
 
-Claude runs in a Linux cloud sandbox that is fresh on every session. The .NET 11 SDK may be missing; a `SessionStart` hook is responsible for installing it into `$HOME/.dotnet` and restoring the local .NET tools.
+Claude runs in a Linux cloud sandbox that is fresh on every session. The .NET 11 SDK is not pre-installed there.
+
+The `SessionStart` hook in `.claude/settings.json` runs `scripts/setup-cloud-env.sh`, which:
+
+- installs the SDK channel pinned in `global.json` into `$HOME/.dotnet` with `dotnet-install.sh` if no compatible SDK is available,
+- persists `DOTNET_ROOT` and `PATH` for the session through `CLAUDE_ENV_FILE`,
+- runs `dotnet tool restore` when a tool manifest (`.config/dotnet-tools.json` or `dotnet-tools.json`) exists.
+
+The script is idempotent and only downloads the SDK when it is missing. It does nothing outside cloud sessions (`CLAUDE_CODE_REMOTE` is not `true`). If `dotnet` is not found in a session, run `bash scripts/setup-cloud-env.sh` manually and check its output. The script's tests run with `bash scripts/tests/setup-cloud-env.test.sh`.
+
+### Network allowlist
+
+The cloud environment must allow the required hosts below. With **Limited** network access and **Allow package managers** checked, add the ones not covered by the default allowlist under **Allowed domains**:
+
+| Host | Purpose | Required | In default allowlist |
+| --- | --- | --- | --- |
+| `dot.net` | `dotnet-install.sh` | yes | yes |
+| `builds.dotnet.microsoft.com` | `dotnet-install.sh` (redirect target), SDK version lookup and SDK archives | yes | no |
+| `api.nuget.org` | NuGet packages and .NET tools | yes | yes |
+| `aka.ms` | Preferred lookup of the latest SDK in the channel; `dotnet-install.sh` falls back to `builds.dotnet.microsoft.com` | no | no |
+| `ci.dot.net` | Fallback SDK feed | no | no |
+
+### Tests
 
 Docker is not expected to be available in the sandbox, so run only the tests without the `Category=Integration` trait there. Integration tests run in CI.
+
+```shell
+dotnet test -c Release --filter "Category!=Integration"
+```
 
 ## GitHub
 
