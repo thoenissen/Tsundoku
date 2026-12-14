@@ -1,0 +1,83 @@
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+            files: "*.cs *.razor"
+          - language: javascript-typescript
+            build-mode: none
+            files: "*.js *.mjs *.cjs *.jsx *.ts *.mts *.cts *.tsx"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # CodeQL fails when it finds no source code for a language, so the analysis only runs once the
+      # repository contains files of that language.
+      - name: Detect source files
+        id: detect
+        env:
+          LANGUAGE: ${{ matrix.language }}
+          FILES: ${{ matrix.files }}
+        run: |
+          read -ra patterns <<< "$FILES"
+          if [ -n "$(git ls-files -- "${patterns[@]}")" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No $LANGUAGE source files found, skipping the CodeQL analysis."
+          fi
+
+      - name: Setup .NET
+        if: ${{ steps.detect.outputs.found == 'true' && matrix.language == 'csharp' }}
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Initialize CodeQL
+        if: ${{ steps.detect.outputs.found == 'true' }}
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Build
+        if: ${{ steps.detect.outputs.found == 'true' && matrix.build-mode == 'manual' }}
+        run: dotnet build -c Release
+
+      - name: Analyze
+        if: ${{ steps.detect.outputs.found == 'true' }}
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
