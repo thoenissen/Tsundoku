@@ -1,16 +1,19 @@
-Closes #
-
 ## Summary
 
-<!-- What changes and why, in a few bullet points. Do not list locally executed tests; CI reports them. -->
+<!-- What changes, as the user or caller sees it. Two to five sentences or bullets. No process, roles, or tooling. -->
 
--
+## Why
 
-## Checklist
+<!-- The problem or motivation, briefly. -->
 
-- [ ] Code, comments and documentation are in English
-- [ ] Tests added for new behavior (bug fixes reproduce the bug in a test first)
-- [ ] `reihitsu-format` applied and the build is free of warnings
-- [ ] New UI texts exist in `en` and `de`
-- [ ] `docs/concept.md` updated if the change deviates from it
-- [ ] No secrets and no environment-specific information (host names, domains, IP addresses)
+## Linked issues
+
+<!-- Use GitHub-native issue linking, for example: Closes #123 -->
+
+## Review notes
+
+<!-- Only what a reviewer needs: a departure from an issue's text, an adjacent fix taken in, a risk, a trade-off, a migration note. Delete this section when there is nothing. -->
+
+## Follow-up work
+
+<!-- Issues for intentionally deferred work. Delete this section when there is none. -->
