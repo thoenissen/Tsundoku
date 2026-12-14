@@ -332,8 +332,9 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. Co
                             build with warnings as errors, unit + integration tests
   workflows/release.yml     push to main: image → ghcr.io/<owner>/tsundoku:latest + :sha-<short>
                             tag v*: additional :<semver>
-  workflows/codeql.yml
-  dependabot.yml            nuget, github-actions, docker
+  workflows/codeql.yml      PR + push to main + weekly: C# and JavaScript/TypeScript
+                            (a language is skipped while the repository has no files of it)
+  dependabot.yml            nuget, github-actions, docker; weekly, minor/patch updates grouped
   pull_request_template.md  Summary, motivation, linked issues, review notes, follow-up work
 .claude/settings.json       SessionStart hook → scripts/setup-cloud-env.sh
 .config/dotnet-tools.json   reihitsu-format
