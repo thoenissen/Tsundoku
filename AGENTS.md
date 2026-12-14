@@ -36,7 +36,7 @@ dotnet tool run reihitsu-format --check
 - Work on a branch and open a pull request; never push to `main` directly.
 - Do not consider a change complete until all relevant tests pass and the formatter reports no changes.
 - Add tests for every feature and every bug fix. For bug fixes, reproduce the bug in a test first.
-- Keep pull request descriptions concise, link the issue explicitly (for example `Closes #12`) and do not list locally executed tests; CI reports them.
+- Fill in the pull request template (`.github/pull_request_template.md`) and delete optional sections that do not apply. Keep pull request descriptions concise, link the issue explicitly (for example `Closes #12`) and do not list locally executed tests; CI reports them.
 - Source carries no `TODO` comments. Unfinished work becomes a follow-up issue.
 - Source code, comments and identifiers never reference issue or pull request numbers. State the behavior or constraint instead.
 

@@ -334,6 +334,7 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. Co
                             tag v*: additional :<semver>
   workflows/codeql.yml
   dependabot.yml            nuget, github-actions, docker
+  pull_request_template.md  Summary, motivation, linked issues, review notes, follow-up work
 .claude/settings.json       SessionStart hook → scripts/setup-cloud-env.sh
 .config/dotnet-tools.json   reihitsu-format
 docs/                       concept.md, architecture.md, keycloak.md, operations.md, anilist.md
