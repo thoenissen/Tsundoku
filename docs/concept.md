@@ -1,0 +1,430 @@
+# Tsundoku – Project Concept
+
+> **Tsundoku** (積ん読): the Japanese word for acquiring books and letting them pile up unread.
+
+This document is the single source of truth for the scope, architecture and implementation plan of Tsundoku. All GitHub issues reference the sections below.
+
+## Table of Contents
+
+1. [Vision](#1-vision)
+2. [Fixed Constraints](#2-fixed-constraints)
+3. [Architecture](#3-architecture)
+4. [Deployment and Operations](#4-deployment-and-operations)
+5. [Configuration and First-Run Setup](#5-configuration-and-first-run-setup)
+6. [Data Model](#6-data-model)
+7. [Domain Rules](#7-domain-rules)
+8. [Integrations](#8-integrations)
+9. [Offline Support](#9-offline-support)
+10. [User Interface](#10-user-interface)
+11. [Cross-Cutting Concerns](#11-cross-cutting-concerns)
+12. [Repository, CI/CD and Development Workflow](#12-repository-cicd-and-development-workflow)
+13. [Milestones](#13-milestones)
+14. [Backlog](#14-backlog)
+15. [Risks](#15-risks)
+
+---
+
+## 1. Vision
+
+Tsundoku is a self-hosted progressive web app (PWA) for tracking a **shared manga and light novel collection**:
+
+- Every single volume has its own ownership status.
+- Orders (including pre-orders) are linked to the volumes they contain.
+- Reading progress is pulled from **AniList**, separately for every user.
+- Volumes are marked as received by **scanning the barcode** with a phone camera.
+- The app keeps working **offline**, e.g. in a store with poor reception.
+
+Multiple users share **one collection**, but each user has their own reading progress.
+
+## 2. Fixed Constraints
+
+| Area | Decision |
+|---|---|
+| Runtime | .NET 11, Blazor WebAssembly, installable PWA |
+| Database | PostgreSQL (current major version), dedicated instance for the app |
+| Identity | Keycloak (OIDC), operated separately with its own database |
+| Hosting | Docker; TLS is terminated by a reverse proxy |
+| Code style | `Reihitsu.Analyzer` (warnings as errors) and `reihitsu-format` (`Reihitsu.Cli`) |
+| Code language | **English only**: code, comments, commit messages, documentation, issues |
+| UI languages | English (default) and German |
+| License | MIT |
+| Distribution | Docker image on GitHub Container Registry (`ghcr.io/<owner>/tsundoku`) |
+
+## 3. Architecture
+
+```
+┌──────────── Container "tsundoku" (linux/amd64, non-root, port 8080) ────────────┐
+│ Tsundoku.Server (ASP.NET Core, .NET 11)                                          │
+│  ├─ Static hosting of the Blazor WebAssembly PWA + service worker                │
+│  ├─ BFF authentication: OIDC (Keycloak, confidential client) → HttpOnly cookie   │
+│  ├─ Minimal APIs        /api/*        (cookie + anti-CSRF header)                │
+│  ├─ Sync API            /api/sync/*                                              │
+│  ├─ Background services (PeriodicTimer based)                                    │
+│  └─ EF Core (Npgsql) → PostgreSQL                                                │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 3.1 Why this architecture
+
+- **Offline support** requires Blazor WebAssembly; server-side rendering cannot work without a connection.
+- **Backend for Frontend (BFF)**: the OIDC flow runs on the server. The browser only holds an `HttpOnly` cookie, no tokens. Client and API share one origin, so no CORS is needed.
+- **Single container**: one image hosts the client, the API and the background services.
+
+### 3.2 Projects
+
+| Project | Purpose |
+|---|---|
+| `src/Tsundoku.Server` | Host, authentication, minimal APIs, background services. Organized by feature folders (`Features/Series`, `Features/Orders`, `Features/Scan`, ...) |
+| `src/Tsundoku.Client` | Blazor WebAssembly PWA: pages, local store, sync engine, scanner, push |
+| `src/Tsundoku.Shared` | DTOs, enums, validation, shared localization resources (the server also needs them for localized push notifications) |
+| `src/Tsundoku.Data` | Entities, `DbContext`, migrations, versioning interceptor |
+| `tests/Tsundoku.Server.Tests` | xUnit v3, Testcontainers (PostgreSQL), WireMock.Net for external APIs |
+| `tests/Tsundoku.Client.Tests` | bUnit |
+
+## 4. Deployment and Operations
+
+### 4.1 Recommended topology
+
+```
+Internet ─► Reverse proxy (TLS)
+              ├─ app.example.com  ─► tsundoku ──────┐  network: tsundoku-backend
+              │                                      └─► tsundoku-db (PostgreSQL)
+              └─ auth.example.com ─► keycloak ──────┐  network: keycloak-backend
+                                                     └─► keycloak-db (PostgreSQL)
+```
+
+- **Two separate PostgreSQL instances.** The identity database must never share an instance, credentials or network with the application database. A compromise of the application must not expose identity data.
+- Database containers are only attached to their internal backend network and publish no ports.
+- The app talks to Keycloak exclusively via its public URL (`https://auth.example.com`).
+- The Keycloak admin console (`/admin`) should be blocked at the reverse proxy or restricted to the local network.
+- If the reverse proxy or a tunnel/CDN caches responses, `/service-worker*.js` and `/manifest.webmanifest` must bypass the cache, otherwise PWA updates get stuck.
+
+### 4.2 Keycloak
+
+Documented in `docs/keycloak.md`:
+
+- Keycloak behind a proxy: `KC_HOSTNAME=https://auth.example.com`, `KC_PROXY_HEADERS=xforwarded`, `KC_HTTP_ENABLED=true`, `KC_DB=postgres`.
+- Realm `tsundoku`: user registration **disabled**, users are created by an administrator, MFA recommended.
+- Client `tsundoku-web`: confidential, standard flow, PKCE (S256).
+  - Redirect URI: `https://app.example.com/signin-oidc`
+  - Post-logout redirect URI: `https://app.example.com/signout-callback-oidc`
+- No roles: every user who can sign in has full access to the shared collection.
+
+### 4.3 Updates
+
+The release workflow publishes `latest` on every push to `main` and semantic version tags for releases. Updating means pulling the new image and recreating the container. Migrations run automatically on startup.
+
+### 4.4 Backup
+
+Documented in `docs/operations.md`:
+
+- Example script that runs `pg_dump -Fc` for **both** databases via `docker exec`, writes timestamped files and removes old backups (retention).
+- Restore instructions.
+- Backups contain secrets (see [5.3](#53-secrets)) and must be stored in a protected location.
+
+## 5. Configuration and First-Run Setup
+
+### 5.1 Principle
+
+**The container requires exactly one environment variable:**
+
+```
+ConnectionStrings__Database=Host=tsundoku-db;Database=tsundoku;Username=...;Password=...
+```
+
+Everything else is configured inside the app and stored in the database.
+
+| Setting | Source |
+|---|---|
+| Keycloak authority, client ID, client secret | First-run setup wizard |
+| Public base URL | Detected from the first request, confirmed in the setup wizard |
+| AniList API client ID and secret, Google Books API key, time zone | System settings page (`/settings/system`) |
+| VAPID key pair for Web Push | Generated automatically on first start |
+| ASP.NET Core Data Protection keys | Generated automatically, persisted in the database |
+| Forwarded headers | All forwarders are trusted; the container is expected to be reachable only through the reverse proxy |
+| Port | Fixed `8080` |
+| Time zone | App setting, default `Europe/Berlin` |
+
+Standard ASP.NET Core configuration (environment variables, `appsettings.json`) can still override any value, but is never required.
+
+### 5.2 First-run setup wizard
+
+1. On startup, the app checks whether the OIDC settings exist. If not, it runs in **setup mode**: every request is redirected to `/setup`.
+2. The app generates a **one-time setup token** and writes it to the container log. The wizard requires this token, which protects it while no login exists yet.
+3. The administrator enters the Keycloak settings. The wizard validates them by fetching the OIDC discovery document.
+4. On save, the settings are stored and reloaded **without a restart** (database configuration provider with reload token, OIDC options cache invalidation). The app then redirects to the Keycloak login.
+5. **Lock-out recovery:** `docs/operations.md` documents an SQL statement that deletes the OIDC settings. After a restart, setup mode is active again.
+
+### 5.3 Secrets
+
+Secrets stored in the database (OIDC client secret, AniList client secret, AniList user tokens, VAPID private key) are encrypted with ASP.NET Core Data Protection. The application database must be treated as sensitive, and so must its backups.
+
+## 6. Data Model
+
+### 6.1 Common fields
+
+Every synchronized entity has:
+
+| Field | Purpose |
+|---|---|
+| `Id` | UUID v7; can be generated by the client (offline creation) |
+| `Version` | Incremented on every change (optimistic concurrency) |
+| `ChangeSequence` | Global monotonic number from a PostgreSQL sequence, used as sync cursor |
+| `UpdatedAt`, `UpdatedBy` | Audit |
+| `IsDeleted` | Soft delete (tombstone), required to propagate deletions to clients |
+
+`Version`, `ChangeSequence` and the audit fields are maintained by an EF Core `SaveChanges` interceptor.
+
+### 6.2 Entities
+
+| Entity | Fields |
+|---|---|
+| `Series` | `AniListMediaId`, `Type` (`Manga` / `LightNovel`), `TitleRomaji`, `TitleEnglish`, `TitleNative`, `CoverImageId`, `AniListVolumeCount`, `PublicationStatus` |
+| `Edition` | `SeriesId`, `Name` (e.g. "German edition"), `Language` (`de` / `en`), `Publisher`, `IsSpecialEdition` |
+| `Volume` | `EditionId`, `Number` (decimal, supports e.g. 2.5), `Label`, `Isbn` (unique, optional), `ReleaseDate`, `ListPrice`, `CoverImageId`, `Status`, `ReceivedAt` |
+| `Order` | `Shop`, `OrderDate`, `Url`, `OrderNumber` (optional) |
+| `OrderItem` | `OrderId`, `VolumeId`, `Price` (EUR), `ExpectedDeliveryDate`, `IsCancelled`, `DeliveredAt` |
+| `AppUser` | `KeycloakSubject`, `DisplayName`, `Culture`, `AniListUserId`, `AniListTokenEncrypted`, `AniListTokenExpiresAt` |
+| `ReadingProgress` | `UserId`, `AniListMediaId`, `ProgressVolumes`, `ProgressChapters`, `ListStatus`, `SyncedAt` |
+| `VolumeReadOverride` | `UserId`, `VolumeId`, `IsRead` |
+| `CoverImage` | `ContentType`, `Data` (bytea), `Source` |
+| `PushSubscription` | `UserId`, `Endpoint`, `P256dh`, `Auth` |
+| `UnresolvedScan` | `Isbn`, `ScannedAt`, `UserId`, `ResolvedVolumeId` |
+| `VolumeSuggestion` | `EditionId`, `Isbn`, `Title`, `Number`, `ReleaseDate`, `Source`, `State` (`Open` / `Accepted` / `Dismissed`) |
+| `NotificationLog` | `UserId`, `Kind`, `ReferenceId`, `SentAt` (unique per user/kind/reference) |
+| `CommandLog` | `CommandId`, `AppliedAt` (idempotency of offline commands) |
+| `SystemSetting` | `Key`, `Value`, `IsSecret` |
+
+There is exactly one shared collection, so no collection entity is needed.
+
+Cover images are stored in the database: they are included in backups, available offline, and no hotlinking to third parties is needed.
+
+## 7. Domain Rules
+
+### 7.1 Volume status
+
+```
+NotOwned → Wishlist → Ordered → Received
+```
+
+- **Pre-ordered** is not a status but derived: `Status == Ordered` and `ReleaseDate` is in the future.
+- Adding a volume to an order sets it to `Ordered`.
+- Marking a volume as received (scan or manual) sets `Received` and `ReceivedAt`, and sets `DeliveredAt` on its open order item.
+- Cancelling an order item resets the volume to `Wishlist`, unless another open order item exists for it.
+- A volume can be set to `Received` without an order (e.g. bought in a store).
+
+### 7.2 Read state (per user)
+
+Users track both volumes and chapters on AniList. Read state is resolved per user and volume in this order:
+
+1. A `VolumeReadOverride` exists → use it.
+2. AniList list status is `COMPLETED` → read.
+3. `Volume.Number <= ProgressVolumes` → read.
+4. List status is `CURRENT` and `Volume.Number == ProgressVolumes + 1` → **currently reading**.
+5. Otherwise → unread.
+
+Read state belongs to the series (AniList media), so it applies to all editions (e.g. German and English).
+
+## 8. Integrations
+
+### 8.1 AniList (GraphQL, read-only)
+
+- **Search** (`Media(search, type: MANGA, format_in: [MANGA, NOVEL, ONE_SHOT])`) is used to create series with titles, cover and volume count.
+- **OAuth per user** (authorization code grant): `https://anilist.co/api/v2/oauth/authorize`, callback `/api/anilist/callback`. The API client is registered by the administrator, see `docs/anilist.md`.
+- AniList access tokens are valid for **one year and cannot be refreshed**. The token expiry is stored and users are reminded before it expires.
+- A background service synchronizes the reading progress of all linked users **hourly**. Users can trigger a manual sync.
+- Rate limits are respected (throttling, honoring `Retry-After`, batched queries).
+
+### 8.2 Metadata lookup by ISBN
+
+Providers are queried in this order until one returns a result:
+
+1. **Deutsche Nationalbibliothek (DNB) SRU**: `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml`. No API key. Provides title, series and volume number (MARC 490/800), publisher and publication date. Best source for German editions.
+2. **Google Books**: `https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}`. API key optional.
+3. **Open Library**: `https://openlibrary.org/isbn/{isbn}.json`, covers from `https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg`.
+
+Results are cached.
+
+### 8.3 New volume detection
+
+A nightly background service searches for new volumes per edition: DNB by series title and publisher for German editions, Google Books for English editions. Hits with a volume number higher than the highest known volume become a `VolumeSuggestion` and trigger a notification. Suggestions are always confirmed by a user, never applied automatically.
+
+### 8.4 Barcode scanner
+
+- ZXing compiled to WebAssembly, vendored as a static JavaScript module (with version and license notice), so no npm build pipeline is required.
+- Recognizes EAN-13 / ISBN-13 (prefix 978/979); price add-on codes are ignored.
+- iOS compatibility: `playsinline` video, `facingMode: environment`, camera started by a user gesture, works in the installed PWA.
+- **Receive mode**:
+  - Known ISBN: the volume becomes `Received`; feedback via vibration/sound and cover display.
+  - Unknown ISBN: online, the metadata lookup proposes a volume to assign; offline, an `UnresolvedScan` is created.
+- **Check mode**: shows "Owned", "Ordered / Pre-ordered", "Missing" or "Unknown series". Works completely offline.
+
+### 8.5 Web Push
+
+- VAPID via the `WebPush` NuGet package; the key pair is generated on first start.
+- The service worker handles `push` and `notificationclick`.
+- On iOS, Web Push only works for PWAs added to the home screen. Permission is requested from a user gesture on the settings page.
+- Notifications are localized in the user's language.
+
+### 8.6 Notification triggers
+
+All schedules use the configured time zone.
+
+| Trigger | Schedule |
+|---|---|
+| Ordered volume is released this week / today | Mondays 08:00 and on release day |
+| Expected delivery date has passed and the volume is not `Received` | Daily |
+| New volume suggestion | After the nightly detection run |
+| AniList token expires within 14 days | Daily check |
+
+`NotificationLog` guarantees that every notification is sent only once.
+
+## 9. Offline Support
+
+- **Local store:** IndexedDB holds a complete copy of the collection, cover images and the command outbox. Accessed through a small own JavaScript module wrapped by a C# service.
+- **Pull:** `GET /api/sync/changes?since={cursor}` returns all changed entities (including tombstones) and a new cursor (`ChangeSequence`). Sync runs on startup, when the app becomes visible, when the connection returns, and periodically.
+- **Push:** `POST /api/sync/commands` uploads **intent-based commands** (`MarkVolumeReceived`, `SetVolumeStatus`, `CreateOrder`, `UpdateVolume`, ...). Every command carries a `CommandId` (idempotency) and a `BaseVersion`.
+- **Conflicts:** last write wins, conflicts are logged. Intent-based status commands rarely conflict.
+- **Client data access:** pages **always read from the local store** and **always write through the outbox**. The client data layer is designed this way from milestone M1 on, so M5 extends it instead of retrofitting offline support.
+- **Persistence:** request `navigator.storage.persist()`; recommend installing the PWA, because browsers (especially Safari) may evict storage of non-installed sites.
+- **Expired session while online:** show a notice, redirect to the Keycloak login, then flush the outbox. The outbox is never lost.
+- **Online-only features:** AniList search, metadata lookup, AniList linking, push setup. They are visibly disabled while offline.
+
+## 10. User Interface
+
+Mobile-first layout: bottom navigation on phones, side navigation on desktop. Component library: **MudBlazor**.
+
+| Route | Content |
+|---|---|
+| `/` | Dashboard: releases this week, overdue deliveries, unresolved scans, volume suggestions, sync status |
+| `/series` | Collection overview: search, filters (type, language, has missing volumes, has open orders) |
+| `/series/new` | AniList search → create edition → generate volumes 1..n |
+| `/series/{id}` | Editions with a volume grid: status (color/icon), per-user read state (avatars), multi-select for status changes and ordering |
+| `/volumes/{id}` | Details, ISBN (also via scan), cover, order history, read state override |
+| `/orders`, `/orders/new`, `/orders/{id}` | Orders with items; volumes from multiple series per order |
+| `/scan` | Toggle Receive / Check, list of unresolved scans |
+| `/suggestions` | Accept or dismiss new volume suggestions |
+| `/settings` | Language, AniList linking, push notifications, force sync, about |
+| `/settings/system` | AniList API client, Google Books API key, time zone |
+| `/setup` | First-run setup wizard (setup mode only) |
+
+## 11. Cross-Cutting Concerns
+
+- **Localization:** `.resx` resources in `Tsundoku.Shared` for `en` and `de`. The initial culture is taken from the browser and stored per user. Changing the language reloads the WebAssembly app. Dates and currency are formatted per culture. Every new text must be added in **both** languages.
+- **Security:**
+  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`.
+  - Anti-CSRF: mandatory `X-CSRF: 1` header on all `/api` requests.
+  - Content Security Policy (including `wasm-unsafe-eval`), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`.
+  - Secrets encrypted in the database, never logged.
+  - Rate limiting on sync and scan endpoints.
+  - CodeQL and Dependabot enabled.
+- **Logging:** structured JSON logs to stdout. No secrets or tokens in logs.
+- **Health:** `/health` (liveness and database connectivity).
+- **Code conventions:** nullable reference types enabled, warnings as errors, central package management, `Reihitsu.Analyzer`, formatting with `reihitsu-format`, English only.
+
+## 12. Repository, CI/CD and Development Workflow
+
+### 12.1 Repository layout
+
+```
+.github/
+  workflows/ci.yml          PR + push: setup .NET 11, tool restore, reihitsu-format check,
+                            build with warnings as errors, unit + integration tests
+  workflows/release.yml     push to main: image → ghcr.io/<owner>/tsundoku:latest + :sha-<short>
+                            tag v*: additional :<semver>
+  workflows/codeql.yml
+  dependabot.yml            nuget, github-actions, docker
+.claude/settings.json       SessionStart hook → scripts/setup-cloud-env.sh
+.config/dotnet-tools.json   reihitsu-format
+docs/                       concept.md, architecture.md, keycloak.md, operations.md, anilist.md
+scripts/setup-cloud-env.sh  Installs the .NET 11 SDK (dotnet-install.sh) and restores tools
+src/                        Tsundoku.Server, Tsundoku.Client, Tsundoku.Shared, Tsundoku.Data
+tests/                      Tsundoku.Server.Tests, Tsundoku.Client.Tests
+CLAUDE.md                   Conventions for AI coding sessions
+Directory.Build.props       Reihitsu.Analyzer, nullable, warnings as errors
+Directory.Packages.props    Central package management
+Dockerfile                  Multi-stage, chiseled runtime image, non-root, port 8080
+global.json                 .NET 11 SDK
+Tsundoku.slnx
+LICENSE, README.md, .editorconfig, .gitignore
+```
+
+### 12.2 Development workflow
+
+Development happens exclusively in cloud sessions (Claude Code) and GitHub Actions; there is no local development environment.
+
+- `CLAUDE.md` contains the conventions:
+  - English only.
+  - Run `reihitsu-format` before committing; builds must be warning-free.
+  - Use feature folders; client pages access data only through the client data layer.
+  - Add tests for every feature.
+  - Never commit secrets.
+  - Always add localization resources for `en` **and** `de`.
+- A `SessionStart` hook installs the .NET 11 SDK, because cloud sessions may not ship it.
+- Docker is not expected to be available in cloud sessions. Integration tests are marked with `Category=Integration` and run in CI only. In sessions: `dotnet test --filter "Category!=Integration"`.
+- Workflow: session works on a branch → pull request → CI must pass → merge to `main` → image `latest` is published.
+
+## 13. Milestones
+
+### M0 – Foundation
+Repository scaffolding, cloud session environment, solution structure with Reihitsu, CI, Dockerfile and release workflow, Dependabot/CodeQL, database foundation, system settings store, first-run setup wizard, BFF authentication, reverse proxy support and security headers, PWA shell, localization infrastructure, operations documentation.
+
+**Done when:** the published image starts with only a connection string, the setup wizard configures Keycloak, users can sign in, the PWA can be installed on a phone, and switching between English and German works.
+
+### M1 – Collection
+Series/Edition/Volume entities, AniList search client, cover storage, offline-ready client data layer, add series flow, collection overview, series detail with volume grid and bulk edit, volume detail, edition management.
+
+**Done when:** a complete collection can be captured manually.
+
+### M2 – Orders
+Order/OrderItem entities with status coupling, order pages, create order flow across series, pre-order derivation.
+
+**Done when:** an order with volumes from three series sets all of them to `Ordered`, and cancelling an item resets its volume correctly.
+
+### M3 – Reading progress
+System settings page, AniList OAuth linking per user, progress sync, read state resolution and per-user display.
+
+**Done when:** two users with different AniList progress see different read states in the volume grid.
+
+### M4 – Scan and metadata
+Metadata providers, barcode scanner, Receive and Check modes, ISBN assignment and unresolved scans.
+
+**Done when:** scanning a volume on a phone marks it as `Received` and its order item as delivered, and an unknown ISBN is correctly assigned via the DNB lookup.
+
+### M5 – Offline
+IndexedDB store, pull sync, command outbox, service worker caching, offline UX and session expiry handling.
+
+**Done when:** five volumes scanned in airplane mode arrive correctly on the server after reconnecting, and another user's device sees the changes after its next sync.
+
+### M6 – Notifications
+Web Push infrastructure, release reminders, overdue delivery reminders, new volume detection with suggestions page, AniList token expiry reminder.
+
+**Done when:** all four notification types arrive exactly once on a phone with the installed PWA.
+
+### M7 – Hardening
+Rate limiting and security review, backup/restore verification, documentation completion, release `v1.0.0`.
+
+**Done when:** `v1.0.0` is released and a restore from backup has been verified.
+
+## 14. Backlog
+
+Planned after `v1.0.0`:
+
+- Excel import of an existing collection spreadsheet
+- Statistics (spending per month/year, volume counts, unread pile)
+- Shelf view with covers
+- Release calendar
+- Lending tracking
+- Notes and ratings per volume
+- CSV export
+
+## 15. Risks
+
+| Risk | Mitigation |
+|---|---|
+| DNB records do not always contain a clean volume number for manga | New volumes are only suggestions and must be confirmed |
+| Browser storage eviction (especially Safari) | Recommend PWA installation, `storage.persist()`, server remains the source of truth |
+| .NET 11 SDK missing in cloud sessions | `SessionStart` hook with setup script; the session network allowlist must permit the .NET download hosts and NuGet |
+| AniList rate limits | Throttling, batched queries, hourly instead of immediate sync |
+| Cached service worker behind a proxy or CDN | Cache bypass rule, documented in `docs/operations.md` |
+| Lock-out through a wrong Keycloak configuration | Documented SQL reset that re-enables setup mode |
