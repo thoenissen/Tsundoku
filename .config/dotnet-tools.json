@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "reihitsu.cli": {
+      "version": "1.7.0",
+      "commands": [
+        "reihitsu-format"
+      ],
+      "rollForward": false
+    }
+  }
+}

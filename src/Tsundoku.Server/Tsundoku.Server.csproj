@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tsundoku.Client\Tsundoku.Client.csproj" />
+    <ProjectReference Include="..\Tsundoku.Data\Tsundoku.Data.csproj" />
+    <ProjectReference Include="..\Tsundoku.Shared\Tsundoku.Shared.csproj" />
+  </ItemGroup>
+
+</Project>
