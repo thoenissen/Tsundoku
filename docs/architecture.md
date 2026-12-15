@@ -1,0 +1,45 @@
+# Architecture
+
+This is a short overview for contributors. The [concept](concept.md) is the single source of truth for scope, architecture, data model and domain rules; operating Tsundoku is described in [operations.md](operations.md) and [keycloak.md](keycloak.md).
+
+## Building blocks
+
+One container hosts everything (see [concept: Architecture](concept.md#3-architecture)):
+
+| Project | Purpose |
+|---|---|
+| `src/Tsundoku.Server` | ASP.NET Core host: static hosting of the client, BFF authentication, minimal APIs below `/api`, background services |
+| `src/Tsundoku.Client` | Blazor WebAssembly PWA: pages, layout, service worker, plain CSS |
+| `src/Tsundoku.Shared` | DTOs, enums and the localized texts (`Localization/SharedResources*.resx`) used by client and server |
+| `src/Tsundoku.Data` | EF Core entities, `DbContext`, migrations and the versioning interceptor |
+
+Server and client are organized in feature folders (`Features/Setup`, `Features/Account`, ...); cross-cutting code lives in `Infrastructure`.
+
+## Request pipeline
+
+The server processes every request in this order (`src/Tsundoku.Server/Program.cs`):
+
+1. **Forwarded headers** of the reverse proxy (scheme, host, client address).
+2. **Security headers** on every response.
+3. **Anti-CSRF:** `/api` requests without `X-CSRF: 1` are rejected.
+4. **Setup mode:** while the sign-in is not configured, pages redirect to `/setup` and other API requests answer `503`.
+5. **Authentication** (cookie, OpenID Connect) and **authorization**.
+6. Endpoints: static files of the client, `/health`, `/account/login`, `/account/logout`, the API group `/api` (authenticated by default) and the fallback to `index.html` for client routes.
+
+## Configuration
+
+Apart from the connection string, all settings are stored in the `system_settings` table and exposed through a configuration provider with the lowest priority (see [concept: Configuration](concept.md#5-configuration-and-first-run-setup)). Writing a setting reloads the configuration, so typed options (`OidcOptions`, `GeneralOptions`, ...) change without a restart. A change of the OpenID Connect settings clears the cached options of the OpenID Connect handler.
+
+## Sign-in
+
+1. The client loads the signed-in user from `GET /api/account/me`. A `401` sends the browser to `/account/login`, a `503` with `X-Setup-Required` opens the setup wizard.
+2. `/account/login` starts the authorization code flow with PKCE at Keycloak.
+3. Keycloak posts the code to `/signin-oidc`. The server redeems it, creates or updates the `AppUser` and issues the HttpOnly authentication cookie.
+4. `POST /account/logout` removes the cookie and ends the Keycloak session.
+
+## Client
+
+- The layout (`Layout/MainLayout`) shows a bottom navigation on phones and a navigation drawer on desktop; the theme follows the light or dark system setting.
+- Pages are protected by default (`Features/_Imports.razor`); only the setup wizard allows anonymous access.
+- The culture is applied on startup from the browser storage or the browser language and synchronized with the culture stored for the user.
+- The service worker precaches the app shell in published builds. `wwwroot/js/app.js` registers it and reports new versions to the update notice.

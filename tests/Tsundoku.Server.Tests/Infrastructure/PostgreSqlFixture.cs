@@ -65,6 +65,24 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         return builder.ConnectionString;
     }
 
+    /// <summary>
+    /// Drops a database created by <see cref="CreateDatabaseAsync"/>, terminating all open connections
+    /// </summary>
+    /// <param name="connectionString">Connection string of the database</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public async Task DropDatabaseAsync(string connectionString)
+    {
+        var databaseName = new NpgsqlConnectionStringBuilder(connectionString).Database;
+
+        await using (var dataSource = NpgsqlDataSource.Create(_container.GetConnectionString()))
+        {
+            await using (var command = dataSource.CreateCommand($"DROP DATABASE {databaseName} WITH (FORCE)"))
+            {
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+        }
+    }
+
     #endregion // Methods
 
     #region IAsyncLifetime

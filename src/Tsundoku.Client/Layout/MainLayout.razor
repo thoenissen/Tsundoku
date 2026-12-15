@@ -1,3 +1,28 @@
 @inherits LayoutComponentBase
 
-@Body
+<div class="app-shell">
+    <header class="app-bar">
+        <a class="app-bar__title" href="">
+            <img class="app-bar__logo" src="icons/icon.svg" alt="" width="28" height="28" />
+            <span>Tsundoku</span>
+        </a>
+        <AuthorizeView>
+            <Authorized>
+                <span class="app-bar__user">@context.User.Identity?.Name</span>
+                <form class="app-bar__sign-out" method="post" action="account/logout">
+                    <button type="submit" class="icon-button" title="@L["Account.SignOut"]" aria-label="@L["Account.SignOut"]">
+                        <Icon Name="IconName.SignOut" />
+                    </button>
+                </form>
+            </Authorized>
+        </AuthorizeView>
+    </header>
+
+    <NavigationMenu />
+
+    <main class="app-content">
+        @Body
+    </main>
+
+    <UpdateNotice />
+</div>

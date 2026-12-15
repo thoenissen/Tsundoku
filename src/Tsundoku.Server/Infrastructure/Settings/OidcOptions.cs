@@ -31,5 +31,29 @@ public sealed class OidcOptions
     /// </summary>
     public string? ClientSecret { get; set; }
 
+    /// <summary>
+    /// Whether the authority has to use HTTPS
+    /// </summary>
+    /// <remarks>
+    /// This value is not stored by the setup wizard. It can only be disabled through the standard configuration, for example
+    /// for development or tests against a provider without TLS.
+    /// </remarks>
+    public bool RequireHttpsMetadata { get; set; } = true;
+
     #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Checks whether all settings required to sign in are present
+    /// </summary>
+    /// <returns><see langword="true"/> if the authority, the client ID and the client secret are configured</returns>
+    public bool IsConfigured()
+    {
+        return string.IsNullOrWhiteSpace(Authority) == false
+               && string.IsNullOrWhiteSpace(ClientId) == false
+               && string.IsNullOrWhiteSpace(ClientSecret) == false;
+    }
+
+    #endregion // Methods
 }

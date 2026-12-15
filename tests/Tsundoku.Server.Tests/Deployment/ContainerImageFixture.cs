@@ -83,7 +83,7 @@ public sealed class ContainerImageFixture : IAsyncLifetime
                                                .WithPortBinding(HttpPort, true)
                                                .WithWaitStrategy(Wait.ForUnixContainer()
                                                                      .UntilHttpRequestIsSucceeded(request => request.ForPort(HttpPort)
-                                                                                                                    .ForPath("/")))
+                                                                                                                    .ForPath("/health")))
                                                .Build();
     }
 

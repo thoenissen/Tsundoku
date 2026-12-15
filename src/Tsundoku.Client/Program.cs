@@ -1,11 +1,39 @@
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
 using Tsundoku.Client;
+using Tsundoku.Client.Features.Account;
+using Tsundoku.Client.Features.Setup;
+using Tsundoku.Client.Infrastructure.Http;
+using Tsundoku.Client.Infrastructure.Localization;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-await builder.Build().RunAsync();
+builder.Services.AddLocalization();
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState();
+
+builder.Services.AddScoped(_ => new HttpClient(new CsrfHeaderHandler
+                                               {
+                                                   InnerHandler = new HttpClientHandler()
+                                               })
+                                {
+                                    BaseAddress = new Uri(builder.HostEnvironment.BaseAddress)
+                                });
+
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
+builder.Services.AddScoped<SetupClient>();
+builder.Services.AddSingleton<CultureService>();
+
+var host = builder.Build();
+
+await host.Services
+          .GetRequiredService<CultureService>()
+          .InitializeAsync();
+
+await host.RunAsync();
