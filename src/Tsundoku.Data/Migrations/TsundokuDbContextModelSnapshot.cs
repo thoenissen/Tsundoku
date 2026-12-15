@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215175229_InitialCreate";
+    public override string LastMigrationId => "20261215180627_AddSystemSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -109,6 +109,28 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_app_users_keycloak_subject");
 
                 b.ToTable("app_users");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.SystemSetting", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("key");
+
+                b.Property<bool>("IsSecret")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_secret");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("value");
+
+                b.HasKey("Key")
+                    .HasName("pk_system_settings");
+
+                b.ToTable("system_settings");
             });
 #pragma warning restore 612, 618
     }

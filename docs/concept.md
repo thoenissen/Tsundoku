@@ -147,6 +147,8 @@ Everything else is configured inside the app and stored in the database.
 
 Standard ASP.NET Core configuration (environment variables, `appsettings.json`) can still override any value, but is never required.
 
+Settings are stored in the `SystemSetting` table under their configuration key (for example `Oidc:ClientSecret`) and exposed through a configuration provider. The provider has the lowest priority, so every other configuration source overrides stored values. The settings are loaded on startup after the migrations have run. Every change written through the settings service reloads them. The typed options `OidcOptions`, `GeneralOptions`, `AniListOptions` and `MetadataOptions` are bound to the configuration, so `IOptionsMonitor` sees changes without a restart.
+
 ### 5.2 First-run setup wizard
 
 1. On startup, the app checks whether the OIDC settings exist. If not, it runs in **setup mode**: every request is redirected to `/setup`.
@@ -157,7 +159,7 @@ Standard ASP.NET Core configuration (environment variables, `appsettings.json`) 
 
 ### 5.3 Secrets
 
-Secrets stored in the database (OIDC client secret, AniList client secret, AniList user tokens, VAPID private key) are encrypted with ASP.NET Core Data Protection. The application database must be treated as sensitive, and so must its backups.
+Secrets stored in the database (OIDC client secret, AniList client secret, Google Books API key, AniList user tokens, VAPID private key) are encrypted with ASP.NET Core Data Protection. A secret that can no longer be decrypted is skipped with a warning that only names its key. The application database must be treated as sensitive, and so must its backups.
 
 ## 6. Data Model
 
@@ -198,6 +200,8 @@ Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and 
 | `SystemSetting` | `Key`, `Value`, `IsSecret` |
 
 There is exactly one shared collection, so no collection entity is needed.
+
+`SystemSetting` is never synchronized to clients. It does not derive from the common base entity, and `Key` is its primary key.
 
 Cover images are stored in the database: they are included in backups, available offline, and no hotlinking to third parties is needed.
 
