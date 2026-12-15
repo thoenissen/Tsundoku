@@ -1,5 +1,7 @@
 using Docker.DotNet.Models;
 
+using Npgsql;
+
 namespace Tsundoku.Server.Tests.Deployment;
 
 /// <summary>
@@ -98,6 +100,71 @@ public sealed class ContainerImageTests : IClassFixture<ContainerImageFixture>
             Assert.Equal(ContainerImageFixture.Revision, labels["org.opencontainers.image.revision"]);
             Assert.Equal("MIT", labels["org.opencontainers.image.licenses"]);
         }
+    }
+
+    /// <summary>
+    /// The Data Protection keys are stored in the database and reused after a container restart
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DataProtectionKeysSurviveContainerRestart()
+    {
+        var keysBeforeRestart = await WaitForDataProtectionKeysAsync();
+
+        await _fixture.Container.StopAsync(TestContext.Current.CancellationToken);
+        await _fixture.Container.StartAsync(TestContext.Current.CancellationToken);
+
+        var keysAfterRestart = await LoadDataProtectionKeysAsync();
+
+        Assert.Equal(keysBeforeRestart, keysAfterRestart);
+    }
+
+    /// <summary>
+    /// Waits until the application has stored its Data Protection keys in the database
+    /// </summary>
+    /// <returns>Names of the stored keys</returns>
+    private async Task<List<string>> WaitForDataProtectionKeysAsync()
+    {
+        var timeout = DateTimeOffset.UtcNow.AddSeconds(30);
+
+        while (true)
+        {
+            var keys = await LoadDataProtectionKeysAsync();
+
+            if (keys.Count > 0 || DateTimeOffset.UtcNow > timeout)
+            {
+                Assert.NotEmpty(keys);
+
+                return keys;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Loads the names of the Data Protection keys stored in the database
+    /// </summary>
+    /// <returns>Names of the stored keys</returns>
+    private async Task<List<string>> LoadDataProtectionKeysAsync()
+    {
+        var keys = new List<string>();
+
+        await using (var dataSource = NpgsqlDataSource.Create(_fixture.Database.GetConnectionString()))
+        {
+            await using (var command = dataSource.CreateCommand("SELECT friendly_name FROM data_protection_keys ORDER BY id"))
+            {
+                await using (var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken))
+                {
+                    while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+                    {
+                        keys.Add(reader.GetString(0));
+                    }
+                }
+            }
+        }
+
+        return keys;
     }
 
     #endregion // Methods

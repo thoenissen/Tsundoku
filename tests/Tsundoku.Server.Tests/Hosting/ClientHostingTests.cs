@@ -1,18 +1,24 @@
-using Microsoft.AspNetCore.Mvc.Testing;
+using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Hosting;
 
 /// <summary>
 /// Tests that the server hosts the Blazor WebAssembly client
 /// </summary>
-public sealed class ClientHostingTests : IClassFixture<WebApplicationFactory<Program>>
+[Trait("Category", "Integration")]
+public sealed class ClientHostingTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     #region Fields
 
     /// <summary>
+    /// Fixture providing the database
+    /// </summary>
+    private readonly PostgreSqlFixture _database;
+
+    /// <summary>
     /// Factory that runs the server in memory
     /// </summary>
-    private readonly WebApplicationFactory<Program> _factory;
+    private TsundokuApplicationFactory? _factory;
 
     #endregion // Fields
 
@@ -21,13 +27,22 @@ public sealed class ClientHostingTests : IClassFixture<WebApplicationFactory<Pro
     /// <summary>
     /// Initializes a new instance of the <see cref="ClientHostingTests"/> class
     /// </summary>
-    /// <param name="factory">Factory that runs the server in memory</param>
-    public ClientHostingTests(WebApplicationFactory<Program> factory)
+    /// <param name="database">Fixture providing the database</param>
+    public ClientHostingTests(PostgreSqlFixture database)
     {
-        _factory = factory;
+        _database = database;
     }
 
     #endregion // Constructor
+
+    #region Properties
+
+    /// <summary>
+    /// Factory that runs the server in memory
+    /// </summary>
+    private TsundokuApplicationFactory Factory => _factory ?? throw new InvalidOperationException("The test is not initialized.");
+
+    #endregion // Properties
 
     #region Methods
 
@@ -41,7 +56,7 @@ public sealed class ClientHostingTests : IClassFixture<WebApplicationFactory<Pro
     [InlineData("/series")]
     public async Task ClientRouteServesHostPage(string path)
     {
-        using (var client = _factory.CreateClient())
+        using (var client = Factory.CreateClient())
         {
             var content = await client.GetStringAsync(path, TestContext.Current.CancellationToken);
 
@@ -50,4 +65,27 @@ public sealed class ClientHostingTests : IClassFixture<WebApplicationFactory<Pro
     }
 
     #endregion // Methods
+
+    #region IAsyncLifetime
+
+    /// <inheritdoc/>
+    public async ValueTask InitializeAsync()
+    {
+        _factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync());
+    }
+
+    #endregion // IAsyncLifetime
+
+    #region IAsyncDisposable
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory != null)
+        {
+            await _factory.DisposeAsync();
+        }
+    }
+
+    #endregion // IAsyncDisposable
 }

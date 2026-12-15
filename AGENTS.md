@@ -29,6 +29,16 @@ dotnet tool run reihitsu-format --check
 - The build must be free of warnings. Warnings are treated as errors.
 - Integration tests use Testcontainers (Docker) and carry the trait `Category=Integration`. Where Docker is not available, run `dotnet test --filter "Category!=Integration"`; CI runs all tests.
 
+### Database migrations
+
+```shell
+dotnet tool run dotnet-ef migrations add <Name> --project src/Tsundoku.Data --startup-project src/Tsundoku.Data
+```
+
+- Add a migration for every model change. A unit test fails when the model and the migrations differ.
+- Migrations are generated code: the analyzers skip `src/Tsundoku.Data/Migrations`, but `reihitsu-format` must still be run over them.
+- Synchronized entities derive from `EntityBase`; never set `Version`, `ChangeSequence`, `UpdatedAt` or `UpdatedBy` manually.
+
 ## Workflow expectations
 
 - Work on a branch and open a pull request; never push to `main` directly.

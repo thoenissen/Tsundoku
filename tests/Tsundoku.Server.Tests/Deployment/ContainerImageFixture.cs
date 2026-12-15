@@ -4,11 +4,18 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Images;
+using DotNet.Testcontainers.Networks;
+
+using Npgsql;
+
+using Testcontainers.PostgreSql;
+
+using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Deployment;
 
 /// <summary>
-/// Builds the Docker image from the repository's Dockerfile and runs it as a container
+/// Builds the Docker image from the repository's Dockerfile and runs it as a container next to a PostgreSQL container
 /// </summary>
 public sealed class ContainerImageFixture : IAsyncLifetime
 {
@@ -29,6 +36,16 @@ public sealed class ContainerImageFixture : IAsyncLifetime
     /// </summary>
     public const int HttpPort = 8080;
 
+    /// <summary>
+    /// Network alias of the database container
+    /// </summary>
+    private const string DatabaseHost = "tsundoku-db";
+
+    /// <summary>
+    /// Name, user and password of the application database
+    /// </summary>
+    private const string DatabaseName = "tsundoku";
+
     #endregion // Constants
 
     #region Constructor
@@ -38,13 +55,32 @@ public sealed class ContainerImageFixture : IAsyncLifetime
     /// </summary>
     public ContainerImageFixture()
     {
+        Network = new NetworkBuilder().Build();
+
+        Database = new PostgreSqlBuilder(PostgreSqlFixture.Image).WithDatabase(DatabaseName)
+                                                                 .WithUsername(DatabaseName)
+                                                                 .WithPassword(DatabaseName)
+                                                                 .WithNetwork(Network)
+                                                                 .WithNetworkAliases(DatabaseHost)
+                                                                 .Build();
+
         Image = new ImageFromDockerfileBuilder().WithDockerfileDirectory(FindRepositoryRoot())
                                                 .WithDockerfile("Dockerfile")
                                                 .WithBuildArgument("VERSION", Version)
                                                 .WithBuildArgument("REVISION", Revision)
                                                 .Build();
 
-        Container = new ContainerBuilder(Image).WithPortBinding(HttpPort, true)
+        var connectionString = new NpgsqlConnectionStringBuilder
+                               {
+                                   Host = DatabaseHost,
+                                   Database = DatabaseName,
+                                   Username = DatabaseName,
+                                   Password = DatabaseName
+                               };
+
+        Container = new ContainerBuilder(Image).WithNetwork(Network)
+                                               .WithEnvironment("ConnectionStrings__Database", connectionString.ConnectionString)
+                                               .WithPortBinding(HttpPort, true)
                                                .WithWaitStrategy(Wait.ForUnixContainer()
                                                                      .UntilHttpRequestIsSucceeded(request => request.ForPort(HttpPort)
                                                                                                                     .ForPath("/")))
@@ -54,6 +90,16 @@ public sealed class ContainerImageFixture : IAsyncLifetime
     #endregion // Constructor
 
     #region Properties
+
+    /// <summary>
+    /// Network connecting the application and the database
+    /// </summary>
+    public INetwork Network { get; }
+
+    /// <summary>
+    /// Container running the application database
+    /// </summary>
+    public PostgreSqlContainer Database { get; }
 
     /// <summary>
     /// Image built from the repository's Dockerfile
@@ -106,6 +152,8 @@ public sealed class ContainerImageFixture : IAsyncLifetime
     /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
+        await Network.CreateAsync(TestContext.Current.CancellationToken);
+        await Database.StartAsync(TestContext.Current.CancellationToken);
         await Image.CreateAsync(TestContext.Current.CancellationToken);
         await Container.StartAsync(TestContext.Current.CancellationToken);
     }
@@ -119,6 +167,8 @@ public sealed class ContainerImageFixture : IAsyncLifetime
     {
         await Container.DisposeAsync();
         await Image.DisposeAsync();
+        await Database.DisposeAsync();
+        await Network.DisposeAsync();
     }
 
     #endregion // IAsyncDisposable
