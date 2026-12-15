@@ -48,6 +48,11 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     /// </summary>
     public DbSet<AppUser> AppUsers => Set<AppUser>();
 
+    /// <summary>
+    /// Settings of the application
+    /// </summary>
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+
     #endregion // Properties
 
     #region Methods
