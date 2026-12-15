@@ -1,0 +1,42 @@
+namespace Tsundoku.Client.Components;
+
+/// <summary>
+/// Icons of the user interface
+/// </summary>
+public enum IconName
+{
+    /// <summary>
+    /// Dashboard
+    /// </summary>
+    Dashboard,
+
+    /// <summary>
+    /// Collection of series
+    /// </summary>
+    Collection,
+
+    /// <summary>
+    /// Barcode scanner
+    /// </summary>
+    Scan,
+
+    /// <summary>
+    /// Orders
+    /// </summary>
+    Orders,
+
+    /// <summary>
+    /// Volume suggestions
+    /// </summary>
+    Suggestions,
+
+    /// <summary>
+    /// Settings
+    /// </summary>
+    Settings,
+
+    /// <summary>
+    /// Sign-out
+    /// </summary>
+    SignOut
+}

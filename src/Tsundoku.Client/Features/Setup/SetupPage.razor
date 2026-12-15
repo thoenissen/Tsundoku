@@ -1,0 +1,76 @@
+@page "/setup"
+@layout SetupLayout
+@attribute [AllowAnonymous]
+
+<PageTitle>@L["Setup.Title"] – Tsundoku</PageTitle>
+
+<h1>@L["Setup.Title"]</h1>
+
+@switch (_step)
+{
+    case SetupStep.Loading:
+        <LoadingIndicator />
+        break;
+
+    case SetupStep.Unavailable:
+        <p>@L["Setup.Unavailable"]</p>
+        <a class="button button--primary" href="">@L["Setup.OpenApplication"]</a>
+        break;
+
+    case SetupStep.Token:
+        <p>@L["Setup.TokenIntro"]</p>
+        <form class="form" @onsubmit="VerifyTokenAsync" @onsubmit:preventDefault>
+            <div class="form__field">
+                <label for="setup-token">@L["Setup.Token"]</label>
+                <input id="setup-token" name="setup-token" type="text" autocomplete="off" spellcheck="false" required @bind="_token" />
+            </div>
+            <SetupErrorMessage Error="_error" HasConnectionError="_hasConnectionError" />
+            <div class="form__actions">
+                <button type="submit" class="button button--primary" disabled="@_isBusy">@L["Setup.Continue"]</button>
+            </div>
+        </form>
+        break;
+
+    case SetupStep.Settings:
+        <p>@L["Setup.SettingsIntro"]</p>
+        <form class="form" @onsubmit="CompleteAsync" @onsubmit:preventDefault>
+            <div class="form__field">
+                <label for="setup-public-base-url">@L["Setup.PublicBaseUrl"]</label>
+                <input id="setup-public-base-url" type="url" required @bind="_settings.PublicBaseUrl" @bind:event="oninput" />
+                <small class="form__hint">@L["Setup.PublicBaseUrlHint"]</small>
+            </div>
+            <div class="form__field">
+                <label for="setup-authority">@L["Setup.Authority"]</label>
+                <input id="setup-authority" type="url" required placeholder="https://auth.example.com/realms/tsundoku" @bind="_settings.Authority" />
+                <small class="form__hint">@L["Setup.AuthorityHint"]</small>
+            </div>
+            <div class="form__field">
+                <label for="setup-client-id">@L["Setup.ClientId"]</label>
+                <input id="setup-client-id" type="text" required autocomplete="off" placeholder="tsundoku-web" @bind="_settings.ClientId" />
+            </div>
+            <div class="form__field">
+                <label for="setup-client-secret">@L["Setup.ClientSecret"]</label>
+                <input id="setup-client-secret" type="password" required autocomplete="new-password" @bind="_settings.ClientSecret" />
+            </div>
+            <div class="callout">
+                <p>@L["Setup.RedirectUrisIntro"]</p>
+                <dl class="callout__list">
+                    <dt>@L["Setup.RedirectUri"]</dt>
+                    <dd><code>@RedirectUri</code></dd>
+                    <dt>@L["Setup.PostLogoutRedirectUri"]</dt>
+                    <dd><code>@PostLogoutRedirectUri</code></dd>
+                </dl>
+            </div>
+            <SetupErrorMessage Error="_error" HasConnectionError="_hasConnectionError" />
+            <div class="form__actions">
+                <button type="submit" class="button button--primary" disabled="@_isBusy">
+                    @(_isBusy ? L["Setup.Checking"] : L["Setup.Save"])
+                </button>
+            </div>
+        </form>
+        break;
+
+    case SetupStep.Completed:
+        <p role="status">@L["Setup.Completed"]</p>
+        break;
+}

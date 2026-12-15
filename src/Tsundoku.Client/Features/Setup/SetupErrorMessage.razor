@@ -1,0 +1,8 @@
+@if (HasConnectionError)
+{
+    <p class="form__error" role="alert">@L["Setup.Error.ConnectionFailed"]</p>
+}
+else if (Error != null)
+{
+    <p class="form__error" role="alert">@L[$"Setup.Error.{Error}"]</p>
+}

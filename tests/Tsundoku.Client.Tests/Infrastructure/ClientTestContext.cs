@@ -1,0 +1,54 @@
+using Bunit.TestDoubles;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Tsundoku.Client.Features.Account;
+using Tsundoku.Client.Features.Setup;
+using Tsundoku.Client.Infrastructure.Http;
+using Tsundoku.Client.Infrastructure.Localization;
+
+namespace Tsundoku.Client.Tests.Infrastructure;
+
+/// <summary>
+/// Test context registering the services of the client with a stubbed server
+/// </summary>
+public abstract class ClientTestContext : BunitContext
+{
+    #region Constructor
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ClientTestContext"/> class
+    /// </summary>
+    protected ClientTestContext()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+
+        Services.AddLocalization();
+        Services.AddSingleton(new HttpClient(new CsrfHeaderHandler
+                                             {
+                                                 InnerHandler = Server
+                                             })
+                              {
+                                  BaseAddress = new Uri("http://localhost/")
+                              });
+        Services.AddScoped<AccountService>();
+        Services.AddScoped<SetupClient>();
+        Services.AddSingleton<CultureService>();
+    }
+
+    #endregion // Constructor
+
+    #region Properties
+
+    /// <summary>
+    /// Stubbed server answering the requests of the client
+    /// </summary>
+    protected StubHttpMessageHandler Server { get; } = new();
+
+    /// <summary>
+    /// Navigation manager recording the navigations
+    /// </summary>
+    protected BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
+
+    #endregion // Properties
+}

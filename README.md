@@ -28,14 +28,23 @@ Tsundoku is a self-hosted progressive web app for tracking a shared manga and li
 ## Documentation
 
 - [Project concept](docs/concept.md): scope, architecture, data model and implementation plan
+- [Architecture](docs/architecture.md): short overview for contributors
+- [Operations](docs/operations.md): containers, reverse proxy, setup token, updates, backup and lock-out recovery
+- [Keycloak](docs/keycloak.md): realm and client configuration
 
 ## Deployment
 
-Deployment documentation will follow. In short: Tsundoku runs as a single Docker container behind a TLS-terminating reverse proxy and requires only a PostgreSQL connection string. Everything else is configured in the app's first-run setup wizard.
+Tsundoku runs as a single Docker container behind a TLS-terminating reverse proxy, next to its own PostgreSQL instance. Sign-in uses a separately operated Keycloak. See [docs/operations.md](docs/operations.md) for a complete example.
 
 ## Configuration
 
-Configuration documentation will follow.
+The container requires only one environment variable:
+
+```
+ConnectionStrings__Database=Host=tsundoku-db;Database=tsundoku;Username=...;Password=...
+```
+
+On the first start, Tsundoku runs in setup mode and writes a one-time setup token to the container log. Open the app, enter the token and the Keycloak settings in the setup wizard, and sign in. No restart is required. Everything else is configured in the app.
 
 ## Contributing
 

@@ -1,0 +1,40 @@
+@page "/settings"
+
+<PageTitle>@L["Navigation.Settings"] – Tsundoku</PageTitle>
+
+<h1>@L["Navigation.Settings"]</h1>
+
+<section class="card">
+    <h2>@L["Settings.Language"]</h2>
+    <div class="form__field">
+        <label for="settings-language">@L["Settings.LanguageLabel"]</label>
+        <select id="settings-language" value="@CultureService.CurrentCulture" disabled="@_isBusy" @onchange="ChangeCultureAsync">
+            @foreach (var culture in SupportedCultures.All)
+            {
+                <option value="@culture">@L[$"Settings.Language.{culture}"]</option>
+            }
+        </select>
+    </div>
+    @if (_hasError)
+    {
+        <p class="form__error" role="alert">@L["Settings.LanguageChangeFailed"]</p>
+    }
+</section>
+
+<section class="card">
+    <h2>@L["Settings.Account"]</h2>
+    <AuthorizeView>
+        <Authorized>
+            <p>@L["Settings.SignedInAs", context.User.Identity?.Name ?? string.Empty]</p>
+        </Authorized>
+    </AuthorizeView>
+    <form method="post" action="account/logout">
+        <button type="submit" class="button">@L["Account.SignOut"]</button>
+    </form>
+</section>
+
+<section class="card">
+    <h2>@L["Settings.About"]</h2>
+    <p>@L["Settings.Version", Version]</p>
+    <p><a href="settings/system">@L["Pages.SystemSettings"]</a></p>
+</section>

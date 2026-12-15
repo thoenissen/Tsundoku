@@ -151,11 +151,13 @@ Settings are stored in the `SystemSetting` table under their configuration key (
 
 ### 5.2 First-run setup wizard
 
-1. On startup, the app checks whether the OIDC settings exist. If not, it runs in **setup mode**: every request is redirected to `/setup`.
-2. The app generates a **one-time setup token** and writes it to the container log. The wizard requires this token, which protects it while no login exists yet.
-3. The administrator enters the Keycloak settings. The wizard validates them by fetching the OIDC discovery document.
-4. On save, the settings are stored and reloaded **without a restart** (database configuration provider with reload token, OIDC options cache invalidation). The app then redirects to the Keycloak login.
+1. On startup, the app checks whether the OIDC settings (authority, client ID, client secret) exist. If not, it runs in **setup mode**: every request is redirected to `/setup`. The setup page, the setup API (`/api/setup`), `/health` and the static files of the client stay reachable. Other API requests are answered with `503` and the header `X-Setup-Required`, so an already installed client opens the setup page.
+2. The app generates a **one-time setup token** and writes it to the container log. The wizard requires this token (header `X-Setup-Token`), which protects it while no login exists yet. The setup API is anonymous and answers `404` once the setup is complete.
+3. The administrator enters the public base URL (prefilled from the request) and the Keycloak settings. The wizard validates them by fetching the OIDC discovery document; the issuer must match the authority.
+4. On save, the settings are stored and reloaded **without a restart** (database configuration provider with reload token, OIDC options cache invalidation, which also creates a new configuration manager). The app then redirects to the Keycloak login.
 5. **Lock-out recovery:** `docs/operations.md` documents an SQL statement that deletes the OIDC settings. After a restart, setup mode is active again.
+
+The authority must use HTTPS. For development and tests against a provider without TLS, `Oidc__RequireHttpsMetadata=false` can be set through the standard configuration; it is never stored by the wizard.
 
 ### 5.3 Secrets
 
@@ -298,7 +300,7 @@ All schedules use the configured time zone.
 
 ## 10. User Interface
 
-Mobile-first layout: bottom navigation on phones, side navigation on desktop. Component library: **MudBlazor**.
+Mobile-first layout: bottom navigation on phones, side navigation on desktop. No component library: the UI uses plain Blazor components and plain CSS (`wwwroot/css/app.css`) with a light and a dark theme that follow the system setting.
 
 | Route | Content |
 |---|---|
@@ -316,15 +318,18 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. Co
 
 ## 11. Cross-Cutting Concerns
 
-- **Localization:** `.resx` resources in `Tsundoku.Shared` for `en` and `de`. The initial culture is taken from the browser and stored per user. Changing the language reloads the WebAssembly app. Dates and currency are formatted per culture. Every new text must be added in **both** languages.
+- **Localization:** `.resx` resources in `Tsundoku.Shared` (`Localization/SharedResources`) for `en` and `de`, a unit test fails when a key is missing in one language. The initial culture is taken from the browser (`Accept-Language` on the first sign-in) and stored per user in `AppUser.Culture`. The client caches the culture in the browser storage, because WebAssembly applies it on startup; changing the language on `/settings` stores it on the server and reloads the app. Dates and currency (always EUR) are formatted per culture. Every new text must be added in **both** languages.
 - **Security:**
-  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`.
-  - Anti-CSRF: mandatory `X-CSRF: 1` header on all `/api` requests.
+  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, sliding expiration. It only keeps the ID token, which is needed to end the Keycloak session on sign-out.
+  - Sign-in and sign-out: `GET /account/login?returnUrl=…` (local return URLs only) and `POST /account/logout`, which also ends the Keycloak session.
+  - Every `/api` endpoint requires an authenticated user unless it explicitly allows anonymous access (only the setup API does). Unauthenticated API requests get `401` instead of a redirect; unknown API paths get `404`.
+  - Anti-CSRF: mandatory `X-CSRF: 1` header on all `/api` requests; requests without it are rejected with `400`.
+  - The first sign-in creates the `AppUser` (Keycloak `sub`, display name, culture from the browser); later sign-ins update the display name.
   - Content Security Policy (including `wasm-unsafe-eval`), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`.
   - Secrets encrypted in the database, never logged.
   - Rate limiting on sync and scan endpoints.
   - CodeQL and Dependabot enabled.
-- **Logging:** structured JSON logs to stdout. No secrets or tokens in logs.
+- **Logging:** structured JSON logs to stdout. No secrets or tokens in logs; the only exception is the one-time setup token, which is written to the log on purpose.
 - **Health:** `/health` (liveness and database connectivity).
 - **Code conventions:** nullable reference types enabled, warnings as errors, central package management, `Reihitsu.Analyzer`, formatting with `reihitsu-format`, English only.
 

@@ -1,4 +1,12 @@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.Extensions.Localization
 @using Tsundoku.Client
+@using Tsundoku.Client.Components
+@using Tsundoku.Client.Features.Account
+@using Tsundoku.Client.Features.NotFound
 @using Tsundoku.Client.Layout
+@using Tsundoku.Shared.Localization
+@inject IStringLocalizer<SharedResources> L

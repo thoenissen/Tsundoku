@@ -1,0 +1,11 @@
+@if (_isUnavailable)
+{
+    <section class="notice-page">
+        <p>@L["Account.ServerUnavailable"]</p>
+        <button type="button" class="button button--primary" @onclick="Retry">@L["Common.TryAgain"]</button>
+    </section>
+}
+else
+{
+    <LoadingIndicator />
+}

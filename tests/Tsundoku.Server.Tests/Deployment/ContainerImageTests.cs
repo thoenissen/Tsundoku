@@ -1,3 +1,5 @@
+using System.Net;
+
 using Docker.DotNet.Models;
 
 using Npgsql;
@@ -51,6 +53,36 @@ public sealed class ContainerImageTests : IClassFixture<ContainerImageFixture>
 
             Assert.Contains("<div id=\"app\">", content, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// A container started with an empty database redirects to the setup wizard and logs a setup token
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EmptyDatabaseStartsSetupMode()
+    {
+        var baseAddress = new UriBuilder(Uri.UriSchemeHttp, _fixture.Container.Hostname, _fixture.Container.GetMappedPublicPort(ContainerImageFixture.HttpPort)).Uri;
+
+        using (var handler = new HttpClientHandler())
+        {
+            handler.AllowAutoRedirect = false;
+
+            using (var client = new HttpClient(handler))
+            {
+                client.BaseAddress = baseAddress;
+
+                using (var response = await client.GetAsync("/", TestContext.Current.CancellationToken))
+                {
+                    Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+                    Assert.Equal("/setup", response.Headers.Location?.OriginalString);
+                }
+            }
+        }
+
+        var (stdout, _) = await _fixture.Container.GetLogsAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.Matches("setup token [0-9a-f]{32}", stdout);
     }
 
     /// <summary>

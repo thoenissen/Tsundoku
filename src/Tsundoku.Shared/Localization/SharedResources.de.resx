@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common.Loading" xml:space="preserve">
+    <value>Wird geladen…</value>
+  </data>
+  <data name="Common.TryAgain" xml:space="preserve">
+    <value>Erneut versuchen</value>
+  </data>
+  <data name="Common.NotAvailableYet" xml:space="preserve">
+    <value>Diese Seite ist noch nicht verfügbar.</value>
+  </data>
+  <data name="Account.SignOut" xml:space="preserve">
+    <value>Abmelden</value>
+  </data>
+  <data name="Account.ServerUnavailable" xml:space="preserve">
+    <value>Der Server ist nicht erreichbar.</value>
+  </data>
+  <data name="Navigation.Label" xml:space="preserve">
+    <value>Hauptnavigation</value>
+  </data>
+  <data name="Navigation.Dashboard" xml:space="preserve">
+    <value>Übersicht</value>
+  </data>
+  <data name="Navigation.Collection" xml:space="preserve">
+    <value>Sammlung</value>
+  </data>
+  <data name="Navigation.Scan" xml:space="preserve">
+    <value>Scannen</value>
+  </data>
+  <data name="Navigation.Orders" xml:space="preserve">
+    <value>Bestellungen</value>
+  </data>
+  <data name="Navigation.Suggestions" xml:space="preserve">
+    <value>Vorschläge</value>
+  </data>
+  <data name="Navigation.Settings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="Pages.AddSeries" xml:space="preserve">
+    <value>Serie hinzufügen</value>
+  </data>
+  <data name="Pages.Series" xml:space="preserve">
+    <value>Serie</value>
+  </data>
+  <data name="Pages.Volume" xml:space="preserve">
+    <value>Band</value>
+  </data>
+  <data name="Pages.CreateOrder" xml:space="preserve">
+    <value>Neue Bestellung</value>
+  </data>
+  <data name="Pages.Order" xml:space="preserve">
+    <value>Bestellung</value>
+  </data>
+  <data name="Pages.SystemSettings" xml:space="preserve">
+    <value>Systemeinstellungen</value>
+  </data>
+  <data name="NotFound.Title" xml:space="preserve">
+    <value>Seite nicht gefunden</value>
+  </data>
+  <data name="NotFound.Description" xml:space="preserve">
+    <value>Die gesuchte Seite existiert nicht.</value>
+  </data>
+  <data name="NotFound.BackToDashboard" xml:space="preserve">
+    <value>Zurück zur Übersicht</value>
+  </data>
+  <data name="Update.Available" xml:space="preserve">
+    <value>Eine neue Version von Tsundoku ist verfügbar.</value>
+  </data>
+  <data name="Update.Reload" xml:space="preserve">
+    <value>Neu laden</value>
+  </data>
+  <data name="Settings.Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="Settings.LanguageLabel" xml:space="preserve">
+    <value>Sprache der Benutzeroberfläche</value>
+  </data>
+  <data name="Settings.Language.en" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Settings.Language.de" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="Settings.LanguageChangeFailed" xml:space="preserve">
+    <value>Die Sprache konnte nicht geändert werden. Bitte versuche es erneut.</value>
+  </data>
+  <data name="Settings.Account" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="Settings.SignedInAs" xml:space="preserve">
+    <value>Angemeldet als {0}.</value>
+  </data>
+  <data name="Settings.About" xml:space="preserve">
+    <value>Über</value>
+  </data>
+  <data name="Settings.Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Setup.Title" xml:space="preserve">
+    <value>Tsundoku einrichten</value>
+  </data>
+  <data name="Setup.Unavailable" xml:space="preserve">
+    <value>Die Einrichtung ist nicht verfügbar, weil sie bereits abgeschlossen wurde.</value>
+  </data>
+  <data name="Setup.OpenApplication" xml:space="preserve">
+    <value>Tsundoku öffnen</value>
+  </data>
+  <data name="Setup.TokenIntro" xml:space="preserve">
+    <value>Tsundoku läuft im Einrichtungsmodus. Gib das Setup-Token aus dem Container-Log ein, um fortzufahren.</value>
+  </data>
+  <data name="Setup.Token" xml:space="preserve">
+    <value>Setup-Token</value>
+  </data>
+  <data name="Setup.Continue" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="Setup.SettingsIntro" xml:space="preserve">
+    <value>Verbinde Tsundoku mit deinem Keycloak-Client. Die Einstellungen werden vor dem Speichern geprüft.</value>
+  </data>
+  <data name="Setup.PublicBaseUrl" xml:space="preserve">
+    <value>Öffentliche Basis-URL</value>
+  </data>
+  <data name="Setup.PublicBaseUrlHint" xml:space="preserve">
+    <value>Die Adresse, unter der Tsundoku erreichbar ist, zum Beispiel https://app.example.com.</value>
+  </data>
+  <data name="Setup.Authority" xml:space="preserve">
+    <value>Authority</value>
+  </data>
+  <data name="Setup.AuthorityHint" xml:space="preserve">
+    <value>Die Issuer-URL des Keycloak-Realms, zum Beispiel https://auth.example.com/realms/tsundoku.</value>
+  </data>
+  <data name="Setup.ClientId" xml:space="preserve">
+    <value>Client-ID</value>
+  </data>
+  <data name="Setup.ClientSecret" xml:space="preserve">
+    <value>Client-Secret</value>
+  </data>
+  <data name="Setup.RedirectUrisIntro" xml:space="preserve">
+    <value>Trage diese URIs im Keycloak-Client ein:</value>
+  </data>
+  <data name="Setup.RedirectUri" xml:space="preserve">
+    <value>Gültige Redirect-URI</value>
+  </data>
+  <data name="Setup.PostLogoutRedirectUri" xml:space="preserve">
+    <value>Gültige Post-Logout-Redirect-URI</value>
+  </data>
+  <data name="Setup.Checking" xml:space="preserve">
+    <value>Wird geprüft…</value>
+  </data>
+  <data name="Setup.Save" xml:space="preserve">
+    <value>Speichern und anmelden</value>
+  </data>
+  <data name="Setup.Completed" xml:space="preserve">
+    <value>Die Einrichtung ist abgeschlossen. Du wirst zur Anmeldung weitergeleitet…</value>
+  </data>
+  <data name="Setup.Error.ConnectionFailed" xml:space="preserve">
+    <value>Der Server ist nicht erreichbar. Bitte versuche es erneut.</value>
+  </data>
+  <data name="Setup.Error.InvalidSetupToken" xml:space="preserve">
+    <value>Das Setup-Token ist ungültig. Kopiere es aus dem Container-Log. Ein Neustart erzeugt ein neues Token.</value>
+  </data>
+  <data name="Setup.Error.InvalidPublicBaseUrl" xml:space="preserve">
+    <value>Gib die öffentliche Basis-URL als absolute http- oder https-URL ohne Query-String ein.</value>
+  </data>
+  <data name="Setup.Error.InvalidAuthority" xml:space="preserve">
+    <value>Gib die Authority als absolute https-URL ohne Query-String ein.</value>
+  </data>
+  <data name="Setup.Error.MissingClientId" xml:space="preserve">
+    <value>Gib die Client-ID ein.</value>
+  </data>
+  <data name="Setup.Error.MissingClientSecret" xml:space="preserve">
+    <value>Gib das Client-Secret ein.</value>
+  </data>
+  <data name="Setup.Error.AuthorityUnreachable" xml:space="preserve">
+    <value>Die Authority ist nicht erreichbar. Prüfe die URL und ob Tsundoku Keycloak erreichen kann.</value>
+  </data>
+  <data name="Setup.Error.InvalidDiscoveryDocument" xml:space="preserve">
+    <value>Die Authority liefert kein gültiges OpenID-Connect-Discovery-Dokument. Prüfe den Realm in der URL.</value>
+  </data>
+  <data name="Setup.Error.IssuerMismatch" xml:space="preserve">
+    <value>Der von Keycloak gemeldete Issuer weicht von der Authority ab. Prüfe die URL und die Hostname-Konfiguration von Keycloak.</value>
+  </data>
+</root>

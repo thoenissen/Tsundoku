@@ -1,0 +1,46 @@
+using Tsundoku.Server.Features.Account;
+using Tsundoku.Server.Features.Setup;
+
+namespace Tsundoku.Server.Infrastructure.Api;
+
+/// <summary>
+/// Extension methods to protect and map the server API
+/// </summary>
+public static class ApiExtensions
+{
+    #region Methods
+
+    /// <summary>
+    /// Rejects API requests without the anti-CSRF header
+    /// </summary>
+    /// <param name="app">Builder of the request pipeline</param>
+    /// <returns>The builder</returns>
+    public static IApplicationBuilder UseTsundokuAntiCsrf(this IApplicationBuilder app)
+    {
+        return app.UseMiddleware<AntiCsrfMiddleware>();
+    }
+
+    /// <summary>
+    /// Maps all API endpoints below <see cref="ApiPaths.Prefix"/>
+    /// </summary>
+    /// <param name="endpoints">Endpoint route builder</param>
+    /// <returns>The route group of the API</returns>
+    /// <remarks>
+    /// Every API endpoint requires an authenticated user unless it explicitly allows anonymous access.
+    /// Unknown API paths are answered with 404 instead of the client host page.
+    /// </remarks>
+    public static RouteGroupBuilder MapTsundokuApi(this IEndpointRouteBuilder endpoints)
+    {
+        var api = endpoints.MapGroup(ApiPaths.Prefix)
+                           .RequireAuthorization();
+
+        api.MapSetupEndpoints();
+        api.MapAccountApiEndpoints();
+
+        api.Map("{**path}", () => Results.NotFound());
+
+        return api;
+    }
+
+    #endregion // Methods
+}
