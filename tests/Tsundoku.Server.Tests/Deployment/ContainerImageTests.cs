@@ -56,6 +56,37 @@ public sealed class ContainerImageTests : IClassFixture<ContainerImageFixture>
     }
 
     /// <summary>
+    /// The published image contains the static web assets the PWA needs to start and to work offline
+    /// </summary>
+    /// <param name="path">Path of the static web asset</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("/_framework/blazor.webassembly.js")]
+    [InlineData("/service-worker.js")]
+    [InlineData("/service-worker-assets.js")]
+    [InlineData("/manifest.webmanifest")]
+    public async Task ContainerServesStaticWebAsset(string path)
+    {
+        var baseAddress = new UriBuilder(Uri.UriSchemeHttp, _fixture.Container.Hostname, _fixture.Container.GetMappedPublicPort(ContainerImageFixture.HttpPort)).Uri;
+
+        using (var handler = new HttpClientHandler())
+        {
+            handler.AllowAutoRedirect = false;
+
+            using (var client = new HttpClient(handler))
+            {
+                client.BaseAddress = baseAddress;
+
+                using (var response = await client.GetAsync(path, TestContext.Current.CancellationToken))
+                {
+                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                    Assert.NotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// A container started with an empty database redirects to the setup wizard and logs a setup token
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
