@@ -16,6 +16,11 @@ public partial class SettingsPage
     #region Fields
 
     /// <summary>
+    /// Culture shown as selected; it differs from the current culture while a change is in progress
+    /// </summary>
+    private string _selectedCulture = SupportedCultures.Default;
+
+    /// <summary>
     /// Whether the culture is being changed
     /// </summary>
     private bool _isBusy;
@@ -63,22 +68,36 @@ public partial class SettingsPage
             || SupportedCultures.IsSupported(culture) == false
             || culture == CultureService.CurrentCulture)
         {
+            _selectedCulture = CultureService.CurrentCulture;
+
             return;
         }
 
+        // The selection is tracked, so resetting it after a failure changes the rendered value and updates the list.
+        _selectedCulture = culture;
         _isBusy = true;
         _hasError = false;
 
-        if (await AccountService.UpdateCultureAsync(culture))
+        if (await AccountService.UpdateCultureAsync(culture)
+            && await CultureService.SwitchAsync(culture))
         {
-            await CultureService.SwitchAsync(culture);
-
             return;
         }
 
+        _selectedCulture = CultureService.CurrentCulture;
         _isBusy = false;
         _hasError = true;
     }
 
     #endregion // Methods
+
+    #region ComponentBase
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _selectedCulture = CultureService.CurrentCulture;
+    }
+
+    #endregion // ComponentBase
 }

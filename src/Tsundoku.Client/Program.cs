@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -17,13 +18,16 @@ builder.Services.AddLocalization();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
 
-builder.Services.AddScoped(_ => new HttpClient(new CsrfHeaderHandler
-                                               {
-                                                   InnerHandler = new HttpClientHandler()
-                                               })
-                                {
-                                    BaseAddress = new Uri(builder.HostEnvironment.BaseAddress)
-                                });
+builder.Services.AddScoped(services => new HttpClient(new UnauthorizedRedirectHandler(services.GetRequiredService<NavigationManager>())
+                                                      {
+                                                          InnerHandler = new CsrfHeaderHandler
+                                                                         {
+                                                                             InnerHandler = new HttpClientHandler()
+                                                                         }
+                                                      })
+                                       {
+                                           BaseAddress = new Uri(builder.HostEnvironment.BaseAddress)
+                                       });
 
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();

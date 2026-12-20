@@ -1,7 +1,10 @@
 using System.Collections;
 using System.Globalization;
 using System.Resources;
+using System.Text.RegularExpressions;
 
+using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Setup;
 using Tsundoku.Shared.Localization;
 
 namespace Tsundoku.Client.Tests.Localization;
@@ -9,7 +12,7 @@ namespace Tsundoku.Client.Tests.Localization;
 /// <summary>
 /// Tests that every localized text exists in all supported languages
 /// </summary>
-public sealed class SharedResourcesTests
+public sealed partial class SharedResourcesTests
 {
     #region Methods
 
@@ -52,6 +55,64 @@ public sealed class SharedResourcesTests
         Assert.Equal("Einstellungen", resources.GetString("Navigation.Settings", CultureInfo.GetCultureInfo(SupportedCultures.German)));
         Assert.Equal("Einstellungen", resources.GetString("Navigation.Settings", CultureInfo.GetCultureInfo("de-AT")));
     }
+
+    /// <summary>
+    /// Every reason of a rejected setup request has a text, which the setup wizard resolves by the name of the reason
+    /// </summary>
+    [Fact]
+    public void EverySetupErrorHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<SetupError>()
+                          .Select(error => $"Setup.Error.{error}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every supported culture has a name in the language selection
+    /// </summary>
+    [Fact]
+    public void EverySupportedCultureHasName()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = SupportedCultures.All
+                                       .Select(culture => $"Settings.Language.{culture}")
+                                       .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every key used literally with the localizer in the components of the client exists
+    /// </summary>
+    [Fact]
+    public void KeysUsedInComponentsExist()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var files = Directory.EnumerateFiles(RepositoryPaths.ClientSourceDirectory, "*.razor*", SearchOption.AllDirectories)
+                             .Where(file => file.EndsWith(".razor", StringComparison.Ordinal) || file.EndsWith(".razor.cs", StringComparison.Ordinal))
+                             .Where(file => file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) == false
+                                            && file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal) == false)
+                             .ToList();
+
+        var keys = files.SelectMany(file => LocalizerKeyPattern().Matches(File.ReadAllText(file))
+                                                                 .Select(match => match.Groups["key"].Value))
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+
+        Assert.NotEmpty(files);
+        Assert.Contains("Navigation.Settings", keys);
+        Assert.Empty(keys.Where(key => english.ContainsKey(key) == false).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Pattern of a literal key passed to the localizer, for example <c>L["Common.Loading"]</c> or <c>Localizer["Common.Loading", value]</c>
+    /// </summary>
+    /// <returns>The regular expression</returns>
+    [GeneratedRegex("""\b(?:L|Localizer)\[\s*"(?<key>[^"]+)"\s*[,\]]""")]
+    private static partial Regex LocalizerKeyPattern();
 
     /// <summary>
     /// Loads all texts of exactly one culture, without falling back to the parent culture

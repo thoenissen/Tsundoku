@@ -16,7 +16,21 @@ public static class HealthCheckExtensions
     /// </summary>
     public const string Path = "/health";
 
+    /// <summary>
+    /// Name of the database check
+    /// </summary>
+    public const string DatabaseCheckName = "database";
+
     #endregion // Constants
+
+    #region Properties
+
+    /// <summary>
+    /// Time after which the database check reports the database as unhealthy
+    /// </summary>
+    public static TimeSpan DatabaseCheckTimeout { get; } = TimeSpan.FromSeconds(5);
+
+    #endregion // Properties
 
     #region Methods
 
@@ -29,7 +43,15 @@ public static class HealthCheckExtensions
     {
         services.AddHealthChecks()
                 .AddCheck("self", () => HealthCheckResult.Healthy())
-                .AddDbContextCheck<TsundokuDbContext>("database");
+                .AddDbContextCheck<TsundokuDbContext>(DatabaseCheckName);
+
+        services.Configure<HealthCheckServiceOptions>(options =>
+                                                      {
+                                                          foreach (var registration in options.Registrations.Where(registration => registration.Name == DatabaseCheckName))
+                                                          {
+                                                              registration.Timeout = DatabaseCheckTimeout;
+                                                          }
+                                                      });
 
         return services;
     }

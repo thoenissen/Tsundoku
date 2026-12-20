@@ -1,5 +1,10 @@
+using System.Globalization;
+
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Tsundoku.Data;
@@ -175,11 +180,226 @@ public sealed class SystemSettingsServiceTests : IClassFixture<PostgreSqlFixture
     }
 
     /// <summary>
-    /// Changing a secret setting into a regular setting stores the value in plain text
+    /// The values of known secret keys are stored encrypted even if the caller does not flag them as secret
+    /// </summary>
+    /// <param name="key">Known secret key</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(SystemSettingKeys.OidcClientSecret)]
+    [InlineData(SystemSettingKeys.AniListClientSecret)]
+    [InlineData(SystemSettingKeys.MetadataGoogleBooksApiKey)]
+    public async Task KnownSecretIsAlwaysEncrypted(string key)
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            await GetService(factory).SetAsync(key, Secret, false, TestContext.Current.CancellationToken);
+
+            var stored = await LoadSettingAsync(factory, key);
+
+            Assert.NotNull(stored);
+            Assert.True(stored.IsSecret);
+            Assert.DoesNotContain(Secret, stored.Value, StringComparison.Ordinal);
+            Assert.Equal(Secret, factory.Services.GetRequiredService<IConfiguration>()[key]);
+        }
+    }
+
+    /// <summary>
+    /// A known secret cannot be downgraded to a plain text value
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task SecretFlagCanBeChanged()
+    public async Task KnownSecretCannotBeStoredInPlainText()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            var service = GetService(factory);
+
+            await service.SetAsync(SystemSettingKeys.OidcClientSecret, Secret, true, TestContext.Current.CancellationToken);
+            await service.SetAsync(SystemSettingKeys.OidcClientSecret.ToLowerInvariant(), "changed-" + Secret, false, TestContext.Current.CancellationToken);
+
+            var stored = await LoadSettingAsync(factory, SystemSettingKeys.OidcClientSecret);
+
+            Assert.NotNull(stored);
+            Assert.True(stored.IsSecret);
+            Assert.DoesNotContain(Secret, stored.Value, StringComparison.Ordinal);
+            Assert.Equal("changed-" + Secret, factory.Services.GetRequiredService<IOptionsMonitor<OidcOptions>>().CurrentValue.ClientSecret);
+        }
+    }
+
+    /// <summary>
+    /// A known key is stored in its canonical casing, whatever casing the caller uses
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task KnownKeyIsStoredInCanonicalCasing()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            await GetService(factory).SetAsync(SystemSettingKeys.GeneralTimeZone.ToUpperInvariant(), "Asia/Tokyo", false, TestContext.Current.CancellationToken);
+
+            var settings = await LoadAllSettingsAsync(factory);
+
+            var setting = Assert.Single(settings);
+
+            Assert.Equal(SystemSettingKeys.GeneralTimeZone, setting.Key);
+            Assert.Equal("Asia/Tokyo", factory.Services.GetRequiredService<IOptionsMonitor<GeneralOptions>>().CurrentValue.TimeZone);
+        }
+    }
+
+    /// <summary>
+    /// Keys that only differ in casing refer to the same setting
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task KeysDifferingInCasingShareOneSetting()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            var service = GetService(factory);
+
+            await service.SetAsync("Custom:Key", "first", false, TestContext.Current.CancellationToken);
+            await service.SetAsync("custom:KEY", "second", false, TestContext.Current.CancellationToken);
+            await service.SetAsync([
+                                       new SystemSettingChange
+                                       {
+                                           Key = "CUSTOM:key",
+                                           Value = "third"
+                                       },
+                                       new SystemSettingChange
+                                       {
+                                           Key = "custom:key",
+                                           Value = "fourth"
+                                       }
+                                   ],
+                                   TestContext.Current.CancellationToken);
+
+            var setting = Assert.Single(await LoadAllSettingsAsync(factory));
+
+            Assert.Equal("Custom:Key", setting.Key);
+            Assert.Equal("fourth", setting.Value);
+            Assert.Equal("fourth", factory.Services.GetRequiredService<IConfiguration>()["custom:key"]);
+        }
+    }
+
+    /// <summary>
+    /// The database rejects two settings whose keys only differ in casing
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DatabaseRejectsKeysDifferingOnlyInCasing()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<TsundokuDbContext>();
+
+                context.SystemSettings.Add(new SystemSetting
+                                           {
+                                               Key = SystemSettingKeys.GeneralTimeZone,
+                                               Value = "Asia/Tokyo"
+                                           });
+                context.SystemSettings.Add(new SystemSetting
+                                           {
+                                               Key = SystemSettingKeys.GeneralTimeZone.ToLowerInvariant(),
+                                               Value = "UTC"
+                                           });
+
+                await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+            }
+        }
+    }
+
+    /// <summary>
+    /// A cancellation after the settings have been stored still reloads the configuration
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CancellationAfterSaveStillReloadsConfiguration()
+    {
+        using (var interceptor = new CancelAfterSettingsSaveInterceptor())
+        {
+            await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+            {
+                await using (var cancellingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.ConfigureDbContext<TsundokuDbContext>(options => options.AddInterceptors(interceptor)))))
+                {
+                    var service = cancellingFactory.Services.GetRequiredService<SystemSettingsService>();
+                    var monitor = cancellingFactory.Services.GetRequiredService<IOptionsMonitor<GeneralOptions>>();
+
+                    await service.SetAsync(SystemSettingKeys.GeneralTimeZone, "Asia/Tokyo", false, interceptor.CancellationToken);
+
+                    Assert.True(interceptor.CancellationToken.IsCancellationRequested);
+                    Assert.Equal("Asia/Tokyo", monitor.CurrentValue.TimeZone);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A change listener of the configuration can write settings itself, because it does not run while the settings are locked
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangeListenerRunsOutsideTheLock()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            var service = GetService(factory);
+            var monitor = factory.Services.GetRequiredService<IOptionsMonitor<GeneralOptions>>();
+            var listenerCalls = 0;
+            var nestedWriteCompleted = false;
+
+            using (monitor.OnChange(_ =>
+                                    {
+                                        if (Interlocked.Increment(ref listenerCalls) == 1)
+                                        {
+                                            var nestedWrite = service.SetAsync(SystemSettingKeys.GeneralPublicBaseUrl, "https://app.example.com", false, TestContext.Current.CancellationToken);
+
+                                            nestedWriteCompleted = SpinWait.SpinUntil(() => nestedWrite.IsCompleted, TimeSpan.FromSeconds(10));
+                                        }
+                                    }))
+            {
+                await Task.Run(() => service.SetAsync(SystemSettingKeys.GeneralTimeZone, "Asia/Tokyo", false, TestContext.Current.CancellationToken),
+                               TestContext.Current.CancellationToken);
+            }
+
+            Assert.True(nestedWriteCompleted);
+            Assert.Equal("Asia/Tokyo", monitor.CurrentValue.TimeZone);
+            Assert.Equal("https://app.example.com", monitor.CurrentValue.PublicBaseUrl);
+        }
+    }
+
+    /// <summary>
+    /// After concurrent writes, the configuration reflects the stored state
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ConcurrentWritesLeaveLatestStateInConfiguration()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            var service = GetService(factory);
+
+            var writes = Enumerable.Range(0, 10)
+                                   .Select(index => Task.Run(() => service.SetAsync(SystemSettingKeys.GeneralTimeZone, $"Zone/{index}", false, TestContext.Current.CancellationToken),
+                                                             TestContext.Current.CancellationToken))
+                                   .ToList();
+
+            await Task.WhenAll(writes);
+
+            var stored = await LoadSettingAsync(factory, SystemSettingKeys.GeneralTimeZone);
+
+            Assert.NotNull(stored);
+            Assert.Equal(stored.Value, factory.Services.GetRequiredService<IOptionsMonitor<GeneralOptions>>().CurrentValue.TimeZone);
+        }
+    }
+
+    /// <summary>
+    /// The secret flag of a setting that is not a known secret follows the caller
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SecretFlagOfRegularSettingCanBeChanged()
     {
         await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
         {
@@ -290,6 +510,51 @@ public sealed class SystemSettingsServiceTests : IClassFixture<PostgreSqlFixture
     }
 
     /// <summary>
+    /// A secret that cannot be decrypted is reported by a single warning that names only its key, never the stored payload
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UndecryptableSecretLogsOnlyKey()
+    {
+        var payload = $"not-a-protected-payload-{Guid.NewGuid():N}";
+
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<TsundokuDbContext>();
+
+                context.SystemSettings.Add(new SystemSetting
+                                           {
+                                               Key = SystemSettingKeys.OidcClientSecret,
+                                               Value = payload,
+                                               IsSecret = true
+                                           });
+
+                await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            await GetService(factory).ReloadAsync(TestContext.Current.CancellationToken);
+
+            var warning = Assert.Single(factory.Logs.Entries,
+                                        entry => entry.Category == typeof(SystemSettingsService).FullName
+                                                 && entry.Level == LogLevel.Warning);
+
+            Assert.Equal(SystemSettingKeys.OidcClientSecret, warning.Properties.GetValueOrDefault("Key"));
+            Assert.Contains(SystemSettingKeys.OidcClientSecret, warning.Message, StringComparison.Ordinal);
+
+            Assert.All(factory.Logs.Entries,
+                       entry =>
+                       {
+                           Assert.DoesNotContain(payload, entry.Message, StringComparison.Ordinal);
+                           Assert.DoesNotContain(payload, entry.Exception?.ToString() ?? string.Empty, StringComparison.Ordinal);
+                           Assert.All(entry.Properties.Values,
+                                      value => Assert.DoesNotContain(payload, Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.Ordinal));
+                       });
+        }
+    }
+
+    /// <summary>
     /// Gets the settings service of the server
     /// </summary>
     /// <param name="factory">Factory running the server</param>
@@ -314,6 +579,23 @@ public sealed class SystemSettingsServiceTests : IClassFixture<PostgreSqlFixture
                               .SystemSettings
                               .AsNoTracking()
                               .SingleOrDefaultAsync(setting => setting.Key == key, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Loads the stored state of all settings
+    /// </summary>
+    /// <param name="factory">Factory running the server</param>
+    /// <returns>The stored settings</returns>
+    private static async Task<List<SystemSetting>> LoadAllSettingsAsync(TsundokuApplicationFactory factory)
+    {
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            return await scope.ServiceProvider
+                              .GetRequiredService<TsundokuDbContext>()
+                              .SystemSettings
+                              .AsNoTracking()
+                              .ToListAsync(TestContext.Current.CancellationToken);
         }
     }
 

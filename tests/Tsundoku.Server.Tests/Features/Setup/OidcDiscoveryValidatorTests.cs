@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Tsundoku.Server.Features.Setup;
@@ -75,6 +76,59 @@ public sealed class OidcDiscoveryValidatorTests : IDisposable
         _provider.StubDiscoveryDocument("https://auth.example.com/realms/other", "/realms/other");
 
         Assert.Equal(SetupError.IssuerMismatch, await ValidateAsync(_provider.ServerUrl + "/realms/other"));
+    }
+
+    /// <summary>
+    /// The registered client does not follow redirects, so a redirect to a valid document is reported as invalid document
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RedirectIsNotFollowed()
+    {
+        _provider.StubRedirect("/realms/moved/.well-known/openid-configuration", _provider.Authority + OidcDiscoveryValidator.DiscoveryPath);
+
+        Assert.Equal(SetupError.InvalidDiscoveryDocument, await ValidateWithRegisteredClientAsync(_provider.ServerUrl + "/realms/moved"));
+    }
+
+    /// <summary>
+    /// The registered client rejects a document larger than the allowed size
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OversizedDocumentIsRejected()
+    {
+        _provider.StubResponse("/realms/large/.well-known/openid-configuration", 200, new string(' ', SetupExtensions.DiscoveryMaxResponseSize + 1));
+
+        Assert.NotNull(await ValidateWithRegisteredClientAsync(_provider.ServerUrl + "/realms/large"));
+    }
+
+    /// <summary>
+    /// The registered client still accepts a valid document
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RegisteredClientAcceptsValidDocument()
+    {
+        Assert.Null(await ValidateWithRegisteredClientAsync(_provider.Authority));
+    }
+
+    /// <summary>
+    /// Validates an authority with the validator and client registered by <see cref="SetupExtensions.AddTsundokuSetup"/>
+    /// </summary>
+    /// <param name="authority">Authority</param>
+    /// <returns>The error found, or <see langword="null"/> if the authority is valid</returns>
+    private static async Task<SetupError?> ValidateWithRegisteredClientAsync(string authority)
+    {
+        var services = new ServiceCollection();
+
+        services.AddLogging();
+        services.AddTsundokuSetup();
+
+        await using (var serviceProvider = services.BuildServiceProvider())
+        {
+            return await serviceProvider.GetRequiredService<OidcDiscoveryValidator>()
+                                        .ValidateAsync(authority, TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Time.Testing;
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Data.Versioning;
+using Tsundoku.Server.Tests.Data.TestModel;
 using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Data.Versioning;
@@ -275,6 +276,223 @@ public sealed class VersioningInterceptorTests : IClassFixture<PostgreSqlFixture
 
         Assert.Equal(2, stored.Version);
         Assert.Equal(user.ChangeSequence, stored.ChangeSequence);
+    }
+
+    /// <summary>
+    /// Deleting an entity based on an outdated version fails and keeps the stored entity
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingOutdatedVersionThrowsConcurrencyException()
+    {
+        var id = await AddUserAsync();
+
+        await using (var outdatedContext = CreateContext())
+        {
+            var outdatedUser = await outdatedContext.AppUsers.SingleAsync(user => user.Id == id, TestContext.Current.CancellationToken);
+
+            await RenameUserAsync(id, "Concurrent change");
+
+            outdatedContext.AppUsers.Remove(outdatedUser);
+
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => outdatedContext.SaveChangesAsync(TestContext.Current.CancellationToken));
+        }
+
+        var stored = await LoadUserAsync(id);
+
+        Assert.False(stored.IsDeleted);
+        Assert.Equal(2, stored.Version);
+        Assert.Equal("Concurrent change", stored.DisplayName);
+    }
+
+    /// <summary>
+    /// The change sequence assigned by the database is read back into the entity on insert, update and soft delete
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangeSequenceIsReadBackAfterEverySave()
+    {
+        var user = CreateUser();
+
+        user.ChangeSequence = long.MaxValue;
+
+        await using (var context = CreateContext())
+        {
+            context.AppUsers.Add(user);
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var added = user.ChangeSequence;
+
+            Assert.NotEqual(long.MaxValue, added);
+            Assert.Equal(added, (await LoadUserAsync(user.Id)).ChangeSequence);
+
+            user.DisplayName = "Changed";
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var modified = user.ChangeSequence;
+
+            Assert.True(modified > added);
+            Assert.Equal(modified, (await LoadUserAsync(user.Id)).ChangeSequence);
+
+            context.AppUsers.Remove(user);
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            Assert.True(user.ChangeSequence > modified);
+            Assert.Equal(user.ChangeSequence, (await LoadUserAsync(user.Id)).ChangeSequence);
+        }
+    }
+
+    /// <summary>
+    /// A transaction changing a synchronized entity blocks other writers until it commits, so the change sequence follows the commit order
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangeSequenceFollowsCommitOrder()
+    {
+        var first = CreateUser();
+        var second = CreateUser();
+
+        await using (var firstContext = CreateContext())
+        {
+            await using (var secondContext = CreateContext())
+            {
+                await using (var transaction = await firstContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken))
+                {
+                    firstContext.AppUsers.Add(first);
+
+                    await firstContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+                    secondContext.AppUsers.Add(second);
+
+                    var secondSave = secondContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+
+                    Assert.False(secondSave.IsCompleted);
+
+                    await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+                    await secondSave;
+                }
+            }
+        }
+
+        Assert.True(second.ChangeSequence > first.ChangeSequence);
+    }
+
+    /// <summary>
+    /// Every table of an entity derived from <see cref="EntityBase"/> has the trigger assigning the change sequence
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EverySynchronizedTableHasChangeSequenceTrigger()
+    {
+        await using (var context = CreateContext())
+        {
+            var triggers = await context.Database
+                                        .SqlQueryRaw<string>("""
+                                                             SELECT event_object_table || ':' || event_manipulation AS "Value"
+                                                             FROM information_schema.triggers
+                                                             WHERE trigger_name = {0}
+                                                               AND action_timing = 'BEFORE'
+                                                               AND action_orientation = 'ROW'
+                                                               AND action_statement = {1}
+                                                             """,
+                                                             ChangeSequenceTrigger.TriggerName,
+                                                             $"EXECUTE FUNCTION {ChangeSequenceTrigger.FunctionName}()")
+                                        .ToListAsync(TestContext.Current.CancellationToken);
+
+            var tables = context.Model
+                                .GetEntityTypes()
+                                .Where(entityType => entityType.BaseType == null
+                                                     && entityType.ClrType.IsAssignableTo(typeof(EntityBase)))
+                                .Select(entityType => entityType.GetTableName())
+                                .ToList();
+
+            Assert.NotEmpty(tables);
+            Assert.All(tables,
+                       table =>
+                       {
+                           Assert.Contains($"{table}:INSERT", triggers);
+                           Assert.Contains($"{table}:UPDATE", triggers);
+                       });
+        }
+    }
+
+    /// <summary>
+    /// Deleting a principal turns it into a tombstone and leaves its dependents untouched, even if the relationships are configured to cascade
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingPrincipalKeepsDependents()
+    {
+        var builder = new DbContextOptionsBuilder<TsundokuDbContext>();
+
+        builder.UseTsundokuDatabase(await _database.CreateDatabaseAsync())
+               .AddInterceptors(new VersioningInterceptor(_timeProvider, _auditUserProvider));
+
+        var parent = new TestParent
+                     {
+                         Name = "Parent"
+                     };
+
+        var child = new TestChild();
+
+        await using (var context = new RelationshipTestDbContext(builder.Options))
+        {
+            await CreateRelationshipSchemaAsync(context);
+
+            context.Parents.Add(parent);
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            child.RequiredParentId = parent.Id;
+            child.OptionalParentId = parent.Id;
+
+            context.Children.Add(child);
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            context.Parents.Remove(parent);
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = new RelationshipTestDbContext(builder.Options))
+        {
+            var storedParent = await context.Parents
+                                            .IgnoreQueryFilters([TsundokuDbContext.SoftDeleteFilter])
+                                            .SingleAsync(entity => entity.Id == parent.Id, TestContext.Current.CancellationToken);
+
+            var storedChild = await context.Children.SingleAsync(entity => entity.Id == child.Id, TestContext.Current.CancellationToken);
+
+            Assert.True(storedParent.IsDeleted);
+            Assert.False(storedChild.IsDeleted);
+            Assert.Equal(1, storedChild.Version);
+            Assert.Equal(parent.Id, storedChild.RequiredParentId);
+            Assert.Equal(parent.Id, storedChild.OptionalParentId);
+        }
+    }
+
+    /// <summary>
+    /// Creates the schema of a <see cref="RelationshipTestDbContext"/> including the change sequence triggers
+    /// </summary>
+    /// <param name="context">Context</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static async Task CreateRelationshipSchemaAsync(RelationshipTestDbContext context)
+    {
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        await context.Database.ExecuteSqlRawAsync(ChangeSequenceTrigger.GetCreateFunctionSql(), TestContext.Current.CancellationToken);
+
+        foreach (var type in new[] { typeof(TestParent), typeof(TestChild) })
+        {
+            var table = context.Model.FindEntityType(type)?.GetTableName() ?? throw new InvalidOperationException($"The type '{type.Name}' is not mapped.");
+
+            await context.Database.ExecuteSqlRawAsync(ChangeSequenceTrigger.GetCreateTriggerSql(table), TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>

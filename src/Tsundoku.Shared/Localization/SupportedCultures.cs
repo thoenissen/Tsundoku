@@ -67,6 +67,26 @@ public static class SupportedCultures
     }
 
     /// <summary>
+    /// Maps the first culture name whose language is supported to its supported culture
+    /// </summary>
+    /// <param name="names">Culture names in the order of preference, for example the languages of the browser</param>
+    /// <returns>The supported culture of the first supported language, or <see langword="null"/> if no language is supported</returns>
+    public static string? MatchFirst(IEnumerable<string?> names)
+    {
+        foreach (var name in names)
+        {
+            var match = Match(name);
+
+            if (match != null)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Maps a culture name to the supported culture of its language, falling back to the default culture
     /// </summary>
     /// <param name="name">Culture name, for example <c>de-AT</c></param>

@@ -1,3 +1,5 @@
+using System.Net;
+
 using Tsundoku.Server.Infrastructure.Hosting;
 using Tsundoku.Server.Tests.Infrastructure;
 
@@ -65,11 +67,59 @@ public sealed class SecurityHeadersTests : IClassFixture<PostgreSqlFixture>, IAs
         {
             using (var response = await client.GetAsync(path, TestContext.Current.CancellationToken))
             {
-                Assert.Equal(SecurityHeadersMiddleware.ContentSecurityPolicy, GetHeader(response, "Content-Security-Policy"));
-                Assert.Equal("DENY", GetHeader(response, "X-Frame-Options"));
-                Assert.Equal("nosniff", GetHeader(response, "X-Content-Type-Options"));
-                Assert.Equal(SecurityHeadersMiddleware.ReferrerPolicy, GetHeader(response, "Referrer-Policy"));
-                Assert.Equal(SecurityHeadersMiddleware.PermissionsPolicy, GetHeader(response, "Permissions-Policy"));
+                AssertSecurityHeaders(response);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The 503 of the API in setup mode carries the security headers
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SetupRequiredResponseCarriesSecurityHeaders()
+    {
+        using (var client = Factory.CreateBrowserClient())
+        {
+            using (var request = TsundokuApplicationFactory.CreateApiRequest(HttpMethod.Get, "/api/account/me"))
+            {
+                using (var response = await client.SendAsync(request, TestContext.Current.CancellationToken))
+                {
+                    Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+
+                    AssertSecurityHeaders(response);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Error responses of the API carry the security headers once the sign-in is configured
+    /// </summary>
+    /// <param name="path">Requested path</param>
+    /// <param name="statusCode">Expected status code</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("/api/account/me", HttpStatusCode.Unauthorized)]
+    [InlineData("/api/unknown", HttpStatusCode.NotFound)]
+    public async Task ErrorResponseCarriesSecurityHeaders(string path, HttpStatusCode statusCode)
+    {
+        using (var provider = new FakeOidcProvider())
+        {
+            await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync(), provider.CreateSettings()))
+            {
+                using (var client = factory.CreateBrowserClient())
+                {
+                    using (var request = TsundokuApplicationFactory.CreateApiRequest(HttpMethod.Get, path))
+                    {
+                        using (var response = await client.SendAsync(request, TestContext.Current.CancellationToken))
+                        {
+                            Assert.Equal(statusCode, response.StatusCode);
+
+                            AssertSecurityHeaders(response);
+                        }
+                    }
+                }
             }
         }
     }
@@ -83,6 +133,19 @@ public sealed class SecurityHeadersTests : IClassFixture<PostgreSqlFixture>, IAs
         Assert.Contains("'wasm-unsafe-eval'", SecurityHeadersMiddleware.ContentSecurityPolicy, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'none'", SecurityHeadersMiddleware.ContentSecurityPolicy, StringComparison.Ordinal);
         Assert.Contains("camera=(self)", SecurityHeadersMiddleware.PermissionsPolicy, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Asserts that a response carries all security headers
+    /// </summary>
+    /// <param name="response">Response</param>
+    private static void AssertSecurityHeaders(HttpResponseMessage response)
+    {
+        Assert.Equal(SecurityHeadersMiddleware.ContentSecurityPolicy, GetHeader(response, "Content-Security-Policy"));
+        Assert.Equal("DENY", GetHeader(response, "X-Frame-Options"));
+        Assert.Equal("nosniff", GetHeader(response, "X-Content-Type-Options"));
+        Assert.Equal(SecurityHeadersMiddleware.ReferrerPolicy, GetHeader(response, "Referrer-Policy"));
+        Assert.Equal(SecurityHeadersMiddleware.PermissionsPolicy, GetHeader(response, "Permissions-Policy"));
     }
 
     /// <summary>

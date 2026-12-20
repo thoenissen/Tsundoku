@@ -10,14 +10,19 @@ public sealed class SetupResult
     #region Properties
 
     /// <summary>
-    /// Whether the request succeeded
+    /// Outcome of the request
     /// </summary>
-    public required bool Succeeded { get; init; }
+    public required SetupResultStatus Status { get; init; }
 
     /// <summary>
-    /// Reason of the rejection, or <see langword="null"/> if the request succeeded or the server could not be reached
+    /// Reason of the rejection if <see cref="Status"/> is <see cref="SetupResultStatus.Rejected"/>
     /// </summary>
     public SetupError? Error { get; init; }
+
+    /// <summary>
+    /// Whether the request succeeded
+    /// </summary>
+    public bool Succeeded => Status == SetupResultStatus.Succeeded;
 
     #endregion // Properties
 }

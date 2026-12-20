@@ -32,6 +32,8 @@ public static class DatabaseServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<IAuditUserProvider, SystemAuditUserProvider>();
         services.TryAddScoped<VersioningInterceptor>();
+        services.TryAddSingleton(new DatabaseStartupRetryOptions());
+        services.TryAddSingleton<DatabaseStartupRetry>();
 
         services.AddDbContext<TsundokuDbContext>((serviceProvider, options) =>
                                                  {

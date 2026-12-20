@@ -12,6 +12,7 @@
     --color-primary-hover: #a3360a;
     --color-on-primary: #ffffff;
     --color-error: #b42318;
+    --color-on-error: #ffffff;
     --color-focus: #2563eb;
 
     --radius: 0.75rem;
@@ -38,6 +39,7 @@
         --color-primary-hover: #fda36f;
         --color-on-primary: #1b1007;
         --color-error: #ff8a80;
+        --color-on-error: #16171b;
         --color-focus: #7aa2ff;
         --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 30%);
     }
@@ -497,7 +499,7 @@ code {
     border-radius: 0.75rem;
 }
 
-/* Error UI of Blazor */
+/* Error UI of Blazor; the text contrast on --color-error is 6.6:1 (light) and 7.9:1 (dark) */
 #blazor-error-ui {
     position: fixed;
     right: 0;
@@ -509,7 +511,7 @@ code {
     align-items: center;
     padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom));
     background: var(--color-error);
-    color: #ffffff;
+    color: var(--color-on-error);
 }
 
 #blazor-error-ui .reload {

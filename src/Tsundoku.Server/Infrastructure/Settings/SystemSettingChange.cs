@@ -20,6 +20,9 @@ public sealed class SystemSettingChange
     /// <summary>
     /// Whether the value is a secret and has to be stored encrypted
     /// </summary>
+    /// <remarks>
+    /// Values of the keys in <see cref="SystemSettingKeys.Secrets"/> are always stored encrypted, regardless of this flag.
+    /// </remarks>
     public bool IsSecret { get; init; }
 
     #endregion // Properties

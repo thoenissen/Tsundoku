@@ -127,15 +127,18 @@ public sealed class SetupModeTests : IClassFixture<PostgreSqlFixture>, IAsyncLif
     }
 
     /// <summary>
-    /// Other API endpoints answer 503 with a header telling the client to open the setup
+    /// Other API endpoints answer 503 with a header telling the client to open the setup, even if the path has a file extension
     /// </summary>
+    /// <param name="path">Requested path</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task ApiReportsSetupRequired()
+    [Theory]
+    [InlineData("/api/account/me")]
+    [InlineData("/api/export.json")]
+    public async Task ApiReportsSetupRequired(string path)
     {
         using (var client = Factory.CreateBrowserClient())
         {
-            using (var request = TsundokuApplicationFactory.CreateApiRequest(HttpMethod.Get, "/api/account/me"))
+            using (var request = TsundokuApplicationFactory.CreateApiRequest(HttpMethod.Get, path))
             {
                 using (var response = await client.SendAsync(request, TestContext.Current.CancellationToken))
                 {

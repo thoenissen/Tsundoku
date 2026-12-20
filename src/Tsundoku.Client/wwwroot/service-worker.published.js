@@ -4,7 +4,12 @@
 self.importScripts('./service-worker-assets.js');
 self.addEventListener('install', event => event.waitUntil(onInstall()));
 self.addEventListener('activate', event => event.waitUntil(onActivate()));
-self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
+self.addEventListener('fetch', event => {
+    // Requests the service worker does not answer are left to the browser.
+    if (isHandled(event.request)) {
+        event.respondWith(onFetch(event));
+    }
+});
 self.addEventListener('message', onMessage);
 
 const cacheNamePrefix = 'offline-cache-';
@@ -12,7 +17,7 @@ const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
 const offlineAssetsInclude = [/\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff2?$/, /\.png$/, /\.svg$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/, /\.webmanifest$/];
 const offlineAssetsExclude = [/^service-worker\.js$/];
 
-// Navigations to these paths are handled by the server (sign-in, sign-out, API, health) and never answered with the app shell.
+// Requests to these paths are handled by the server (sign-in, sign-out, API, health) and never answered by the service worker.
 const serverPaths = [/^\/account\//, /^\/api\//, /^\/signin-oidc/, /^\/signout-callback-oidc/, /^\/health/];
 
 const base = '/';
@@ -45,21 +50,26 @@ function onMessage(event) {
     }
 }
 
-async function onFetch(event) {
-    let cachedResponse = null;
-
-    if (event.request.method === 'GET') {
-        const url = new URL(event.request.url);
-        const isServerPath = url.origin === self.origin && serverPaths.some(pattern => pattern.test(url.pathname));
-        const shouldServeIndexHtml = event.request.mode === 'navigate'
-            && !isServerPath
-            && !manifestUrlList.some(manifestUrl => manifestUrl === event.request.url);
-
-        const request = shouldServeIndexHtml ? 'index.html' : event.request;
-        const cache = await caches.open(cacheName);
-
-        cachedResponse = await cache.match(request);
+// Only GET requests for the application itself are answered from the cache; everything else goes to the network unchanged.
+function isHandled(request) {
+    if (request.method !== 'GET') {
+        return false;
     }
+
+    const url = new URL(request.url);
+
+    return url.origin === self.origin
+        && !serverPaths.some(pattern => pattern.test(url.pathname));
+}
+
+async function onFetch(event) {
+    const shouldServeIndexHtml = event.request.mode === 'navigate'
+        && !manifestUrlList.some(manifestUrl => manifestUrl === event.request.url);
+
+    const request = shouldServeIndexHtml ? 'index.html' : event.request;
+    const cache = await caches.open(cacheName);
+
+    let cachedResponse = await cache.match(request);
 
     if (cachedResponse && cachedResponse.redirected) {
         const clonedResponse = cachedResponse.clone();

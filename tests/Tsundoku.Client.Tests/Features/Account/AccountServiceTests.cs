@@ -71,6 +71,7 @@ public sealed class AccountServiceTests : ClientTestContext
 
         Assert.Equal(expected, result.Status);
         Assert.Null(result.User);
+        Assert.Empty(Navigation.History);
     }
 
     /// <summary>

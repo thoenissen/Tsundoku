@@ -49,6 +49,9 @@ public static class AccountEndpoints
     /// </summary>
     /// <param name="returnUrl">Local URL to return to after signing in</param>
     /// <returns>The challenge result</returns>
+    /// <remarks>
+    /// The OpenID Connect handler is challenged explicitly, because the default challenge of the application answers 401.
+    /// </remarks>
     private static IResult Login(string? returnUrl)
     {
         var properties = new AuthenticationProperties
@@ -63,12 +66,18 @@ public static class AccountEndpoints
     /// Signs out of the application and ends the session at the OpenID Connect provider
     /// </summary>
     /// <param name="context">Context of the request</param>
-    /// <returns>The sign-out result</returns>
+    /// <returns>The sign-out result, or 400 if the request was not sent by the application itself</returns>
     /// <remarks>
     /// Sign-out is only accepted as POST. The authentication cookie is <c>SameSite=Strict</c>, so a cross-site form cannot sign out a user.
+    /// Forms of other hosts of the same site are rejected by <see cref="SameOriginRequest"/>.
     /// </remarks>
     private static IResult Logout(HttpContext context)
     {
+        if (SameOriginRequest.IsSameOrigin(context.Request) == false)
+        {
+            return Results.BadRequest();
+        }
+
         if (context.User.Identity?.IsAuthenticated != true)
         {
             return Results.LocalRedirect(LocalReturnUrl.Default);

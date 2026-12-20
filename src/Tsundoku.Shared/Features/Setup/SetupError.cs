@@ -14,7 +14,7 @@ public enum SetupError
     InvalidSetupToken,
 
     /// <summary>
-    /// The public base URL is not an absolute HTTP or HTTPS URL
+    /// The public base URL is not an absolute HTTPS URL without a path
     /// </summary>
     InvalidPublicBaseUrl,
 
@@ -46,5 +46,10 @@ public enum SetupError
     /// <summary>
     /// The issuer in the discovery document differs from the authority
     /// </summary>
-    IssuerMismatch
+    IssuerMismatch,
+
+    /// <summary>
+    /// The setup has already been completed
+    /// </summary>
+    SetupCompleted
 }

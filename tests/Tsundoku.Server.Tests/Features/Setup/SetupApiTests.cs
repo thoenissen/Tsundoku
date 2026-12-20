@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
@@ -221,6 +222,11 @@ public sealed class SetupApiTests : IClassFixture<PostgreSqlFixture>, IAsyncLife
 
             using (var response = await SendAsync(client, "/api/setup", token, CreateRequest(_provider.Authority)))
             {
+                await AssertErrorAsync(response, HttpStatusCode.NotFound, SetupError.SetupCompleted);
+            }
+
+            using (var response = await SendRawAsync(client, token, "{ not json"))
+            {
                 Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             }
 
@@ -236,6 +242,66 @@ public sealed class SetupApiTests : IClassFixture<PostgreSqlFixture>, IAsyncLife
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Of two simultaneous submissions only one is stored; the other one is told that the setup is already complete
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SimultaneousSubmissionsCompleteOnce()
+    {
+        var authority = _provider.ServerUrl + "/realms/slow";
+
+        _provider.StubDiscoveryDocument(authority, "/realms/slow", TimeSpan.FromMilliseconds(500));
+
+        var token = GetToken();
+
+        using (var client = Factory.CreateBrowserClient())
+        {
+            var first = SendAsync(client, "/api/setup", token, CreateRequest(authority));
+            var second = SendAsync(client, "/api/setup", token, CreateRequest(authority));
+            var responses = await Task.WhenAll(first, second);
+
+            try
+            {
+                Assert.Single(responses, response => response.StatusCode == HttpStatusCode.NoContent);
+
+                await AssertErrorAsync(responses.Single(response => response.StatusCode != HttpStatusCode.NoContent), HttpStatusCode.NotFound, SetupError.SetupCompleted);
+            }
+            finally
+            {
+                foreach (var response in responses)
+                {
+                    response.Dispose();
+                }
+            }
+        }
+
+        Assert.False(Factory.Services.GetRequiredService<SetupService>().IsSetupRequired);
+    }
+
+    /// <summary>
+    /// A malformed body is rejected while the setup is available
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task MalformedBodyIsRejected()
+    {
+        using (var client = Factory.CreateBrowserClient())
+        {
+            using (var response = await SendRawAsync(client, GetToken(), "{ not json"))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            }
+
+            using (var response = await SendRawAsync(client, GetToken(), "null"))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            }
+        }
+
+        Assert.True(Factory.Services.GetRequiredService<SetupService>().IsSetupRequired);
     }
 
     /// <summary>
@@ -314,6 +380,24 @@ public sealed class SetupApiTests : IClassFixture<PostgreSqlFixture>, IAsyncLife
             {
                 request.Content = JsonContent.Create(body);
             }
+
+            return await client.SendAsync(request, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Sends a setup request with a raw JSON body
+    /// </summary>
+    /// <param name="client">Client</param>
+    /// <param name="token">Setup token</param>
+    /// <param name="json">Body of the request</param>
+    /// <returns>The response</returns>
+    private static async Task<HttpResponseMessage> SendRawAsync(HttpClient client, string token, string json)
+    {
+        using (var request = TsundokuApplicationFactory.CreateApiRequest(HttpMethod.Post, "/api/setup"))
+        {
+            request.Headers.Add(ApiHeaders.SetupToken, token);
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
             return await client.SendAsync(request, TestContext.Current.CancellationToken);
         }

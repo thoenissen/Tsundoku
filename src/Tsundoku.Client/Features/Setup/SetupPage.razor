@@ -2,7 +2,7 @@
 @layout SetupLayout
 @attribute [AllowAnonymous]
 
-<PageTitle>@L["Setup.Title"] – Tsundoku</PageTitle>
+<PageTitle>@L["Common.PageTitle", L["Setup.Title"]]</PageTitle>
 
 <h1>@L["Setup.Title"]</h1>
 
@@ -12,8 +12,15 @@
         <LoadingIndicator />
         break;
 
-    case SetupStep.Unavailable:
-        <p>@L["Setup.Unavailable"]</p>
+    case SetupStep.LoadFailed:
+        <section class="notice-page">
+            <p role="alert">@L["Setup.LoadFailed"]</p>
+            <button type="button" class="button button--primary" @onclick="LoadStatusAsync">@L["Common.TryAgain"]</button>
+        </section>
+        break;
+
+    case SetupStep.AlreadyCompleted:
+        <p>@L["Setup.AlreadyCompleted"]</p>
         <a class="button button--primary" href="">@L["Setup.OpenApplication"]</a>
         break;
 

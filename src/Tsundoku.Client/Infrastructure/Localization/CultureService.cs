@@ -12,8 +12,9 @@ namespace Tsundoku.Client.Infrastructure.Localization;
 /// </summary>
 /// <remarks>
 /// The culture is chosen once on startup, because WebAssembly loads the localized resources only then. It is taken from the
-/// browser storage, which caches the culture stored for the user on the server, or from the browser language. When the culture
-/// of the user differs, it is stored and the application is reloaded.
+/// browser storage, which caches the culture stored for the user on the server, or from the first supported language in the
+/// language list of the browser, like the server does with the <c>Accept-Language</c> header. When the culture of the user
+/// differs, it is stored and the application is reloaded.
 /// </remarks>
 public sealed class CultureService
 {
@@ -28,6 +29,11 @@ public sealed class CultureService
     /// JavaScript function setting the language of the document
     /// </summary>
     public const string SetLanguageFunction = "tsundoku.setLanguage";
+
+    /// <summary>
+    /// JavaScript function returning the languages of the browser in the order of preference
+    /// </summary>
+    public const string GetBrowserLanguagesFunction = "tsundoku.getBrowserLanguages";
 
     #endregion // Constants
 
@@ -88,7 +94,7 @@ public sealed class CultureService
             stored = null;
         }
 
-        var culture = SupportedCultures.Match(stored) ?? SupportedCultures.Resolve(CultureInfo.CurrentUICulture.Name);
+        var culture = SupportedCultures.Match(stored) ?? await GetBrowserCultureAsync();
 
         Apply(culture);
 
@@ -121,11 +127,11 @@ public sealed class CultureService
     /// Stores a culture and reloads the application to apply it
     /// </summary>
     /// <param name="culture">New culture</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    /// <returns><see langword="true"/> if the application is reloaded; <see langword="false"/> if the browser storage is not available</returns>
     /// <remarks>
     /// If the browser storage is not available, the application is not reloaded, because the culture could not be applied anyway.
     /// </remarks>
-    public async Task SwitchAsync(string culture)
+    public async Task<bool> SwitchAsync(string culture)
     {
         try
         {
@@ -133,10 +139,39 @@ public sealed class CultureService
         }
         catch (JSException)
         {
-            return;
+            return false;
         }
 
         _navigation.Refresh(true);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Gets the culture of the first supported language of the browser
+    /// </summary>
+    /// <returns>The supported culture, or <see cref="SupportedCultures.Default"/> if no language of the browser is supported</returns>
+    private async Task<string> GetBrowserCultureAsync()
+    {
+        string[]? languages;
+
+        try
+        {
+            languages = await _jsRuntime.InvokeAsync<string[]?>(GetBrowserLanguagesFunction);
+        }
+        catch (JSException)
+        {
+            languages = null;
+        }
+
+        if (languages == null
+            || languages.Length == 0)
+        {
+            // The runtime derives the culture from the browser language as well.
+            return SupportedCultures.Resolve(CultureInfo.CurrentUICulture.Name);
+        }
+
+        return SupportedCultures.MatchFirst(languages) ?? SupportedCultures.Default;
     }
 
     /// <summary>

@@ -18,7 +18,7 @@ public partial class SetupErrorMessage
     public SetupError? Error { get; set; }
 
     /// <summary>
-    /// Whether the server could not be reached
+    /// Whether the server could not be reached or reported an error
     /// </summary>
     [Parameter]
     public bool HasConnectionError { get; set; }

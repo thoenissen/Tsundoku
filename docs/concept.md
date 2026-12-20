@@ -74,7 +74,7 @@ Multiple users share **one collection**, but each user has their own reading pro
 
 | Project | Purpose |
 |---|---|
-| `src/Tsundoku.Server` | Host, authentication, minimal APIs, background services. Organized by feature folders (`Features/Series`, `Features/Orders`, `Features/Scan`, ...) |
+| `src/Tsundoku.Server` | Host, authentication, minimal APIs, background services. Organized by feature folders (`Features/Series`, `Features/Orders`, `Features/Scan`, ...). Hosts the client through its project reference as static web assets (`MapStaticAssets`, fallback to `index.html`) |
 | `src/Tsundoku.Client` | Blazor WebAssembly PWA: pages, local store, sync engine, scanner, push |
 | `src/Tsundoku.Shared` | DTOs, enums, validation, shared localization resources (the server also needs them for localized push notifications) |
 | `src/Tsundoku.Data` | Entities, `DbContext`, migrations, versioning interceptor |
@@ -147,21 +147,25 @@ Everything else is configured inside the app and stored in the database.
 
 Standard ASP.NET Core configuration (environment variables, `appsettings.json`) can still override any value, but is never required.
 
-Settings are stored in the `SystemSetting` table under their configuration key (for example `Oidc:ClientSecret`) and exposed through a configuration provider. The provider has the lowest priority, so every other configuration source overrides stored values. The settings are loaded on startup after the migrations have run. Every change written through the settings service reloads them. The typed options `OidcOptions`, `GeneralOptions`, `AniListOptions` and `MetadataOptions` are bound to the configuration, so `IOptionsMonitor` sees changes without a restart.
+Settings are stored in the `SystemSetting` table under their configuration key (for example `Oidc:ClientSecret`) and exposed through a configuration provider. The provider has the lowest priority, so every other configuration source overrides stored values. The settings are loaded on startup after the migrations have run. If the database is not reachable yet (for example because its container is still starting), the migration and the loading of the settings are retried with exponential backoff for up to 60 seconds; every attempt is logged without the connection string. Every change written through the settings service reloads them, even if the request is cancelled after the change has been stored, so the loaded configuration never falls behind the database. Change listeners are notified after the settings service has released its lock, and an older state never replaces a newer one. The typed options `OidcOptions`, `GeneralOptions`, `AniListOptions` and `MetadataOptions` are bound to the configuration, so `IOptionsMonitor` sees changes without a restart.
+
+Configuration keys are case-insensitive. The settings service stores known keys in their canonical casing (for example `Oidc:ClientSecret`), treats keys that only differ in casing as the same setting, and a unique index on `lower(key)` prevents duplicates in the database.
 
 ### 5.2 First-run setup wizard
 
 1. On startup, the app checks whether the OIDC settings (authority, client ID, client secret) exist. If not, it runs in **setup mode**: every request is redirected to `/setup`. The setup page, the setup API (`/api/setup`), `/health` and the static files of the client stay reachable. Other API requests are answered with `503` and the header `X-Setup-Required`, so an already installed client opens the setup page.
 2. The app generates a **one-time setup token** and writes it to the container log. The wizard requires this token (header `X-Setup-Token`), which protects it while no login exists yet. The setup API is anonymous and answers `404` once the setup is complete.
-3. The administrator enters the public base URL (prefilled from the request) and the Keycloak settings. The wizard validates them by fetching the OIDC discovery document; the issuer must match the authority.
-4. On save, the settings are stored and reloaded **without a restart** (database configuration provider with reload token, OIDC options cache invalidation, which also creates a new configuration manager). The app then redirects to the Keycloak login.
+3. The administrator enters the public base URL (prefilled from the request) and the Keycloak settings. The wizard validates them by fetching the OIDC discovery document (redirects are not followed, the response is limited to 1 MB); the issuer must match the authority.
+4. On save, the settings are stored and reloaded **without a restart** (database configuration provider with reload token, OIDC options cache invalidation, which also creates a new configuration manager). The app then redirects to the Keycloak login. Of simultaneous submissions only the first is stored; the others get `404` (setup already completed).
 5. **Lock-out recovery:** `docs/operations.md` documents an SQL statement that deletes the OIDC settings. After a restart, setup mode is active again.
 
-The authority must use HTTPS. For development and tests against a provider without TLS, `Oidc__RequireHttpsMetadata=false` can be set through the standard configuration; it is never stored by the wizard.
+The authority and the public base URL must use HTTPS. The public base URL is an origin only (scheme, host and optional port, no path, query or fragment). For development and tests against a provider without TLS, `Oidc__RequireHttpsMetadata=false` can be set through the standard configuration; it also allows an HTTP public base URL and is never stored by the wizard.
+
+The public base URL is the canonical address of the app: the redirect URI (`<public base URL>/signin-oidc`) and the post-logout redirect URI (`<public base URL>/signout-callback-oidc`) sent to Keycloak are built from it, independent of the host a request arrived on. Signing in through another address therefore fails. Without a stored public base URL, both URIs are derived from the request (after the forwarded headers).
 
 ### 5.3 Secrets
 
-Secrets stored in the database (OIDC client secret, AniList client secret, Google Books API key, AniList user tokens, VAPID private key) are encrypted with ASP.NET Core Data Protection. A secret that can no longer be decrypted is skipped with a warning that only names its key. The application database must be treated as sensitive, and so must its backups.
+Secrets stored in the database (OIDC client secret, AniList client secret, Google Books API key, AniList user tokens, VAPID private key) are encrypted with ASP.NET Core Data Protection. The system settings service keeps a fixed list of secret keys (OIDC client secret, AniList client secret, Google Books API key) and always encrypts their values, regardless of what the caller requests; other settings can additionally be flagged as secret. A secret that can no longer be decrypted is skipped with a warning that only names its key. The application database must be treated as sensitive, and so must its backups.
 
 ## 6. Data Model
 
@@ -173,11 +177,17 @@ Every synchronized entity has:
 |---|---|
 | `Id` | UUID v7; can be generated by the client (offline creation) |
 | `Version` | Incremented on every change (optimistic concurrency) |
-| `ChangeSequence` | Global monotonic number from a PostgreSQL sequence, used as sync cursor |
+| `ChangeSequence` | Global monotonic number from a PostgreSQL sequence, assigned in commit order, used as sync cursor |
 | `UpdatedAt`, `UpdatedBy` | Audit; `UpdatedBy` is the `AppUser` ID, or empty for changes made by the system |
 | `IsDeleted` | Soft delete (tombstone), required to propagate deletions to clients |
 
-`Version`, `ChangeSequence` and the audit fields are maintained by an EF Core `SaveChanges` interceptor. The interceptor converts deletes into soft deletes, and a global query filter hides tombstones from regular queries. `Version` is the concurrency token, so saving a change based on an outdated version fails.
+`Version` and the audit fields are maintained by an EF Core `SaveChanges` interceptor. The interceptor converts deletes into soft deletes, and a global query filter hides tombstones from regular queries. `Version` is the concurrency token, so saving a change based on an outdated version fails, and so does deleting an entity based on an outdated version.
+
+`ChangeSequence` is assigned by the database: every synchronized table has a `BEFORE INSERT OR UPDATE` row trigger that calls the shared function `set_change_sequence()`. The function first takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) with a fixed key and then sets `change_sequence := nextval('change_sequence')`. The lock is held until the transaction commits, so transactions that change synchronized entities are serialized and the order of the change sequence equals the commit order. Without this, a transaction could draw a smaller value but commit after a client has already pulled a larger one, and the client would miss the change. EF Core never writes the column and reads the assigned value back on every save. A migration that creates the table of a synchronized entity must add the trigger (`migrationBuilder.CreateChangeSequenceTrigger(table)`); an integration test fails if a synchronized table has no trigger.
+
+`ExecuteUpdate` and `ExecuteDelete` bypass the interceptor and must not be used on synchronized entities: the trigger still assigns a new `ChangeSequence`, but `Version`, the audit fields and the soft delete are skipped.
+
+Synchronized entities must not use owned types, and every relationship whose principal is a synchronized entity uses `DeleteBehavior.ClientNoAction`; the model enforces both. EF Core applies delete behaviors when an entity is marked as deleted, before the interceptor turns the delete into a soft delete, so cascading or nulling foreign keys would change the dependents of a tombstone. Deleting a principal therefore never touches its dependents: the domain logic tombstones children explicitly.
 
 Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and are applied automatically on startup.
 
@@ -290,7 +300,7 @@ All schedules use the configured time zone.
 ## 9. Offline Support
 
 - **Local store:** IndexedDB holds a complete copy of the collection, cover images and the command outbox. Accessed through a small own JavaScript module wrapped by a C# service.
-- **Pull:** `GET /api/sync/changes?since={cursor}` returns all changed entities (including tombstones) and a new cursor (`ChangeSequence`). Sync runs on startup, when the app becomes visible, when the connection returns, and periodically.
+- **Pull:** `GET /api/sync/changes?since={cursor}` returns all changed entities (including tombstones) and a new cursor (the highest `ChangeSequence` returned). Because change sequences are assigned in commit order (see [6.1](#61-common-fields)), no change can appear later with a value below a cursor a client has already received. Sync runs on startup, when the app becomes visible, when the connection returns, and periodically.
 - **Push:** `POST /api/sync/commands` uploads **intent-based commands** (`MarkVolumeReceived`, `SetVolumeStatus`, `CreateOrder`, `UpdateVolume`, ...). Every command carries a `CommandId` (idempotency) and a `BaseVersion`.
 - **Conflicts:** last write wins, conflicts are logged. Intent-based status commands rarely conflict.
 - **Client data access:** pages **always read from the local store** and **always write through the outbox**. The client data layer is designed this way from milestone M1 on, so M5 extends it instead of retrofitting offline support.
@@ -318,19 +328,19 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 
 ## 11. Cross-Cutting Concerns
 
-- **Localization:** `.resx` resources in `Tsundoku.Shared` (`Localization/SharedResources`) for `en` and `de`, a unit test fails when a key is missing in one language. The initial culture is taken from the browser (`Accept-Language` on the first sign-in) and stored per user in `AppUser.Culture`. The client caches the culture in the browser storage, because WebAssembly applies it on startup; changing the language on `/settings` stores it on the server and reloads the app. Dates and currency (always EUR) are formatted per culture. Every new text must be added in **both** languages.
+- **Localization:** `.resx` resources in `Tsundoku.Shared` (`Localization/SharedResources`) for `en` and `de`, a unit test fails when a key is missing in one language. The initial culture is taken from the browser (`Accept-Language` on the first sign-in) and stored per user in `AppUser.Culture`. Server and client both pick the most preferred supported language from the browser's language list (`Accept-Language` on the server, `navigator.languages` in the client), falling back to English. The client caches the culture in the browser storage, because WebAssembly applies it on startup; changing the language on `/settings` stores it on the server and reloads the app. Dates and currency (always EUR) are formatted per culture. Every new text must be added in **both** languages. The only exception are the English and German texts of the error banner in `wwwroot/js/app.js`, which must be shown before Blazor and the localized resources are loaded.
 - **Security:**
-  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, sliding expiration. It only keeps the ID token, which is needed to end the Keycloak session on sign-out.
-  - Sign-in and sign-out: `GET /account/login?returnUrl=…` (local return URLs only) and `POST /account/logout`, which also ends the Keycloak session.
-  - Every `/api` endpoint requires an authenticated user unless it explicitly allows anonymous access (only the setup API does). Unauthenticated API requests get `401` instead of a redirect; unknown API paths get `404`.
+  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, persistent with a 14-day sliding expiration, so the session survives closing the browser or the installed PWA. It only keeps the ID token, which is needed to end the Keycloak session on sign-out; access and refresh tokens are dropped.
+  - Sign-in and sign-out: `GET /account/login?returnUrl=…` (local return URLs only) and `POST /account/logout`, which also ends the Keycloak session. Sign-out is rejected with `400` if the browser reports another initiator (`Sec-Fetch-Site` other than `same-origin`, or an `Origin` that differs from the app), because `SameSite=Strict` does not protect against other hosts of the same site such as Keycloak.
+  - Every `/api` endpoint requires an authenticated user unless it explicitly allows anonymous access (only the setup API does). Unauthenticated requests get `401` from the cookie handler without contacting Keycloak; only `/account/login` starts the OIDC flow. Unknown API paths get `404` regardless of authentication.
   - Anti-CSRF: mandatory `X-CSRF: 1` header on all `/api` requests; requests without it are rejected with `400`.
-  - The first sign-in creates the `AppUser` (Keycloak `sub`, display name, culture from the browser); later sign-ins update the display name.
-  - Content Security Policy (including `wasm-unsafe-eval`), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`.
+  - The first sign-in creates the `AppUser` (Keycloak `sub`, display name, culture from the browser); later sign-ins update the display name. If two first sign-ins of the same user race, the loser of the unique `sub` index uses the user created by the other.
+  - Content Security Policy (including `wasm-unsafe-eval`; `style-src 'self'` without `'unsafe-inline'`, so the UI uses CSS classes instead of inline style attributes), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` on every response, including error responses.
   - Secrets encrypted in the database, never logged.
   - Rate limiting on sync and scan endpoints.
   - CodeQL and Dependabot enabled.
 - **Logging:** structured JSON logs to stdout. No secrets or tokens in logs; the only exception is the one-time setup token, which is written to the log on purpose.
-- **Health:** `/health` (liveness and database connectivity).
+- **Health:** `/health` (liveness and database connectivity; the database check times out after 5 seconds).
 - **Code conventions:** nullable reference types enabled, warnings as errors, central package management, `Reihitsu.Analyzer`, formatting with `reihitsu-format`, English only.
 
 ## 12. Repository, CI/CD and Development Workflow
@@ -339,10 +349,11 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 
 ```
 .github/
-  workflows/ci.yml          PR + push: setup .NET 11, tool restore, reihitsu-format check,
-                            build with warnings as errors, unit + integration tests
-  workflows/release.yml     push to main: image → ghcr.io/<owner>/tsundoku:latest + :sha-<short>
-                            tag v*: additional :<semver>
+  workflows/ci.yml          PR + called by release.yml: setup .NET 11, tool restore, reihitsu-format
+                            check, build with warnings as errors, unit + integration + script tests
+  workflows/release.yml     push to main, tag v* or manual run; publishes only after ci.yml passed
+                            main: image → ghcr.io/<owner>/tsundoku:latest + :sha-<short>
+                            tag v*: image → :<semver>, :<major>.<minor>, :<major>
   workflows/codeql.yml      PR + push to main + weekly: C# and JavaScript/TypeScript
                             (a language is skipped while the repository has no files of it)
   dependabot.yml            nuget, github-actions, docker; weekly, minor/patch updates grouped
@@ -351,22 +362,27 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 .config/dotnet-tools.json   reihitsu-format, dotnet-ef
 docs/                       concept.md, architecture.md, keycloak.md, operations.md, anilist.md
 scripts/setup-cloud-env.sh  Installs the .NET 11 SDK (dotnet-install.sh) and restores tools
+scripts/tests/              Tests of the scripts (run in CI)
 src/                        Tsundoku.Server, Tsundoku.Client, Tsundoku.Shared, Tsundoku.Data
 tests/                      Tsundoku.Server.Tests, Tsundoku.Client.Tests
-CLAUDE.md                   Conventions for AI coding sessions
+AGENTS.md                   Repository conventions for every agent and contributor
+CLAUDE.md                   Imports AGENTS.md and adds Claude Code specific notes
 Directory.Build.props       Reihitsu.Analyzer, nullable, warnings as errors
 Directory.Packages.props    Central package management
-Dockerfile                  Multi-stage, chiseled runtime image, non-root, port 8080
+Dockerfile                  Multi-stage, base images pinned by digest, chiseled runtime image,
+                            non-root, port 8080
 global.json                 .NET 11 SDK
 Tsundoku.slnx
-LICENSE, README.md, .editorconfig, .gitignore
+LICENSE, README.md, .editorconfig, .gitattributes, .gitignore
 ```
+
+GitHub Actions are pinned to full commit SHAs with the version as a comment; Dependabot keeps the pins and the image digests up to date.
 
 ### 12.2 Development workflow
 
 Development happens exclusively in cloud sessions (Claude Code) and GitHub Actions; there is no local development environment.
 
-- `CLAUDE.md` contains the conventions:
+- `AGENTS.md` contains the conventions for every agent and contributor; `CLAUDE.md` imports it and adds only Claude Code specific notes (cloud environment, network allowlist). The conventions include:
   - English only.
   - Run `reihitsu-format` before committing; builds must be warning-free.
   - Use feature folders; client pages access data only through the client data layer.
@@ -375,7 +391,7 @@ Development happens exclusively in cloud sessions (Claude Code) and GitHub Actio
   - Always add localization resources for `en` **and** `de`.
 - A `SessionStart` hook installs the .NET 11 SDK, because cloud sessions may not ship it.
 - Docker is not expected to be available in cloud sessions. Integration tests are marked with `Category=Integration` and run in CI only. In sessions: `dotnet test --filter "Category!=Integration"`.
-- Workflow: session works on a branch → pull request → CI must pass → merge to `main` → image `latest` is published.
+- Workflow: session works on a branch → pull request → CI must pass → merge to `main` → the release workflow runs CI again on `main` and publishes the image `latest` only if it passes.
 
 ## 13. Milestones
 

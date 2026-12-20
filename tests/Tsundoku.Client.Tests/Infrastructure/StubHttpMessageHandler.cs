@@ -13,7 +13,7 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     /// <summary>
     /// Responses by method and path
     /// </summary>
-    private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _responses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<HttpRequestMessage, Task<HttpResponseMessage>>> _responses = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Recorded requests
@@ -65,6 +65,17 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     /// <param name="response">Creates the response</param>
     public void Respond(HttpMethod method, string path, Func<HttpRequestMessage, HttpResponseMessage> response)
     {
+        _responses[$"{method} {path}"] = request => Task.FromResult(response(request));
+    }
+
+    /// <summary>
+    /// Answers requests to an endpoint with a response that may complete later, for example to observe a pending request
+    /// </summary>
+    /// <param name="method">HTTP method</param>
+    /// <param name="path">Absolute path of the endpoint</param>
+    /// <param name="response">Creates the response</param>
+    public void RespondAsync(HttpMethod method, string path, Func<HttpRequestMessage, Task<HttpResponseMessage>> response)
+    {
         _responses[$"{method} {path}"] = response;
     }
 
@@ -99,7 +110,7 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
 
         if (_responses.TryGetValue($"{request.Method} {request.RequestUri?.AbsolutePath}", out var response))
         {
-            return response(request);
+            return await response(request);
         }
 
         return new HttpResponseMessage(HttpStatusCode.NotFound);

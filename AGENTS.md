@@ -27,6 +27,7 @@ dotnet tool run reihitsu-format --check
 - Run `reihitsu-format` over the changed paths before running tests and before committing. Always pass `--force`; without it the tool waits for confirmation when more than 25 files would change.
 - `--check` verifies the formatting without writing changes and exits with code 1 if a file is not formatted. CI runs it over the whole repository.
 - The build must be free of warnings. Warnings are treated as errors.
+- NuGet audit advisories of low and moderate severity (`NU1901`, `NU1902`) stay warnings so that a newly published advisory does not break every build at once; fix them promptly. High and critical advisories (`NU1903`, `NU1904`) fail the build.
 - Integration tests use Testcontainers (Docker) and carry the trait `Category=Integration`. Where Docker is not available, run `dotnet test --filter "Category!=Integration"`; CI runs all tests.
 
 ### Database migrations
@@ -38,6 +39,8 @@ dotnet tool run dotnet-ef migrations add <Name> --project src/Tsundoku.Data --st
 - Add a migration for every model change. A unit test fails when the model and the migrations differ.
 - Migrations are generated code: the analyzers skip `src/Tsundoku.Data/Migrations`, but `reihitsu-format` must still be run over them.
 - Synchronized entities derive from `EntityBase`; never set `Version`, `ChangeSequence`, `UpdatedAt` or `UpdatedBy` manually.
+- A migration that creates the table of a synchronized entity must call `migrationBuilder.CreateChangeSequenceTrigger("<table>")` (and `DropChangeSequenceTrigger` in `Down`). An integration test fails when a synchronized table has no trigger.
+- Synchronized entities must not use owned types, and deletes never cascade: children are soft-deleted explicitly. Do not use `ExecuteUpdate` or `ExecuteDelete` on synchronized entities; they bypass versioning and soft delete.
 
 ## Workflow expectations
 

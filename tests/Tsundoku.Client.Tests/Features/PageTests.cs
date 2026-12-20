@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 using Tsundoku.Client.Features.Dashboard;
 using Tsundoku.Client.Features.NotFound;
@@ -43,7 +44,7 @@ public sealed class PageTests : ClientTestContext
     #region Methods
 
     /// <summary>
-    /// Every page has its route and renders its localized heading
+    /// Every page has its route, renders its localized heading and sets the document title from the heading
     /// </summary>
     /// <param name="pageType">Type of the page</param>
     /// <param name="route">Expected route</param>
@@ -60,11 +61,14 @@ public sealed class PageTests : ClientTestContext
 
         var cut = Render(builder =>
                          {
-                             builder.OpenComponent(0, pageType);
+                             builder.OpenComponent<HeadOutlet>(0);
+                             builder.CloseComponent();
+                             builder.OpenComponent(1, pageType);
                              builder.CloseComponent();
                          });
 
         Assert.Equal(heading, cut.Find("h1").TextContent);
+        cut.WaitForAssertion(() => Assert.Equal($"{heading} – Tsundoku", cut.Find("title").TextContent));
     }
 
     #endregion // Methods

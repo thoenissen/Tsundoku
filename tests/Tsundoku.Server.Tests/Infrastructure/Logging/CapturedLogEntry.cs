@@ -29,5 +29,10 @@ public sealed class CapturedLogEntry
     /// </summary>
     public required IReadOnlyDictionary<string, object?> Properties { get; init; }
 
+    /// <summary>
+    /// Exception of the entry
+    /// </summary>
+    public Exception? Exception { get; init; }
+
     #endregion // Properties
 }
