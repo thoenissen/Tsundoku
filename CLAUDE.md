@@ -39,3 +39,9 @@ dotnet test -c Release --filter "Category!=Integration"
 ## GitHub
 
 Use the GitHub CLI (`gh`) for issues and pull requests. Read the issue, including its acceptance criteria and the concept sections it references, before starting. Open the pull request against `main` with `Closes #<issue>` in the description.
+
+## The squad
+
+Start a run with `/squad <issue>` or `/squad <issue> <issue> ...`; the session agent becomes the lead and follows [`squad/lead.md`](squad/lead.md). The roles are subagents under `.claude/agents/`, each of which sets model, effort and tools and points at `squad/roles/<role>.md`. Spawn a role by its `subagent_type` without a model argument, so re-tuning a role stays a frontmatter change. Continue an agent with `SendMessage` where `squad/lead.md` allows it; otherwise spawn a fresh one.
+
+When the conversation is compacted during a run, keep the run's slug, issue numbers, branch, the path `squad/work/<slug>/00-lead.md`, and the last finished and the next step. After a compaction, re-read `00-lead.md` and the latest handovers before acting.

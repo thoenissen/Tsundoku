@@ -51,6 +51,10 @@ dotnet tool run dotnet-ef migrations add <Name> --project src/Tsundoku.Data --st
 - Source carries no `TODO` comments. Unfinished work becomes a follow-up issue.
 - Source code, comments and identifiers never reference issue or pull request numbers. State the behavior or constraint instead.
 
+## Development process (squad)
+
+Issues are implemented by the squad described in [`squad/README.md`](squad/README.md): `/squad <issue> [<issue> ...]` makes the session agent the lead ([`squad/lead.md`](squad/lead.md)), which delegates to four roles (planner, plan reviewer, implementer and reviewer) and opens the pull request. The role files under `squad/roles/` are agent-neutral; `.claude/` and `.opencode/` hold a thin wrapper per role and the `/squad` command for Claude Code and OpenCode.
+
 ## Code style (Reihitsu)
 
 `Reihitsu.Analyzer` enforces the code style and `reihitsu-format` (`Reihitsu.Cli`) applies the layout rules. The full rule list is in the [Reihitsu rules documentation](https://github.com/thoenissen/Reihitsu/tree/main/documentation/rules). Rules that commonly surprise:
