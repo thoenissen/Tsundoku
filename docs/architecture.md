@@ -22,20 +22,24 @@ The server processes every request in this order (`src/Tsundoku.Server/Program.c
 1. **Forwarded headers** of the reverse proxy (scheme, host, client address).
 2. **Security headers** on every response.
 3. **Anti-CSRF:** `/api` requests without `X-CSRF: 1` are rejected.
-4. **Setup mode:** while the sign-in is not configured, pages redirect to `/setup` and other API requests answer `503`.
-5. **Authentication** (cookie, OpenID Connect) and **authorization**.
-6. Endpoints: static files of the client, `/health`, `/account/login`, `/account/logout`, the API group `/api` (authenticated by default) and the fallback to `index.html` for client routes.
+4. **Setup mode:** while the sign-in is not configured, pages redirect to `/setup` and other API requests (including paths with a file extension) answer `503`.
+5. **Authentication** (cookie, OpenID Connect) and **authorization**. The cookie handler is the default challenge scheme, so endpoints that require a user answer `401` without contacting Keycloak.
+6. Endpoints: static files of the client, `/health`, `/account/login`, `/account/logout`, the API group `/api` (authenticated by default, unknown paths answer `404` anonymously) and the fallback to `index.html` for client routes.
 
 ## Configuration
 
-Apart from the connection string, all settings are stored in the `system_settings` table and exposed through a configuration provider with the lowest priority (see [concept: Configuration](concept.md#5-configuration-and-first-run-setup)). Writing a setting reloads the configuration, so typed options (`OidcOptions`, `GeneralOptions`, ...) change without a restart. A change of the OpenID Connect settings clears the cached options of the OpenID Connect handler.
+Apart from the connection string, all settings are stored in the `system_settings` table and exposed through a configuration provider with the lowest priority (see [concept: Configuration](concept.md#5-configuration-and-first-run-setup)). Writing a setting reloads the configuration, so typed options (`OidcOptions`, `GeneralOptions`, ...) change without a restart. A change of the authority, client ID, client secret or `RequireHttpsMetadata` clears the cached options of the OpenID Connect handler; reloads that leave them unchanged keep the handler and its cached discovery document. The handler reaches Keycloak through an `IHttpClientFactory` client, so rebuilding its options does not create new connection pools.
 
 ## Sign-in
 
 1. The client loads the signed-in user from `GET /api/account/me`. A `401` sends the browser to `/account/login`, a `503` with `X-Setup-Required` opens the setup wizard.
-2. `/account/login` starts the authorization code flow with PKCE at Keycloak.
-3. Keycloak posts the code to `/signin-oidc`. The server redeems it, creates or updates the `AppUser` and issues the HttpOnly authentication cookie.
-4. `POST /account/logout` removes the cookie and ends the Keycloak session.
+2. `/account/login` challenges the OpenID Connect handler explicitly and starts the authorization code flow with PKCE at Keycloak. The redirect URI is built from the public base URL stored by the setup wizard (`General:PublicBaseUrl`); without it, from the request.
+3. Keycloak posts the code to `/signin-oidc`. The server redeems it, creates or updates the `AppUser` and issues the persistent HttpOnly authentication cookie, which keeps only the ID token.
+4. `POST /account/logout` removes the cookie and ends the Keycloak session. It is only accepted from the app's own origin (`Sec-Fetch-Site` and `Origin` checks).
+
+## Styling and Content Security Policy
+
+The Content Security Policy allows styles only from the app's own files (`style-src 'self'`, no `'unsafe-inline'`). Inline `style` attributes are blocked by the browser, so components must not rely on them: use CSS classes in the stylesheets instead. Keep this in mind for Blazor components that set inline styles themselves (for example `Virtualize` spacer elements) and check them in the browser before using them.
 
 ## Client
 

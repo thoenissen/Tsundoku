@@ -27,7 +27,7 @@ public static class ApiExtensions
     /// <returns>The route group of the API</returns>
     /// <remarks>
     /// Every API endpoint requires an authenticated user unless it explicitly allows anonymous access.
-    /// Unknown API paths are answered with 404 instead of the client host page.
+    /// Unknown API paths are answered with 404 instead of the client host page, regardless of the authentication.
     /// </remarks>
     public static RouteGroupBuilder MapTsundokuApi(this IEndpointRouteBuilder endpoints)
     {
@@ -37,7 +37,8 @@ public static class ApiExtensions
         api.MapSetupEndpoints();
         api.MapAccountApiEndpoints();
 
-        api.Map("{**path}", () => Results.NotFound());
+        api.Map("{**path}", () => Results.NotFound())
+           .AllowAnonymous();
 
         return api;
     }

@@ -60,7 +60,7 @@ public sealed class SetupModeMiddleware
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     public Task InvokeAsync(HttpContext context)
     {
-        if (_setupService.IsSetupRequired == false || IsAllowed(context.Request.Path))
+        if (_setupService.IsSetupRequired == false || IsAllowed(context.Request))
         {
             return _next(context);
         }
@@ -79,14 +79,28 @@ public sealed class SetupModeMiddleware
     }
 
     /// <summary>
-    /// Checks whether a path stays reachable in setup mode
+    /// Checks whether a request stays reachable in setup mode
     /// </summary>
-    /// <param name="path">Path of the request</param>
-    /// <returns><see langword="true"/> if the path is reachable in setup mode</returns>
-    private static bool IsAllowed(PathString path)
+    /// <param name="request">Request</param>
+    /// <returns><see langword="true"/> if the request is reachable in setup mode</returns>
+    /// <remarks>
+    /// Paths with a file extension are static files of the client, unless they target the API.
+    /// </remarks>
+    private static bool IsAllowed(HttpRequest request)
     {
+        var path = request.Path;
+
+        if (path.StartsWithSegments(SetupEndpoints.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (ApiPaths.IsApiRequest(request))
+        {
+            return false;
+        }
+
         return path.Equals(SetupPagePath, StringComparison.OrdinalIgnoreCase)
-               || path.StartsWithSegments(SetupEndpoints.Path, StringComparison.OrdinalIgnoreCase)
                || path.StartsWithSegments(HealthCheckExtensions.Path, StringComparison.OrdinalIgnoreCase)
                || path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase)
                || Path.HasExtension(path.Value);

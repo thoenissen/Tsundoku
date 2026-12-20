@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Tsundoku.Shared.Api;
 using Tsundoku.Shared.Features.Setup;
 
@@ -47,13 +49,16 @@ public static class SetupEndpoints
     /// <param name="context">Context of the endpoint invocation</param>
     /// <param name="next">Next filter of the endpoint</param>
     /// <returns>The result of the endpoint, or 404</returns>
+    /// <remarks>
+    /// The endpoints read their request body themselves, so this check runs before the body is parsed.
+    /// </remarks>
     private static async ValueTask<object?> RequireSetupModeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var setupService = context.HttpContext.RequestServices.GetRequiredService<SetupService>();
 
         if (setupService.IsSetupAvailable == false)
         {
-            return Results.NotFound();
+            return Error(SetupError.SetupCompleted);
         }
 
         return await next(context);
@@ -90,13 +95,33 @@ public static class SetupEndpoints
     /// <summary>
     /// Validates and stores the settings and ends the setup mode
     /// </summary>
-    /// <param name="settings">Entered settings</param>
-    /// <param name="request">Current request</param>
+    /// <param name="request">Current request carrying the entered settings</param>
     /// <param name="setupService">Setup service</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>204 if the settings were stored; otherwise 400 or 401 with the reason of the rejection</returns>
-    private static async Task<IResult> CompleteAsync(SetupRequest settings, HttpRequest request, SetupService setupService, CancellationToken cancellationToken)
+    /// <returns>204 if the settings were stored; 415 or 400 for a malformed body; otherwise the response of the rejection</returns>
+    private static async Task<IResult> CompleteAsync(HttpRequest request, SetupService setupService, CancellationToken cancellationToken)
     {
+        if (request.HasJsonContentType() == false)
+        {
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        SetupRequest? settings;
+
+        try
+        {
+            settings = await request.ReadFromJsonAsync<SetupRequest>(cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest();
+        }
+
+        if (settings == null)
+        {
+            return Results.BadRequest();
+        }
+
         var error = await setupService.CompleteAsync(request.Headers[ApiHeaders.SetupToken], settings, cancellationToken);
 
         return error == null
@@ -108,7 +133,7 @@ public static class SetupEndpoints
     /// Creates the response of a rejected request
     /// </summary>
     /// <param name="error">Reason of the rejection</param>
-    /// <returns>401 for an invalid setup token; otherwise 400</returns>
+    /// <returns>401 for an invalid setup token, 404 for a completed setup; otherwise 400</returns>
     private static IResult Error(SetupError error)
     {
         var response = new SetupErrorResponse
@@ -116,9 +141,12 @@ public static class SetupEndpoints
                            Error = error
                        };
 
-        return error == SetupError.InvalidSetupToken
-                   ? Results.Json(response, statusCode: StatusCodes.Status401Unauthorized)
-                   : Results.BadRequest(response);
+        return error switch
+               {
+                   SetupError.InvalidSetupToken => Results.Json(response, statusCode: StatusCodes.Status401Unauthorized),
+                   SetupError.SetupCompleted => Results.NotFound(response),
+                   _ => Results.BadRequest(response)
+               };
     }
 
     #endregion // Methods

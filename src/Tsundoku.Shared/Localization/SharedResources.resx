@@ -207,7 +207,7 @@
     <value>The setup token is invalid. Copy it from the container log. A restart generates a new token.</value>
   </data>
   <data name="Setup.Error.InvalidPublicBaseUrl" xml:space="preserve">
-    <value>Enter the public base URL as an absolute http or https URL without query string.</value>
+    <value>Enter the public base URL as an absolute https URL without path or query string, for example https://app.example.com.</value>
   </data>
   <data name="Setup.Error.InvalidAuthority" xml:space="preserve">
     <value>Enter the authority as an absolute https URL without query string.</value>
@@ -226,5 +226,8 @@
   </data>
   <data name="Setup.Error.IssuerMismatch" xml:space="preserve">
     <value>The issuer reported by Keycloak differs from the authority. Check the URL and the hostname configuration of Keycloak.</value>
+  </data>
+  <data name="Setup.Error.SetupCompleted" xml:space="preserve">
+    <value>The setup has already been completed. Reload the page to sign in.</value>
   </data>
 </root>

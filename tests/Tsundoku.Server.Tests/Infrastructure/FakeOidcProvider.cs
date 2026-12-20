@@ -155,11 +155,24 @@ public sealed class FakeOidcProvider : IDisposable
     }
 
     /// <summary>
+    /// Gets the bodies of all requests sent to the token endpoint
+    /// </summary>
+    /// <returns>The form-encoded bodies</returns>
+    public IReadOnlyList<string> GetTokenRequestBodies()
+    {
+        return _server.LogEntries
+                      .Where(entry => entry.RequestMessage?.Path == RealmPath + "/protocol/openid-connect/token")
+                      .Select(entry => entry.RequestMessage?.Body ?? string.Empty)
+                      .ToList();
+    }
+
+    /// <summary>
     /// Serves a discovery document under a path of the provider
     /// </summary>
     /// <param name="issuer">Issuer reported by the document</param>
     /// <param name="realmPath">Path of the realm serving the document</param>
-    public void StubDiscoveryDocument(string issuer, string realmPath = RealmPath)
+    /// <param name="delay">Time the provider waits before it responds</param>
+    public void StubDiscoveryDocument(string issuer, string realmPath = RealmPath, TimeSpan? delay = null)
     {
         var document = new Dictionary<string, object>
                        {
@@ -173,8 +186,15 @@ public sealed class FakeOidcProvider : IDisposable
                            ["id_token_signing_alg_values_supported"] = new[] { "RS256" }
                        };
 
+        var response = Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/json").WithBody(JsonSerializer.Serialize(document));
+
+        if (delay != null)
+        {
+            response = response.WithDelay(delay.Value);
+        }
+
         _server.Given(Request.Create().WithPath(realmPath + "/.well-known/openid-configuration").UsingGet())
-               .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/json").WithBody(JsonSerializer.Serialize(document)));
+               .RespondWith(response);
     }
 
     /// <summary>
@@ -187,6 +207,17 @@ public sealed class FakeOidcProvider : IDisposable
     {
         _server.Given(Request.Create().WithPath(path).UsingGet())
                .RespondWith(Response.Create().WithStatusCode(statusCode).WithBody(body));
+    }
+
+    /// <summary>
+    /// Serves a redirect under a path of the provider
+    /// </summary>
+    /// <param name="path">Path</param>
+    /// <param name="location">Target of the redirect</param>
+    public void StubRedirect(string path, string location)
+    {
+        _server.Given(Request.Create().WithPath(path).UsingGet())
+               .RespondWith(Response.Create().WithStatusCode(302).WithHeader("Location", location));
     }
 
     /// <summary>
