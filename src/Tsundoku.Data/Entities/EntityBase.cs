@@ -4,8 +4,19 @@ namespace Tsundoku.Data.Entities;
 /// Base class of every synchronized entity
 /// </summary>
 /// <remarks>
-/// <see cref="Version"/>, <see cref="ChangeSequence"/>, <see cref="UpdatedAt"/> and <see cref="UpdatedBy"/> are maintained by the
-/// <see cref="Versioning.VersioningInterceptor"/>. Deleting an entity sets <see cref="IsDeleted"/> instead of removing the row.
+/// <para>
+/// <see cref="Version"/>, <see cref="UpdatedAt"/> and <see cref="UpdatedBy"/> are maintained by the <see cref="Versioning.VersioningInterceptor"/>.
+/// <see cref="ChangeSequence"/> is assigned by a database trigger (see <see cref="Versioning.ChangeSequenceTrigger"/>) and read back on every save.
+/// Deleting an entity sets <see cref="IsDeleted"/> instead of removing the row.
+/// </para>
+/// <para>
+/// <c>ExecuteUpdate</c> and <c>ExecuteDelete</c> bypass the interceptor and must not be used on synchronized entities:
+/// the trigger still assigns a new change sequence, but <see cref="Version"/>, the audit fields and the soft delete are skipped.
+/// </para>
+/// <para>
+/// Synchronized entities must not own other types, and relationships with a synchronized principal never cascade.
+/// Deleting a principal does not touch its dependents, so the domain logic has to tombstone them explicitly.
+/// </para>
 /// </remarks>
 public abstract class EntityBase
 {
@@ -24,6 +35,9 @@ public abstract class EntityBase
     /// <summary>
     /// Global monotonic number of the last change, used as sync cursor
     /// </summary>
+    /// <remarks>
+    /// The value is assigned by the database in commit order and ignored when it is set by the application.
+    /// </remarks>
     public long ChangeSequence { get; set; }
 
     /// <summary>

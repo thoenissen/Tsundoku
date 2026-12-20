@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215180627_AddSystemSettings";
+    public override string LastMigrationId => "20261216171310_AddSystemSettingKeyCaseInsensitiveIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -60,6 +60,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("id");
 
                 b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("bigint")
                     .HasColumnName("change_sequence");
 

@@ -9,17 +9,11 @@ namespace Tsundoku.Data.Versioning;
 /// <summary>
 /// Maintains the common fields of <see cref="EntityBase"/> on every save and converts deletes into soft deletes
 /// </summary>
+/// <remarks>
+/// <see cref="EntityBase.ChangeSequence"/> is not set here but assigned by the database trigger described in <see cref="ChangeSequenceTrigger"/>.
+/// </remarks>
 public sealed class VersioningInterceptor : SaveChangesInterceptor
 {
-    #region Constants
-
-    /// <summary>
-    /// Query that reserves the given number of values from the change sequence
-    /// </summary>
-    private const string NextChangeSequencesSql = "SELECT nextval('" + TsundokuDbContext.ChangeSequenceName + "') AS \"Value\" FROM generate_series(1, {0})";
-
-    #endregion // Constants
-
     #region Fields
 
     /// <summary>
@@ -52,49 +46,51 @@ public sealed class VersioningInterceptor : SaveChangesInterceptor
     #region Methods
 
     /// <summary>
-    /// Gets the entries of all added, modified and deleted entities
+    /// Updates the common fields of a changed entity and converts a delete into a soft delete
     /// </summary>
-    /// <param name="context">Context being saved</param>
-    /// <returns>Changed entries</returns>
-    private static List<EntityEntry<EntityBase>> GetChangedEntries(DbContext context)
+    /// <param name="entry">Changed entry</param>
+    /// <param name="updatedAt">Point in time of the change</param>
+    /// <param name="updatedBy">User making the change</param>
+    private static void ApplyChange(EntityEntry<EntityBase> entry, DateTimeOffset updatedAt, Guid? updatedBy)
     {
-        return context.ChangeTracker
-                      .Entries<EntityBase>()
-                      .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-                      .ToList();
+        if (entry.State == EntityState.Deleted)
+        {
+            entry.State = EntityState.Modified;
+            entry.Property(entity => entity.IsDeleted).CurrentValue = true;
+        }
+
+        var version = entry.Property(entity => entity.Version);
+
+        version.CurrentValue = entry.State == EntityState.Added
+                                   ? 1
+                                   : version.OriginalValue + 1;
+
+        entry.Property(entity => entity.UpdatedAt).CurrentValue = updatedAt;
+        entry.Property(entity => entity.UpdatedBy).CurrentValue = updatedBy;
     }
 
     /// <summary>
     /// Updates the common fields of the changed entities and converts deletes into soft deletes
     /// </summary>
-    /// <param name="entries">Changed entries</param>
-    /// <param name="changeSequences">Reserved values of the change sequence, one per entry</param>
-    private void ApplyChanges(List<EntityEntry<EntityBase>> entries, List<long> changeSequences)
+    /// <param name="context">Context being saved</param>
+    private void ApplyChanges(DbContext context)
     {
+        var entries = context.ChangeTracker
+                             .Entries<EntityBase>()
+                             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                             .ToList();
+
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
         var updatedAt = _timeProvider.GetUtcNow();
         var updatedBy = _auditUserProvider.GetCurrentUserId();
 
-        changeSequences.Sort();
-
-        for (var index = 0; index < entries.Count; index++)
+        foreach (var entry in entries)
         {
-            var entry = entries[index];
-
-            if (entry.State == EntityState.Deleted)
-            {
-                entry.State = EntityState.Modified;
-                entry.Property(entity => entity.IsDeleted).CurrentValue = true;
-            }
-
-            var version = entry.Property(entity => entity.Version);
-
-            version.CurrentValue = entry.State == EntityState.Added
-                                       ? 1
-                                       : version.OriginalValue + 1;
-
-            entry.Property(entity => entity.ChangeSequence).CurrentValue = changeSequences[index];
-            entry.Property(entity => entity.UpdatedAt).CurrentValue = updatedAt;
-            entry.Property(entity => entity.UpdatedBy).CurrentValue = updatedBy;
+            ApplyChange(entry, updatedAt, updatedBy);
         }
     }
 
@@ -107,39 +103,21 @@ public sealed class VersioningInterceptor : SaveChangesInterceptor
     {
         if (eventData.Context is { } context)
         {
-            var entries = GetChangedEntries(context);
-
-            if (entries.Count > 0)
-            {
-                var changeSequences = context.Database
-                                             .SqlQueryRaw<long>(NextChangeSequencesSql, entries.Count)
-                                             .ToList();
-
-                ApplyChanges(entries, changeSequences);
-            }
+            ApplyChanges(context);
         }
 
         return base.SavingChanges(eventData, result);
     }
 
     /// <inheritdoc/>
-    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         if (eventData.Context is { } context)
         {
-            var entries = GetChangedEntries(context);
-
-            if (entries.Count > 0)
-            {
-                var changeSequences = await context.Database
-                                                   .SqlQueryRaw<long>(NextChangeSequencesSql, entries.Count)
-                                                   .ToListAsync(cancellationToken);
-
-                ApplyChanges(entries, changeSequences);
-            }
+            ApplyChanges(context);
         }
 
-        return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
     #endregion // SaveChangesInterceptor
