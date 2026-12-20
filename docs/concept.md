@@ -359,10 +359,12 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
   dependabot.yml            nuget, github-actions, docker; weekly, minor/patch updates grouped
   pull_request_template.md  Summary, motivation, linked issues, review notes, follow-up work
 .claude/settings.json       SessionStart hook → scripts/setup-cloud-env.sh
+.claude/, .opencode/        Squad role wrappers (agents/) and the /squad command (commands/)
 .config/dotnet-tools.json   reihitsu-format, dotnet-ef
 docs/                       concept.md, architecture.md, keycloak.md, operations.md, anilist.md
 scripts/setup-cloud-env.sh  Installs the .NET 11 SDK (dotnet-install.sh) and restores tools
 scripts/tests/              Tests of the scripts (run in CI)
+squad/                      Development process: lead playbook and role files (agent-neutral)
 src/                        Tsundoku.Server, Tsundoku.Client, Tsundoku.Shared, Tsundoku.Data
 tests/                      Tsundoku.Server.Tests, Tsundoku.Client.Tests
 AGENTS.md                   Repository conventions for every agent and contributor
@@ -380,7 +382,9 @@ GitHub Actions are pinned to full commit SHAs with the version as a comment; Dep
 
 ### 12.2 Development workflow
 
-Development happens exclusively in cloud sessions (Claude Code) and GitHub Actions; there is no local development environment.
+Development happens in agent sessions (Claude Code cloud sessions or OpenCode) and GitHub Actions.
+
+- Issues are implemented by the squad (`squad/README.md`): `/squad <issue>` makes the session agent the lead, which delegates to a planner, a plan reviewer, an implementer and a reviewer, asks the maintainer only open domain, user-facing or scope questions and the follow-ups, and opens the pull request. The process is agent-neutral; `.claude/` and `.opencode/` hold the per-harness role wrappers and the command.
 
 - `AGENTS.md` contains the conventions for every agent and contributor; `CLAUDE.md` imports it and adds only Claude Code specific notes (cloud environment, network allowlist). The conventions include:
   - English only.
