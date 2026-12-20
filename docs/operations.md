@@ -29,7 +29,7 @@ Internet ─► Reverse proxy (TLS)
 - Tsundoku and Keycloak each use **their own PostgreSQL instance**. The identity database never shares an instance, credentials or network with the application database, so a compromise of the application does not expose identity data.
 - The database containers are only attached to their internal backend network and publish no ports.
 - Tsundoku and Keycloak are reachable only through the reverse proxy. Tsundoku trusts the `X-Forwarded-*` headers of any proxy, so its port must not be exposed to the internet directly.
-- Tsundoku talks to Keycloak exclusively through its public URL (`https://auth.example.com`), the same URL the browser uses.
+- Tsundoku talks to Keycloak exclusively through its public URL (`https://auth.example.com`), the same URL the browser uses. The Tsundoku container must therefore be able to resolve and reach that name, see [Reaching Keycloak from the container](#reaching-keycloak-from-the-container).
 
 ## Configuration
 
@@ -41,7 +41,7 @@ The container requires exactly one environment variable:
 
 Everything else is configured in the app and stored in the database:
 
-- The sign-in (Keycloak authority, client ID, client secret) and the public base URL are entered in the first-run setup wizard.
+- The sign-in (Keycloak authority, client ID, client secret) and the public base URL are entered in the first-run setup wizard. The public base URL (for example `https://app.example.com`) must use HTTPS and must not contain a path; Tsundoku builds the OpenID Connect redirect URIs from it.
 - The Data Protection keys, which encrypt the cookies and the secrets stored in the database, are generated automatically and stored in the database.
 - The container listens on port `8080`. The migrations of the database run automatically on startup.
 
@@ -55,22 +55,31 @@ The following Compose file is an example for Tsundoku and its database. Keycloak
 services:
   tsundoku:
     image: ghcr.io/thoenissen/tsundoku:latest
+    container_name: tsundoku
     restart: unless-stopped
     environment:
       ConnectionStrings__Database: "Host=tsundoku-db;Database=tsundoku;Username=tsundoku;Password=${TSUNDOKU_DB_PASSWORD}"
     depends_on:
-      - tsundoku-db
+      tsundoku-db:
+        condition: service_healthy
     networks:
       - tsundoku-backend
       - proxy
 
   tsundoku-db:
     image: postgres:18
+    container_name: tsundoku-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: tsundoku
       POSTGRES_USER: tsundoku
       POSTGRES_PASSWORD: ${TSUNDOKU_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tsundoku -d tsundoku"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     volumes:
       - tsundoku-db:/var/lib/postgresql
     networks:
@@ -88,6 +97,8 @@ volumes:
 
 - `proxy` is the network shared with your reverse proxy. Do not publish port `8080` on the host.
 - Keep `TSUNDOKU_DB_PASSWORD` in an `.env` file next to the Compose file and protect it like any other secret.
+- The fixed container names (`tsundoku`, `tsundoku-db`) are used by the `docker` commands in this guide. If you change them, adjust the commands accordingly. Run the `docker compose` commands in the directory of the Compose file.
+- The health check of the database lets Compose start Tsundoku only once PostgreSQL accepts connections. If the database is still not reachable, Tsundoku waits and retries for a short time on startup, and `restart: unless-stopped` restarts it if it gives up.
 - The image runs as a non-root user and contains no shell.
 
 ## First start and setup token
@@ -95,25 +106,28 @@ volumes:
 On the first start the database is empty and Tsundoku runs in **setup mode**: every page redirects to `/setup`. Tsundoku writes a one-time setup token to the log, which protects the wizard while no sign-in exists yet:
 
 ```shell
-docker logs tsundoku 2>&1 | grep "setup token"
+docker logs tsundoku 2>&1 | grep "setup token" | tail -n 1
 ```
 
 The log is written as JSON; the token is the 32-character hexadecimal value in the message, and it is also available as the `SetupToken` property of the entry.
 
+Every start in setup mode (including every restart of the container) writes a new token to the log, and only the newest one is valid. The command above therefore shows only the last entry.
+
 1. Prepare the Keycloak realm and client as described in [keycloak.md](keycloak.md).
 2. Open `https://app.example.com`. You are redirected to the setup wizard.
 3. Enter the setup token.
-4. Check the public base URL (prefilled from the request) and enter the authority (for example `https://auth.example.com/realms/tsundoku`), the client ID and the client secret.
+4. Check the public base URL (prefilled from the request; it must use HTTPS and must not contain a path) and enter the authority (for example `https://auth.example.com/realms/tsundoku`), the client ID and the client secret. The wizard shows the redirect URIs built from the public base URL, `<public base URL>/signin-oidc` and `<public base URL>/signout-callback-oidc`, which must match the Keycloak client.
 5. Save. Tsundoku fetches the OpenID Connect discovery document of the authority, stores the settings and redirects you to the Keycloak sign-in. No restart is required.
 
-Every restart in setup mode generates a new token. Once the setup is complete, the setup API answers `404` and the wizard is no longer available.
+Once the setup is complete, the setup API answers `404` and the wizard is no longer available.
 
 ## Reverse proxy
 
 TLS is terminated by the reverse proxy. Whatever proxy you use, it must:
 
 - Forward `app.example.com` to the container on port `8080` over HTTP.
-- Send `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`. Tsundoku builds the OpenID Connect redirect URIs from them, so without them Keycloak rejects the sign-in with an invalid redirect URI.
+- Serve Tsundoku at the root of its own host name (`https://app.example.com/`). A path prefix such as `https://example.com/tsundoku/` is not supported.
+- Send `X-Forwarded-For` and `X-Forwarded-Proto`, and either `X-Forwarded-Host` or the original `Host` header. Tsundoku uses them to detect the client address, the HTTPS scheme (required for its secure cookies) and the host name, which prefills the public base URL in the setup wizard.
 - Allow request bodies of a few megabytes (cover images are uploaded later).
 - **Not cache** `/service-worker.js`, `/service-worker-assets.js` and `/manifest.webmanifest`. If these files are cached, installed apps never see a new version. Tsundoku sends `Cache-Control: no-cache` for them; make sure the proxy or CDN respects it or add an explicit bypass rule.
 - Keep `/health` reachable for your monitoring, or restrict it to your network.
@@ -122,14 +136,42 @@ Tsundoku sends its own security headers (Content Security Policy, `X-Frame-Optio
 
 Notes for common proxies:
 
-- **Nginx Proxy Manager:** create a proxy host for `app.example.com` with scheme `http`, host `tsundoku` and port `8080`, request a certificate and enable "Force SSL". The forwarded headers are set by default.
+- **Nginx Proxy Manager:** create a proxy host for `app.example.com` with scheme `http`, host `tsundoku` and port `8080`, request a certificate and enable "Force SSL". It passes the original `Host` header and sets `X-Forwarded-For` and `X-Forwarded-Proto` by default.
 - **Traefik:** route `Host(\`app.example.com\`)` to the service on port `8080` with a TLS certificate resolver. Traefik sets the forwarded headers by default.
 - **Caddy:** `app.example.com { reverse_proxy tsundoku:8080 }`. Caddy sets the forwarded headers by default.
 - **Cloudflare Tunnel:** point a public hostname to `http://tsundoku:8080`. Add a cache rule that bypasses the cache for the service worker files and the manifest listed above.
 
+### Reaching Keycloak from the container
+
+Tsundoku fetches the discovery document, the signing keys and the tokens from the public Keycloak URL (`https://auth.example.com`) from inside its container. That name must resolve to an address the container can reach, and the connection must present the valid certificate of `auth.example.com`. Many routers do not support NAT loopback (hairpinning), so a name that resolves to the public IP address of your network may not be reachable from inside it. In that case, let the name point to the reverse proxy inside your network, for example:
+
+- with split DNS: your local DNS server resolves `auth.example.com` to the local address of the reverse proxy, or
+- with a network alias for the reverse proxy on the shared `proxy` network:
+
+  ```yaml
+  services:
+    reverse-proxy:
+      networks:
+        proxy:
+          aliases:
+            - auth.example.com
+  ```
+
+- or with an `extra_hosts` entry for the `tsundoku` service, if the reverse proxy publishes port `443` on the Docker host:
+
+  ```yaml
+  services:
+    tsundoku:
+      extra_hosts:
+        - "auth.example.com:host-gateway"
+  ```
+
+If the name cannot be reached, the setup wizard reports that the authority cannot be reached.
+
 ## Health and logs
 
 - `GET /health` answers `200 Healthy` while the application runs and the database is reachable, otherwise `503 Unhealthy`. It requires no authentication.
+- The image defines no Docker `HEALTHCHECK`: it is a chiseled image without a shell or `curl` to run one. Monitor `https://app.example.com/health` from your reverse proxy or your monitoring instead.
 - Logs are written to stdout as structured JSON, one entry per line. They contain no secrets; the only exception is the setup token in setup mode.
 
 ## Updates
@@ -149,7 +191,7 @@ A backup must contain **both** databases: the application database (collection, 
 
 ### Backup script
 
-The following script creates timestamped backups of both databases in the custom format of `pg_dump` and removes backups older than the retention period. Adjust the container names, users and paths to your installation.
+The following script creates timestamped backups of both databases in the custom format of `pg_dump` and removes backups older than the retention period. It uses the container names, users and databases of the Compose files in this guide and in [keycloak.md](keycloak.md); adjust them and the paths to your installation.
 
 ```bash
 #!/usr/bin/env bash
@@ -184,33 +226,51 @@ Run it daily, for example with a cron entry such as `30 3 * * * /usr/local/bin/t
 
 ### Restore
 
-1. Stop the application that uses the database, so no connections are open:
+A backup is always restored into a new, empty database. Restoring into the existing database would keep tables that were added by newer migrations after the backup was taken, and Tsundoku would fail to migrate the restored database on startup.
+
+1. Stop the application that uses the database, so no connections are open. The database container keeps running:
 
    ```shell
    docker compose stop tsundoku
    ```
 
-2. Restore the dump into the empty or existing database. `--clean --if-exists` drops the existing objects first:
+2. Drop the database and create it again, empty and owned by the `tsundoku` user. `dropdb` fails if a connection is still open; in that case check that the application is stopped.
 
    ```shell
-   docker exec -i tsundoku-db pg_restore -U tsundoku -d tsundoku --clean --if-exists --no-owner < /srv/backups/tsundoku/tsundoku-20260101-033000.dump
+   docker exec tsundoku-db dropdb -U tsundoku --maintenance-db=postgres tsundoku
+   docker exec tsundoku-db createdb -U tsundoku --maintenance-db=postgres -O tsundoku tsundoku
    ```
 
-3. Start the application again:
+3. Restore the dump into the new database:
+
+   ```shell
+   docker exec -i tsundoku-db pg_restore -U tsundoku -d tsundoku --no-owner < /srv/backups/tsundoku/tsundoku-20260101-033000.dump
+   ```
+
+4. Start the application again. It applies the migrations that are newer than the backup:
 
    ```shell
    docker compose start tsundoku
    ```
 
-Restore the Keycloak database the same way with `keycloak-db`, the `keycloak` user and the Keycloak container stopped.
+Restore the Keycloak database the same way, in the directory of the Keycloak Compose file:
+
+```shell
+docker compose stop keycloak
+docker exec keycloak-db dropdb -U keycloak --maintenance-db=postgres keycloak
+docker exec keycloak-db createdb -U keycloak --maintenance-db=postgres -O keycloak keycloak
+docker exec -i keycloak-db pg_restore -U keycloak -d keycloak --no-owner < /srv/backups/tsundoku/keycloak-20260101-033000.dump
+docker compose start keycloak
+```
 
 ## Lock-out recovery
 
 If the sign-in no longer works because of a wrong Keycloak configuration (for example after Keycloak moved to another domain), delete the stored sign-in settings and restart Tsundoku. It starts in setup mode again and writes a new setup token to the log:
 
 ```shell
-docker exec -i tsundoku-db psql -U tsundoku -d tsundoku -c "DELETE FROM system_settings WHERE key LIKE 'Oidc:%';"
+docker exec tsundoku-db psql -U tsundoku -d tsundoku -c "DELETE FROM system_settings WHERE key LIKE 'Oidc:%';"
 docker compose restart tsundoku
+docker logs tsundoku 2>&1 | grep "setup token" | tail -n 1
 ```
 
 The collection and all other settings are kept. Settings passed as environment variables (for example `Oidc__Authority`) take precedence over the stored settings and have to be removed from the container configuration as well.

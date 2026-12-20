@@ -1,6 +1,6 @@
 @page "/settings"
 
-<PageTitle>@L["Navigation.Settings"] – Tsundoku</PageTitle>
+<PageTitle>@L["Common.PageTitle", L["Navigation.Settings"]]</PageTitle>
 
 <h1>@L["Navigation.Settings"]</h1>
 
@@ -8,7 +8,7 @@
     <h2>@L["Settings.Language"]</h2>
     <div class="form__field">
         <label for="settings-language">@L["Settings.LanguageLabel"]</label>
-        <select id="settings-language" value="@CultureService.CurrentCulture" disabled="@_isBusy" @onchange="ChangeCultureAsync">
+        <select id="settings-language" value="@_selectedCulture" disabled="@_isBusy" @onchange="ChangeCultureAsync">
             @foreach (var culture in SupportedCultures.All)
             {
                 <option value="@culture">@L[$"Settings.Language.{culture}"]</option>

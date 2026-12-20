@@ -38,6 +38,72 @@ public sealed class SetupPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A server error while loading the state is reported with a retry instead of claiming the setup is completed
+    /// </summary>
+    [Fact]
+    public void ServerErrorWhileLoadingCanBeRetried()
+    {
+        Server.Respond(HttpMethod.Get, "/api/setup", HttpStatusCode.InternalServerError);
+
+        var cut = Render<SetupPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("could not be loaded", cut.Find("[role=alert]").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("already been completed", cut.Markup, StringComparison.Ordinal);
+
+        StubStatus();
+        cut.Find("button").Click();
+
+        cut.WaitForElement("#setup-token");
+    }
+
+    /// <summary>
+    /// An unreachable server while loading the state is reported
+    /// </summary>
+    [Fact]
+    public void UnreachableServerWhileLoadingIsReported()
+    {
+        Server.Fail(HttpMethod.Get, "/api/setup");
+
+        var cut = Render<SetupPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("could not be loaded", cut.Find("[role=alert]").TextContent, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A setup completed elsewhere in the meantime is reported as completed when saving
+    /// </summary>
+    [Fact]
+    public void SetupCompletedElsewhereIsReported()
+    {
+        Server.Respond(HttpMethod.Post, "/api/setup", HttpStatusCode.NotFound);
+
+        var cut = RenderSettingsStep();
+
+        EnterSettings(cut);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("already been completed", cut.Markup, StringComparison.Ordinal));
+        Assert.DoesNotContain("cannot be reached", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("form"));
+    }
+
+    /// <summary>
+    /// A server error without a reason is reported as a failed request
+    /// </summary>
+    [Fact]
+    public void ServerErrorWhileSavingIsExplained()
+    {
+        Server.Respond(HttpMethod.Post, "/api/setup", HttpStatusCode.InternalServerError);
+
+        var cut = RenderSettingsStep();
+
+        EnterSettings(cut);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("reported an error", cut.Find("[role=alert]").TextContent, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// A wrong setup token is rejected with a message
     /// </summary>
     [Fact]

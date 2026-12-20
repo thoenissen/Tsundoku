@@ -33,7 +33,7 @@ public partial class SetupPage
     private SetupError? _error;
 
     /// <summary>
-    /// Whether the server could not be reached by the last request
+    /// Whether the last request failed because the server could not be reached or reported an error
     /// </summary>
     private bool _hasConnectionError;
 
@@ -76,6 +76,39 @@ public partial class SetupPage
     #endregion // Properties
 
     #region Methods
+
+    /// <summary>
+    /// Loads the state of the setup and shows the matching step
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task LoadStatusAsync()
+    {
+        _step = SetupStep.Loading;
+
+        var result = await SetupClient.GetStatusAsync();
+
+        switch (result.Availability)
+        {
+            case SetupAvailability.Available:
+                {
+                    _settings.PublicBaseUrl = result.Status?.SuggestedPublicBaseUrl;
+                    _step = SetupStep.Token;
+                }
+                break;
+
+            case SetupAvailability.AlreadyCompleted:
+                {
+                    _step = SetupStep.AlreadyCompleted;
+                }
+                break;
+
+            default:
+                {
+                    _step = SetupStep.LoadFailed;
+                }
+                break;
+        }
+    }
 
     /// <summary>
     /// Checks the setup token and continues with the settings
@@ -126,10 +159,25 @@ public partial class SetupPage
         {
             var result = await send();
 
-            if (result.Succeeded == false)
+            switch (result.Status)
             {
-                _error = result.Error;
-                _hasConnectionError = result.Error == null;
+                case SetupResultStatus.Rejected:
+                    {
+                        _error = result.Error;
+                    }
+                    break;
+
+                case SetupResultStatus.AlreadyCompleted:
+                    {
+                        _step = SetupStep.AlreadyCompleted;
+                    }
+                    break;
+
+                case SetupResultStatus.Failed:
+                    {
+                        _hasConnectionError = true;
+                    }
+                    break;
             }
 
             return result;
@@ -145,19 +193,9 @@ public partial class SetupPage
     #region ComponentBase
 
     /// <inheritdoc/>
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        var status = await SetupClient.GetStatusAsync();
-
-        if (status == null)
-        {
-            _step = SetupStep.Unavailable;
-
-            return;
-        }
-
-        _settings.PublicBaseUrl = status.SuggestedPublicBaseUrl;
-        _step = SetupStep.Token;
+        return LoadStatusAsync();
     }
 
     #endregion // ComponentBase

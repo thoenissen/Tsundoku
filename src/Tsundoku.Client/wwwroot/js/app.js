@@ -9,8 +9,13 @@
         de: { message: 'Ein unerwarteter Fehler ist aufgetreten.', reload: 'Neu laden' }
     };
 
-    function resolveLanguage(language) {
-        return (language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+    const defaultLanguage = 'en';
+
+    // Returns the supported language of a culture name (for example 'de' for 'de-AT'), or null if it is not supported.
+    function matchLanguage(language) {
+        const primary = (language || '').trim().split(/[-_]/)[0].toLowerCase();
+
+        return Object.prototype.hasOwnProperty.call(errorTexts, primary) ? primary : null;
     }
 
     function readStoredLanguage() {
@@ -21,8 +26,33 @@
         }
     }
 
+    // Languages of the browser in the order of preference of the user.
+    function getBrowserLanguages() {
+        const languages = Array.isArray(navigator.languages) && navigator.languages.length > 0
+            ? navigator.languages
+            : [navigator.language];
+
+        return languages.filter(language => typeof language === 'string' && language.length > 0);
+    }
+
+    function getPreferredLanguage() {
+        for (const language of getBrowserLanguages()) {
+            const match = matchLanguage(language);
+
+            if (match) {
+                return match;
+            }
+        }
+
+        return defaultLanguage;
+    }
+
+    tsundoku.getBrowserLanguages = function () {
+        return Array.from(getBrowserLanguages());
+    };
+
     tsundoku.setLanguage = function (language) {
-        const resolved = resolveLanguage(language);
+        const resolved = matchLanguage(language) || defaultLanguage;
         const texts = errorTexts[resolved];
 
         document.documentElement.lang = resolved;
@@ -35,7 +65,17 @@
         }
     };
 
-    tsundoku.setLanguage(readStoredLanguage() || navigator.language);
+    tsundoku.setLanguage(matchLanguage(readStoredLanguage()) || getPreferredLanguage());
+
+    // The reload link must reload the page; without this handler the navigation of Blazor intercepts the click.
+    const reloadLink = document.querySelector('#blazor-error-ui .reload');
+
+    if (reloadLink) {
+        reloadLink.addEventListener('click', event => {
+            event.preventDefault();
+            window.location.reload();
+        });
+    }
 
     // Service worker registration and update notification
     let waitingWorker = null;

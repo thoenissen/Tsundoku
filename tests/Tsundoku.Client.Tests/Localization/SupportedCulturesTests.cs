@@ -43,6 +43,18 @@ public sealed class SupportedCulturesTests
     }
 
     /// <summary>
+    /// The first culture name with a supported language wins
+    /// </summary>
+    [Fact]
+    public void FirstSupportedCultureIsMatched()
+    {
+        Assert.Equal(SupportedCultures.German, SupportedCultures.MatchFirst(["fr-FR", null, "de-CH", "en"]));
+        Assert.Equal(SupportedCultures.English, SupportedCultures.MatchFirst(["en-GB", "de"]));
+        Assert.Null(SupportedCultures.MatchFirst(["fr", "ja"]));
+        Assert.Null(SupportedCultures.MatchFirst([]));
+    }
+
+    /// <summary>
     /// Only the exact names of the supported cultures are supported
     /// </summary>
     [Fact]

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using Tsundoku.Client.Infrastructure.Http;
 using Tsundoku.Shared.Api;
 using Tsundoku.Shared.Features.Account;
 
@@ -115,6 +116,40 @@ public sealed class AccountService
     }
 
     /// <summary>
+    /// Interprets the response of the request of the signed-in user
+    /// </summary>
+    /// <param name="response">Response of the server</param>
+    /// <returns>The result of loading the user</returns>
+    private static async Task<CurrentUserResult> InterpretCurrentUserResponseAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            var user = await response.Content.ReadFromJsonAsync<CurrentUserResponse>();
+
+            return user == null
+                       ? Result(CurrentUserStatus.Unavailable)
+                       : new CurrentUserResult
+                         {
+                             Status = CurrentUserStatus.Authenticated,
+                             User = user
+                         };
+        }
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return Result(CurrentUserStatus.Unauthenticated);
+        }
+
+        if (response.StatusCode == HttpStatusCode.ServiceUnavailable
+            && response.Headers.Contains(ApiHeaders.SetupRequired))
+        {
+            return Result(CurrentUserStatus.SetupRequired);
+        }
+
+        return Result(CurrentUserStatus.Unavailable);
+    }
+
+    /// <summary>
     /// Loads the signed-in user from the server
     /// </summary>
     /// <returns>The result of loading the user</returns>
@@ -122,33 +157,15 @@ public sealed class AccountService
     {
         try
         {
-            using (var response = await _client.GetAsync("api/account/me"))
+            using (var request = new HttpRequestMessage(HttpMethod.Get, "api/account/me"))
             {
-                if (response.IsSuccessStatusCode)
+                // A missing session is handled by the authentication redirect, which also covers anonymous pages such as the setup.
+                request.Options.Set(UnauthorizedRedirectHandler.SuppressRedirect, true);
+
+                using (var response = await _client.SendAsync(request))
                 {
-                    var user = await response.Content.ReadFromJsonAsync<CurrentUserResponse>();
-
-                    return user == null
-                               ? Result(CurrentUserStatus.Unavailable)
-                               : new CurrentUserResult
-                                 {
-                                     Status = CurrentUserStatus.Authenticated,
-                                     User = user
-                                 };
+                    return await InterpretCurrentUserResponseAsync(response);
                 }
-
-                if (response.StatusCode == HttpStatusCode.Unauthorized)
-                {
-                    return Result(CurrentUserStatus.Unauthenticated);
-                }
-
-                if (response.StatusCode == HttpStatusCode.ServiceUnavailable
-                    && response.Headers.Contains(ApiHeaders.SetupRequired))
-                {
-                    return Result(CurrentUserStatus.SetupRequired);
-                }
-
-                return Result(CurrentUserStatus.Unavailable);
             }
         }
         catch (HttpRequestException)
