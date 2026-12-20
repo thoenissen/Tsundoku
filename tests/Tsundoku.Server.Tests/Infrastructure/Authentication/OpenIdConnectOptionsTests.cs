@@ -86,6 +86,74 @@ public sealed class OpenIdConnectOptionsTests
     }
 
     /// <summary>
+    /// A configuration reload that leaves the settings of the provider unchanged keeps the cached handler options
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnrelatedSettingsKeepHandler()
+    {
+        using (var host = CreateHost())
+        {
+            await host.StartAsync(TestContext.Current.CancellationToken);
+
+            Configure(host, "https://auth.example.com/realms/tsundoku");
+
+            var first = GetOptions(host);
+
+            Configure(host, "https://auth.example.com/realms/tsundoku", new KeyValuePair<string, string>(SystemSettingKeys.GeneralPublicBaseUrl, "https://app.example.com"));
+
+            var second = GetOptions(host);
+
+            Assert.Same(first, second);
+
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// A changed client secret resets the handler
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangedClientSecretResetsHandler()
+    {
+        using (var host = CreateHost())
+        {
+            await host.StartAsync(TestContext.Current.CancellationToken);
+
+            Configure(host, "https://auth.example.com/realms/tsundoku");
+
+            var first = GetOptions(host);
+
+            Configure(host, "https://auth.example.com/realms/tsundoku", new KeyValuePair<string, string>(SystemSettingKeys.OidcClientSecret, "rotated"));
+
+            var second = GetOptions(host);
+
+            Assert.NotSame(first, second);
+            Assert.Equal("rotated", second.ClientSecret);
+
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The handler reaches the provider through the registered HTTP client with a limited response size
+    /// </summary>
+    [Fact]
+    public void HandlerUsesRegisteredBackchannel()
+    {
+        using (var host = CreateHost())
+        {
+            Configure(host, "https://auth.example.com/realms/tsundoku");
+
+            var backchannel = GetOptions(host).Backchannel;
+
+            Assert.Equal(TsundokuAuthenticationServiceCollectionExtensions.BackchannelMaxResponseSize, backchannel.MaxResponseContentBufferSize);
+            Assert.Equal(TsundokuAuthenticationServiceCollectionExtensions.BackchannelTimeout, backchannel.Timeout);
+        }
+    }
+
+    /// <summary>
     /// Creates a host with the system settings and the authentication registered
     /// </summary>
     /// <returns>The host</returns>
@@ -106,15 +174,24 @@ public sealed class OpenIdConnectOptionsTests
     /// </summary>
     /// <param name="host">Host</param>
     /// <param name="authority">Authority of the provider</param>
-    private static void Configure(IHost host, string authority)
+    /// <param name="overrides">Additional settings, which replace the defaults of the same key</param>
+    private static void Configure(IHost host, string authority, params KeyValuePair<string, string>[] overrides)
     {
+        var settings = new Dictionary<string, string>
+                       {
+                           [SystemSettingKeys.OidcAuthority] = authority,
+                           [SystemSettingKeys.OidcClientId] = "tsundoku-web",
+                           [SystemSettingKeys.OidcClientSecret] = "secret"
+                       };
+
+        foreach (var (key, value) in overrides)
+        {
+            settings[key] = value;
+        }
+
         host.Services
             .GetRequiredService<SystemSettingsConfigurationProvider>()
-            .Update([
-                        new KeyValuePair<string, string>(SystemSettingKeys.OidcAuthority, authority),
-                        new KeyValuePair<string, string>(SystemSettingKeys.OidcClientId, "tsundoku-web"),
-                        new KeyValuePair<string, string>(SystemSettingKeys.OidcClientSecret, "secret")
-                    ]);
+            .Update(settings);
     }
 
     /// <summary>

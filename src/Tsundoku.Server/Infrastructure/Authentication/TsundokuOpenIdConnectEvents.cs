@@ -2,10 +2,11 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 using Tsundoku.Server.Features.Account;
-using Tsundoku.Server.Infrastructure.Api;
+using Tsundoku.Server.Infrastructure.Settings;
 
 namespace Tsundoku.Server.Infrastructure.Authentication;
 
@@ -14,9 +15,10 @@ namespace Tsundoku.Server.Infrastructure.Authentication;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>Unauthenticated API requests are answered with 401 instead of a redirect to the provider.</item>
+/// <item>The redirect URIs sent to the provider are built from the configured public base URL; without one, the request is used.</item>
 /// <item>A validated sign-in creates or updates the <see cref="Data.Entities.AppUser"/> and adds its ID to the principal.</item>
 /// <item>Only the ID token is kept in the authentication cookie, which is required to end the provider session on sign-out.</item>
+/// <item>The authentication cookie is persistent, so the session survives closing the browser until the cookie expires.</item>
 /// </list>
 /// </remarks>
 public sealed class TsundokuOpenIdConnectEvents : OpenIdConnectEvents
@@ -28,6 +30,11 @@ public sealed class TsundokuOpenIdConnectEvents : OpenIdConnectEvents
     /// </summary>
     private readonly UserProvisioningService _provisioningService;
 
+    /// <summary>
+    /// General settings providing the public base URL
+    /// </summary>
+    private readonly IOptionsMonitor<GeneralOptions> _generalOptions;
+
     #endregion // Fields
 
     #region Constructor
@@ -36,22 +43,59 @@ public sealed class TsundokuOpenIdConnectEvents : OpenIdConnectEvents
     /// Initializes a new instance of the <see cref="TsundokuOpenIdConnectEvents"/> class
     /// </summary>
     /// <param name="provisioningService">Creates and updates the users on sign-in</param>
-    public TsundokuOpenIdConnectEvents(UserProvisioningService provisioningService)
+    /// <param name="generalOptions">General settings providing the public base URL</param>
+    public TsundokuOpenIdConnectEvents(UserProvisioningService provisioningService, IOptionsMonitor<GeneralOptions> generalOptions)
     {
         _provisioningService = provisioningService;
+        _generalOptions = generalOptions;
     }
 
     #endregion // Constructor
+
+    #region Methods
+
+    /// <summary>
+    /// Gets the origin of the configured public base URL
+    /// </summary>
+    /// <param name="origin">Scheme, host and port of the public base URL</param>
+    /// <returns><see langword="true"/> if a valid public base URL is configured</returns>
+    private bool TryGetPublicOrigin(out string origin)
+    {
+        origin = string.Empty;
+
+        if (Uri.TryCreate(_generalOptions.CurrentValue.PublicBaseUrl, UriKind.Absolute, out var uri) == false
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            return false;
+        }
+
+        origin = uri.GetLeftPart(UriPartial.Authority);
+
+        return true;
+    }
+
+    #endregion // Methods
 
     #region OpenIdConnectEvents
 
     /// <inheritdoc/>
     public override Task RedirectToIdentityProvider(RedirectContext context)
     {
-        if (ApiPaths.IsApiRequest(context.Request))
+        if (TryGetPublicOrigin(out var origin))
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.HandleResponse();
+            // The handler stores this URI in the state and sends it again when redeeming the code.
+            context.ProtocolMessage.RedirectUri = origin + context.Options.CallbackPath;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public override Task RedirectToIdentityProviderForSignOut(RedirectContext context)
+    {
+        if (TryGetPublicOrigin(out var origin))
+        {
+            context.ProtocolMessage.PostLogoutRedirectUri = origin + context.Options.SignedOutCallbackPath;
         }
 
         return Task.CompletedTask;
@@ -95,6 +139,8 @@ public sealed class TsundokuOpenIdConnectEvents : OpenIdConnectEvents
                                                  Value = idToken
                                              }
                                          ]);
+
+            properties.IsPersistent = true;
         }
 
         return Task.CompletedTask;

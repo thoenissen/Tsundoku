@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
+using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Account;
 using Tsundoku.Server.Infrastructure.Authentication;
 using Tsundoku.Server.Tests.Infrastructure;
@@ -24,6 +25,11 @@ public sealed class UserProvisioningServiceTests : IClassFixture<PostgreSqlFixtu
     /// Fixture providing the database
     /// </summary>
     private readonly PostgreSqlFixture _database;
+
+    /// <summary>
+    /// Connection string of the application database
+    /// </summary>
+    private string _connectionString = string.Empty;
 
     /// <summary>
     /// Factory that runs the server in memory
@@ -125,6 +131,46 @@ public sealed class UserProvisioningServiceTests : IClassFixture<PostgreSqlFixtu
     }
 
     /// <summary>
+    /// A simultaneous first sign-in that creates the user first does not fail the other one, which uses the created user
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SimultaneousFirstSignInUsesCreatedUser()
+    {
+        AppUser? competitor = null;
+
+        var interceptor = new BeforeFirstSaveInterceptor(async _ => competitor = await ProvisionAsync(CreatePrincipal("subject-6", "Frank", null), SupportedCultures.German));
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var builder = new DbContextOptionsBuilder<TsundokuDbContext>();
+
+            builder.UseTsundokuDatabase(_connectionString)
+                   .AddInterceptors(scope.ServiceProvider.GetRequiredService<VersioningInterceptor>(), interceptor);
+
+            await using (var context = new TsundokuDbContext(builder.Options))
+            {
+                var user = await new UserProvisioningService(context).ProvisionAsync(CreatePrincipal("subject-6", "Frank Castle", null),
+                                                                                     SupportedCultures.English,
+                                                                                     TestContext.Current.CancellationToken);
+
+                Assert.NotNull(competitor);
+                Assert.Equal(competitor.Id, user.Id);
+                Assert.Equal("Frank Castle", user.DisplayName);
+                Assert.Equal(SupportedCultures.German, user.Culture);
+            }
+
+            var stored = await scope.ServiceProvider
+                                    .GetRequiredService<TsundokuDbContext>()
+                                    .AppUsers
+                                    .Where(appUser => appUser.KeycloakSubject == "subject-6")
+                                    .ToListAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal("Frank Castle", Assert.Single(stored).DisplayName);
+        }
+    }
+
+    /// <summary>
     /// A principal without subject is rejected
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -186,7 +232,8 @@ public sealed class UserProvisioningServiceTests : IClassFixture<PostgreSqlFixtu
     /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
-        _factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync());
+        _connectionString = await _database.CreateDatabaseAsync();
+        _factory = new TsundokuApplicationFactory(_connectionString);
     }
 
     #endregion // IAsyncLifetime

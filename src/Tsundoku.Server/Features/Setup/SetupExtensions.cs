@@ -12,6 +12,11 @@ public static class SetupExtensions
     /// </summary>
     public const int DiscoveryTimeoutSeconds = 10;
 
+    /// <summary>
+    /// Maximum size of the discovery document in bytes
+    /// </summary>
+    public const int DiscoveryMaxResponseSize = 1024 * 1024;
+
     #endregion // Constants
 
     #region Methods
@@ -21,10 +26,21 @@ public static class SetupExtensions
     /// </summary>
     /// <param name="services">Service collection</param>
     /// <returns>The service collection</returns>
+    /// <remarks>
+    /// The discovery document is fetched from the URL entered in the setup, so redirects are not followed and the size of the response is limited.
+    /// </remarks>
     public static IServiceCollection AddTsundokuSetup(this IServiceCollection services)
     {
         services.AddSingleton<SetupService>();
-        services.AddHttpClient<OidcDiscoveryValidator>(client => client.Timeout = TimeSpan.FromSeconds(DiscoveryTimeoutSeconds));
+        services.AddHttpClient<OidcDiscoveryValidator>(client =>
+                                                       {
+                                                           client.Timeout = TimeSpan.FromSeconds(DiscoveryTimeoutSeconds);
+                                                           client.MaxResponseContentBufferSize = DiscoveryMaxResponseSize;
+                                                       })
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                                                          {
+                                                              AllowAutoRedirect = false
+                                                          });
 
         return services;
     }

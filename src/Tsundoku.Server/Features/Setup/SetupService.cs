@@ -141,16 +141,19 @@ public sealed class SetupService : IDisposable
     /// <returns><see langword="null"/> if the settings were stored; otherwise the reason of the rejection</returns>
     /// <remarks>
     /// Storing the settings reloads the configuration, which ends the setup mode and resets the OpenID Connect handler.
-    /// The setup token becomes invalid.
+    /// The setup token becomes invalid. Of simultaneous requests only the first one is stored; the others are rejected
+    /// with <see cref="SetupError.SetupCompleted"/>.
     /// </remarks>
     public async Task<SetupError?> CompleteAsync(string? token, SetupRequest request, CancellationToken cancellationToken)
     {
-        if (IsTokenValid(token) == false)
+        var error = CheckToken(token);
+
+        if (error != null)
         {
-            return SetupError.InvalidSetupToken;
+            return error;
         }
 
-        var error = SetupRequestValidator.Validate(request, _oidcOptions.CurrentValue.RequireHttpsMetadata, out var settings);
+        error = SetupRequestValidator.Validate(request, _oidcOptions.CurrentValue.RequireHttpsMetadata, out var settings);
 
         if (settings == null)
         {
@@ -173,9 +176,11 @@ public sealed class SetupService : IDisposable
 
         try
         {
-            if (IsTokenValid(token) == false)
+            error = CheckToken(token);
+
+            if (error != null)
             {
-                return SetupError.InvalidSetupToken;
+                return error;
             }
 
             await _settingsService.SetAsync([
@@ -213,6 +218,23 @@ public sealed class SetupService : IDisposable
         _logger.LogInformation("The setup is complete. Sign-in uses the authority {Authority}.", settings.Authority);
 
         return null;
+    }
+
+    /// <summary>
+    /// Checks a setup token before the settings are stored
+    /// </summary>
+    /// <param name="token">Entered setup token</param>
+    /// <returns><see langword="null"/> if the token is valid; otherwise the reason of the rejection</returns>
+    private SetupError? CheckToken(string? token)
+    {
+        if (_token == null)
+        {
+            return SetupError.SetupCompleted;
+        }
+
+        return IsTokenValid(token)
+                   ? null
+                   : SetupError.InvalidSetupToken;
     }
 
     #endregion // Methods

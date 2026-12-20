@@ -201,7 +201,7 @@
     <value>Das Setup-Token ist ungültig. Kopiere es aus dem Container-Log. Ein Neustart erzeugt ein neues Token.</value>
   </data>
   <data name="Setup.Error.InvalidPublicBaseUrl" xml:space="preserve">
-    <value>Gib die öffentliche Basis-URL als absolute http- oder https-URL ohne Query-String ein.</value>
+    <value>Gib die öffentliche Basis-URL als absolute https-URL ohne Pfad und Query-String ein, zum Beispiel https://app.example.com.</value>
   </data>
   <data name="Setup.Error.InvalidAuthority" xml:space="preserve">
     <value>Gib die Authority als absolute https-URL ohne Query-String ein.</value>
@@ -220,5 +220,8 @@
   </data>
   <data name="Setup.Error.IssuerMismatch" xml:space="preserve">
     <value>Der von Keycloak gemeldete Issuer weicht von der Authority ab. Prüfe die URL und die Hostname-Konfiguration von Keycloak.</value>
+  </data>
+  <data name="Setup.Error.SetupCompleted" xml:space="preserve">
+    <value>Die Einrichtung wurde bereits abgeschlossen. Lade die Seite neu, um dich anzumelden.</value>
   </data>
 </root>

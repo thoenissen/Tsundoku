@@ -44,7 +44,10 @@ public sealed class SetupRequestValidatorTests
     [InlineData("app.example.com")]
     [InlineData("ftp://app.example.com")]
     [InlineData("https://app.example.com/?query=1")]
+    [InlineData("https://app.example.com/#fragment")]
+    [InlineData("https://app.example.com/tsundoku")]
     [InlineData("https://user:password@app.example.com")]
+    [InlineData("http://app.example.com")]
     public void InvalidPublicBaseUrlIsRejected(string? publicBaseUrl)
     {
         var request = CreateRequest();
@@ -55,16 +58,31 @@ public sealed class SetupRequestValidatorTests
     }
 
     /// <summary>
-    /// A public base URL without TLS is accepted, for example for a local installation
+    /// The public base URL keeps a port and loses the trailing slash
     /// </summary>
     [Fact]
-    public void HttpPublicBaseUrlIsAccepted()
+    public void PublicBaseUrlWithPortIsAccepted()
+    {
+        var request = CreateRequest();
+
+        request.PublicBaseUrl = "https://app.example.com:8443/";
+
+        Assert.Null(SetupRequestValidator.Validate(request, true, out var settings));
+        Assert.Equal("https://app.example.com:8443", settings?.PublicBaseUrl);
+    }
+
+    /// <summary>
+    /// A public base URL without TLS is only accepted when HTTPS is not required, for example for development
+    /// </summary>
+    [Fact]
+    public void HttpPublicBaseUrlIsAcceptedWhenHttpsIsNotRequired()
     {
         var request = CreateRequest();
 
         request.PublicBaseUrl = "http://localhost:8080";
 
-        Assert.Null(SetupRequestValidator.Validate(request, true, out _));
+        Assert.Equal(SetupError.InvalidPublicBaseUrl, SetupRequestValidator.Validate(request, true, out _));
+        Assert.Null(SetupRequestValidator.Validate(request, false, out _));
     }
 
     /// <summary>
