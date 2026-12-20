@@ -16,13 +16,29 @@ public static class DatabaseMigrationExtensions
     /// </summary>
     /// <param name="host">Host of the application</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    public static async Task MigrateDatabaseAsync(this IHost host)
+    /// <remarks>
+    /// While the database is not reachable yet, the migration is retried by <see cref="DatabaseStartupRetry"/>.
+    /// </remarks>
+    public static Task MigrateDatabaseAsync(this IHost host)
     {
-        await using (var scope = host.Services.CreateAsyncScope())
+        return host.Services
+                   .GetRequiredService<DatabaseStartupRetry>()
+                   .ExecuteAsync("migration", cancellationToken => MigrateAsync(host.Services, cancellationToken));
+    }
+
+    /// <summary>
+    /// Applies all pending migrations to the application database
+    /// </summary>
+    /// <param name="services">Services of the application</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static async Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using (var scope = services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<TsundokuDbContext>();
 
-            await context.Database.MigrateAsync();
+            await context.Database.MigrateAsync(cancellationToken);
         }
     }
 

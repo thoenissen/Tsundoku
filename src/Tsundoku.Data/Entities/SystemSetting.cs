@@ -6,6 +6,7 @@ namespace Tsundoku.Data.Entities;
 /// <remarks>
 /// System settings are not synchronized to clients, so the entity does not derive from <see cref="EntityBase"/>.
 /// The values of secret settings are encrypted with ASP.NET Core Data Protection.
+/// Configuration keys are case-insensitive, so a unique index on <c>lower(key)</c> prevents keys that only differ in casing.
 /// </remarks>
 public class SystemSetting
 {

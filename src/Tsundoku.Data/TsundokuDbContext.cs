@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 using Tsundoku.Data.Entities;
@@ -69,12 +70,50 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
         builder.Property(nameof(EntityBase.Version))
                .IsConcurrencyToken();
 
+        builder.Property(nameof(EntityBase.ChangeSequence))
+               .ValueGeneratedOnAddOrUpdate();
+
         builder.HasIndex(nameof(EntityBase.ChangeSequence));
 
         var entity = Expression.Parameter(builder.Metadata.ClrType, "entity");
         var isNotDeleted = Expression.Equal(Expression.Property(entity, nameof(EntityBase.IsDeleted)), Expression.Constant(false));
 
         builder.HasQueryFilter(SoftDeleteFilter, Expression.Lambda(isNotDeleted, entity));
+    }
+
+    /// <summary>
+    /// Ensures that soft deletes of entities derived from <see cref="EntityBase"/> leave related entities untouched
+    /// </summary>
+    /// <param name="model">Model being built</param>
+    /// <remarks>
+    /// Entity Framework Core applies delete behaviors as soon as an entity is marked as deleted, before the
+    /// <see cref="VersioningInterceptor"/> converts the delete into a soft delete. Cascading deletes or nulling foreign keys
+    /// would therefore change dependents of a tombstone. Relationships with a synchronized principal use
+    /// <see cref="DeleteBehavior.ClientNoAction"/>, and owned types, which are always deleted with their owner, are not allowed.
+    /// </remarks>
+    private static void ConfigureSynchronizedRelationships(IMutableModel model)
+    {
+        foreach (var entityType in model.GetEntityTypes())
+        {
+            if (entityType.IsOwned())
+            {
+                var owner = entityType.FindOwnership()?.PrincipalEntityType;
+
+                if (entityType.ClrType.IsAssignableTo(typeof(EntityBase))
+                    || owner?.ClrType.IsAssignableTo(typeof(EntityBase)) == true)
+                {
+                    throw new InvalidOperationException($"The owned type '{entityType.DisplayName()}' is not allowed: entities derived from '{nameof(EntityBase)}' must not own other types or be owned.");
+                }
+            }
+
+            foreach (var foreignKey in entityType.GetDeclaredForeignKeys())
+            {
+                if (foreignKey.PrincipalEntityType.ClrType.IsAssignableTo(typeof(EntityBase)))
+                {
+                    foreignKey.DeleteBehavior = DeleteBehavior.ClientNoAction;
+                }
+            }
+        }
     }
 
     #endregion // Methods
@@ -99,6 +138,8 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
         {
             ConfigureEntityBase(modelBuilder.Entity(entityType.ClrType));
         }
+
+        ConfigureSynchronizedRelationships(modelBuilder.Model);
     }
 
     #endregion // DbContext

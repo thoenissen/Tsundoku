@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
+using Tsundoku.Server.Tests.Data.TestModel;
 
 namespace Tsundoku.Server.Tests.Data;
 
@@ -61,6 +63,168 @@ public sealed class TsundokuDbContextTests
                            Assert.NotNull(entityType.FindDeclaredQueryFilter(TsundokuDbContext.SoftDeleteFilter));
                        });
         }
+    }
+
+    /// <summary>
+    /// <see cref="EntityBase.ChangeSequence"/> is assigned by the database on every save and never written by the application
+    /// </summary>
+    [Fact]
+    public void ChangeSequenceIsGeneratedByDatabase()
+    {
+        using (var context = new TsundokuDbContextFactory().CreateDbContext([]))
+        {
+            var properties = GetSynchronizedEntityTypes(context.Model).Select(entityType => entityType.FindProperty(nameof(EntityBase.ChangeSequence)))
+                                                                      .ToList();
+
+            Assert.NotEmpty(properties);
+            Assert.All(properties,
+                       property =>
+                       {
+                           Assert.NotNull(property);
+                           Assert.Equal(ValueGenerated.OnAddOrUpdate, property.ValueGenerated);
+                           Assert.Equal(PropertySaveBehavior.Ignore, property.GetBeforeSaveBehavior());
+                           Assert.Equal(PropertySaveBehavior.Ignore, property.GetAfterSaveBehavior());
+                       });
+        }
+    }
+
+    /// <summary>
+    /// Entities derived from <see cref="EntityBase"/> neither own other types nor are owned
+    /// </summary>
+    [Fact]
+    public void SynchronizedEntitiesDoNotOwnTypes()
+    {
+        using (var context = new TsundokuDbContextFactory().CreateDbContext([]))
+        {
+            var ownedTypes = context.Model
+                                    .GetEntityTypes()
+                                    .Where(entityType => entityType.IsOwned())
+                                    .Where(entityType => entityType.ClrType.IsAssignableTo(typeof(EntityBase))
+                                                         || entityType.FindOwnership()?.PrincipalEntityType.ClrType.IsAssignableTo(typeof(EntityBase)) == true)
+                                    .Select(entityType => entityType.DisplayName())
+                                    .ToList();
+
+            Assert.Empty(ownedTypes);
+        }
+    }
+
+    /// <summary>
+    /// Relationships with a principal derived from <see cref="EntityBase"/> never cascade, so a soft delete leaves the dependents untouched
+    /// </summary>
+    [Fact]
+    public void RelationshipsWithSynchronizedPrincipalDoNotCascade()
+    {
+        using (var context = new TsundokuDbContextFactory().CreateDbContext([]))
+        {
+            AssertRelationshipsDoNotCascade(context.Model);
+        }
+    }
+
+    /// <summary>
+    /// Delete behaviors configured for relationships with a synchronized principal are overridden
+    /// </summary>
+    [Fact]
+    public void ConfiguredCascadeIsOverridden()
+    {
+        using (var context = new RelationshipTestDbContext(CreateOptions()))
+        {
+            var foreignKeys = context.Model
+                                     .FindEntityType(typeof(TestChild))
+                                     ?.GetForeignKeys()
+                                     .ToList();
+
+            Assert.NotNull(foreignKeys);
+            Assert.Equal(2, foreignKeys.Count);
+
+            AssertRelationshipsDoNotCascade(context.Model);
+        }
+    }
+
+    /// <summary>
+    /// Deleting a synchronized principal neither deletes its tracked dependents nor clears their foreign keys
+    /// </summary>
+    [Fact]
+    public void DeletingPrincipalLeavesTrackedDependentsUntouched()
+    {
+        using (var context = new RelationshipTestDbContext(CreateOptions()))
+        {
+            var parent = new TestParent
+                         {
+                             Id = Guid.CreateVersion7(),
+                             Name = "Parent"
+                         };
+
+            var child = new TestChild
+                        {
+                            Id = Guid.CreateVersion7(),
+                            RequiredParentId = parent.Id,
+                            OptionalParentId = parent.Id
+                        };
+
+            context.Parents.Attach(parent);
+            context.Children.Attach(child);
+
+            context.Parents.Remove(parent);
+            context.ChangeTracker.DetectChanges();
+
+            Assert.Equal(EntityState.Unchanged, context.Entry(child).State);
+            Assert.Equal(parent.Id, child.RequiredParentId);
+            Assert.Equal(parent.Id, child.OptionalParentId);
+        }
+    }
+
+    /// <summary>
+    /// A synchronized entity that owns another type is rejected when the model is built
+    /// </summary>
+    [Fact]
+    public void OwnedTypeOfSynchronizedEntityIsRejected()
+    {
+        using (var context = new OwnedTypeTestDbContext(CreateOptions()))
+        {
+            var exception = Assert.Throws<InvalidOperationException>(() => context.Model);
+
+            Assert.Contains(nameof(TestOwnedValue), exception.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Creates options of a context that is not connected to a database
+    /// </summary>
+    /// <returns>The options</returns>
+    private static DbContextOptions<TsundokuDbContext> CreateOptions()
+    {
+        var builder = new DbContextOptionsBuilder<TsundokuDbContext>();
+
+        builder.UseTsundokuDatabase("Host=localhost;Database=tsundoku");
+
+        return builder.Options;
+    }
+
+    /// <summary>
+    /// Gets the root entity types derived from <see cref="EntityBase"/>
+    /// </summary>
+    /// <param name="model">Model of the context</param>
+    /// <returns>The entity types</returns>
+    private static List<IEntityType> GetSynchronizedEntityTypes(IModel model)
+    {
+        return model.GetEntityTypes()
+                    .Where(entityType => entityType.BaseType == null
+                                         && entityType.ClrType.IsAssignableTo(typeof(EntityBase)))
+                    .ToList();
+    }
+
+    /// <summary>
+    /// Asserts that no relationship with a synchronized principal deletes or changes its dependents
+    /// </summary>
+    /// <param name="model">Model of the context</param>
+    private static void AssertRelationshipsDoNotCascade(IModel model)
+    {
+        var foreignKeys = model.GetEntityTypes()
+                               .SelectMany(entityType => entityType.GetDeclaredForeignKeys())
+                               .Where(foreignKey => foreignKey.PrincipalEntityType.ClrType.IsAssignableTo(typeof(EntityBase)))
+                               .ToList();
+
+        Assert.All(foreignKeys, foreignKey => Assert.Equal(DeleteBehavior.ClientNoAction, foreignKey.DeleteBehavior));
     }
 
     #endregion // Methods

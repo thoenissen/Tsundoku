@@ -12,8 +12,14 @@ namespace Tsundoku.Server.Infrastructure.Settings;
 /// Writes the system settings to the database and loads them into the configuration
 /// </summary>
 /// <remarks>
+/// <para>
 /// Secret values are encrypted with ASP.NET Core Data Protection before they are stored and decrypted when they are loaded.
-/// Writes and loads are serialized, so the configuration always reflects the latest stored state.
+/// The keys in <see cref="SystemSettingKeys.Secrets"/> are always treated as secrets. Known keys are stored in their canonical casing.
+/// </para>
+/// <para>
+/// Writes and loads are serialized, so the configuration always reflects the latest stored state. The change listeners of the
+/// configuration are notified after the lock has been released, and an older state never replaces a newer one.
+/// </para>
 /// </remarks>
 public sealed class SystemSettingsService : IDisposable
 {
@@ -53,6 +59,21 @@ public sealed class SystemSettingsService : IDisposable
     /// </summary>
     private readonly SemaphoreSlim _lock = new(1, 1);
 
+    /// <summary>
+    /// Serializes the replacement of the values held by the provider
+    /// </summary>
+    private readonly Lock _publishLock = new();
+
+    /// <summary>
+    /// Number of the latest state loaded from the database, guarded by <see cref="_lock"/>
+    /// </summary>
+    private long _loadedVersion;
+
+    /// <summary>
+    /// Number of the state held by the provider, guarded by <see cref="_publishLock"/>
+    /// </summary>
+    private long _publishedVersion;
+
     #endregion // Fields
 
     #region Constructor
@@ -84,7 +105,7 @@ public sealed class SystemSettingsService : IDisposable
     /// </summary>
     /// <param name="key">Configuration key of the setting (see <see cref="SystemSettingKeys"/>)</param>
     /// <param name="value">New plain text value, or <see langword="null"/> to remove the setting</param>
-    /// <param name="isSecret">Whether the value is a secret and has to be stored encrypted</param>
+    /// <param name="isSecret">Whether the value is a secret and has to be stored encrypted; ignored for the keys in <see cref="SystemSettingKeys.Secrets"/>, which are always encrypted</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     public Task SetAsync(string key, string? value, bool isSecret, CancellationToken cancellationToken = default)
@@ -102,19 +123,19 @@ public sealed class SystemSettingsService : IDisposable
     /// <summary>
     /// Stores several settings at once and reloads the configuration a single time
     /// </summary>
-    /// <param name="changes">Changes to apply; if a key occurs more than once, the last change wins</param>
+    /// <param name="changes">Changes to apply; if a key occurs more than once (compared case-insensitively), the last change wins</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    /// <remarks>
+    /// Once the changes are stored, the configuration is reloaded even if <paramref name="cancellationToken"/> is cancelled,
+    /// so the configuration never falls behind the database.
+    /// </remarks>
     public async Task SetAsync(IEnumerable<SystemSettingChange> changes, CancellationToken cancellationToken = default)
     {
-        var changesByKey = new Dictionary<string, SystemSettingChange>(StringComparer.Ordinal);
+        var changesByKey = NormalizeChanges(changes);
 
-        foreach (var change in changes)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(change.Key, nameof(changes));
-
-            changesByKey[change.Key] = change;
-        }
+        List<KeyValuePair<string, string>> values;
+        long version;
 
         await _lock.WaitAsync(cancellationToken);
 
@@ -123,10 +144,8 @@ public sealed class SystemSettingsService : IDisposable
             await using (var scope = _scopeFactory.CreateAsyncScope())
             {
                 var context = scope.ServiceProvider.GetRequiredService<TsundokuDbContext>();
-                var keys = changesByKey.Keys.ToList();
                 var settings = await context.SystemSettings
-                                            .Where(setting => keys.Contains(setting.Key))
-                                            .ToDictionaryAsync(setting => setting.Key, StringComparer.Ordinal, cancellationToken);
+                                            .ToDictionaryAsync(setting => setting.Key, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
                 foreach (var change in changesByKey.Values)
                 {
@@ -135,13 +154,16 @@ public sealed class SystemSettingsService : IDisposable
 
                 await context.SaveChangesAsync(cancellationToken);
 
-                await LoadAsync(context, cancellationToken);
+                values = await LoadAsync(context, CancellationToken.None);
+                version = ++_loadedVersion;
             }
         }
         finally
         {
             _lock.Release();
         }
+
+        Publish(version, values);
     }
 
     /// <summary>
@@ -151,27 +173,60 @@ public sealed class SystemSettingsService : IDisposable
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
+        List<KeyValuePair<string, string>> values;
+        long version;
+
         await _lock.WaitAsync(cancellationToken);
 
         try
         {
             await using (var scope = _scopeFactory.CreateAsyncScope())
             {
-                await LoadAsync(scope.ServiceProvider.GetRequiredService<TsundokuDbContext>(), cancellationToken);
+                values = await LoadAsync(scope.ServiceProvider.GetRequiredService<TsundokuDbContext>(), cancellationToken);
+                version = ++_loadedVersion;
             }
         }
         finally
         {
             _lock.Release();
         }
+
+        Publish(version, values);
+    }
+
+    /// <summary>
+    /// Validates the changes, normalizes their keys and determines whether they are secrets
+    /// </summary>
+    /// <param name="changes">Changes to apply</param>
+    /// <returns>The normalized changes by key; if a key occurs more than once, the last change wins</returns>
+    private static Dictionary<string, SystemSettingChange> NormalizeChanges(IEnumerable<SystemSettingChange> changes)
+    {
+        var changesByKey = new Dictionary<string, SystemSettingChange>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var change in changes)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(change.Key, nameof(changes));
+
+            var key = SystemSettingKeys.Normalize(change.Key);
+
+            changesByKey.Remove(key);
+            changesByKey[key] = new SystemSettingChange
+                                {
+                                    Key = key,
+                                    Value = change.Value,
+                                    IsSecret = change.IsSecret || SystemSettingKeys.IsSecret(key)
+                                };
+        }
+
+        return changesByKey;
     }
 
     /// <summary>
     /// Applies a change to the tracked setting
     /// </summary>
     /// <param name="context">Database context</param>
-    /// <param name="setting">Stored setting, or <see langword="null"/> if the setting does not exist yet</param>
-    /// <param name="change">Change to apply</param>
+    /// <param name="setting">Stored setting with the same key (compared case-insensitively), or <see langword="null"/> if the setting does not exist yet</param>
+    /// <param name="change">Normalized change to apply</param>
     private void ApplyChange(TsundokuDbContext context, SystemSetting? setting, SystemSettingChange change)
     {
         if (change.Value == null)
@@ -205,15 +260,16 @@ public sealed class SystemSettingsService : IDisposable
     }
 
     /// <summary>
-    /// Loads all settings from the database into the configuration provider
+    /// Loads all settings from the database
     /// </summary>
     /// <param name="context">Database context</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task LoadAsync(TsundokuDbContext context, CancellationToken cancellationToken)
+    /// <returns>Configuration keys and plain text values of the settings</returns>
+    private async Task<List<KeyValuePair<string, string>>> LoadAsync(TsundokuDbContext context, CancellationToken cancellationToken)
     {
         var settings = await context.SystemSettings
                                     .AsNoTracking()
+                                    .OrderBy(setting => setting.Key)
                                     .ToListAsync(cancellationToken);
 
         var values = new List<KeyValuePair<string, string>>(settings.Count);
@@ -226,7 +282,32 @@ public sealed class SystemSettingsService : IDisposable
             }
         }
 
-        _provider.Update(values);
+        return values;
+    }
+
+    /// <summary>
+    /// Hands loaded settings to the provider and notifies the change listeners of the configuration
+    /// </summary>
+    /// <param name="version">Number of the loaded state</param>
+    /// <param name="values">Configuration keys and plain text values of the settings</param>
+    /// <remarks>
+    /// The listeners run outside of every lock. A state that is older than the state already held by the provider is discarded,
+    /// so the listeners always read the latest values.
+    /// </remarks>
+    private void Publish(long version, List<KeyValuePair<string, string>> values)
+    {
+        lock (_publishLock)
+        {
+            if (version < _publishedVersion)
+            {
+                return;
+            }
+
+            _publishedVersion = version;
+            _provider.Replace(values);
+        }
+
+        _provider.NotifyReload();
     }
 
     /// <summary>

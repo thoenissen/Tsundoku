@@ -69,7 +69,8 @@ public sealed class CapturingLogger : ILogger
                           Category = _category,
                           Level = logLevel,
                           Message = formatter(state, exception),
-                          Properties = properties
+                          Properties = properties,
+                          Exception = exception
                       });
     }
 
