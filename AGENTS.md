@@ -39,6 +39,8 @@ dotnet tool run dotnet-ef migrations add <Name> --project src/Tsundoku.Data --st
 - Add a migration for every model change. A unit test fails when the model and the migrations differ.
 - Migrations are generated code: the analyzers skip `src/Tsundoku.Data/Migrations`, but `reihitsu-format` must still be run over them.
 - Synchronized entities derive from `EntityBase`; never set `Version`, `ChangeSequence`, `UpdatedAt` or `UpdatedBy` manually.
+- A migration that creates the table of a synchronized entity must call `migrationBuilder.CreateChangeSequenceTrigger("<table>")` (and `DropChangeSequenceTrigger` in `Down`). An integration test fails when a synchronized table has no trigger.
+- Synchronized entities must not use owned types, and deletes never cascade: children are soft-deleted explicitly. Do not use `ExecuteUpdate` or `ExecuteDelete` on synchronized entities; they bypass versioning and soft delete.
 
 ## Workflow expectations
 
