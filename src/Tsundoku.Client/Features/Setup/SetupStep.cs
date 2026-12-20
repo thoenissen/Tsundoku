@@ -11,9 +11,14 @@ public enum SetupStep
     Loading,
 
     /// <summary>
+    /// The state of the setup could not be loaded, because the server cannot be reached or reported an error
+    /// </summary>
+    LoadFailed,
+
+    /// <summary>
     /// The setup is not available, because it has already been completed
     /// </summary>
-    Unavailable,
+    AlreadyCompleted,
 
     /// <summary>
     /// The setup token is entered

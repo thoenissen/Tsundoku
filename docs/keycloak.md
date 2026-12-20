@@ -12,6 +12,7 @@ Keycloak runs behind the same reverse proxy as Tsundoku and uses its **own** Pos
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
+    container_name: keycloak
     command: start
     restart: unless-stopped
     environment:
@@ -25,18 +26,26 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
     depends_on:
-      - keycloak-db
+      keycloak-db:
+        condition: service_healthy
     networks:
       - keycloak-backend
       - proxy
 
   keycloak-db:
     image: postgres:18
+    container_name: keycloak-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
       POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     volumes:
       - keycloak-db:/var/lib/postgresql
     networks:
@@ -56,6 +65,8 @@ volumes:
 - `KC_PROXY_HEADERS=xforwarded` makes Keycloak trust the forwarded headers of the reverse proxy; `KC_HTTP_ENABLED=true` allows the plain HTTP connection between proxy and container.
 - The bootstrap admin is only meant for the first sign-in. Create a permanent administrator in the `master` realm and delete the bootstrap admin afterwards.
 - Proxy `auth.example.com` to the container on port `8080`.
+- The fixed container names (`keycloak`, `keycloak-db`) are used by the backup script and the restore commands in [operations.md](operations.md#backup-and-restore). The health check of the database lets Compose start Keycloak only once PostgreSQL accepts connections.
+- Tsundoku calls `https://auth.example.com` from inside its container, so that name must be reachable from there as well; see [Reaching Keycloak from the container](operations.md#reaching-keycloak-from-the-container).
 
 ### Restrict the admin console
 
@@ -89,6 +100,8 @@ Create the client under **Clients → Create client**:
 | Valid post logout redirect URIs | `https://app.example.com/signout-callback-oidc` |
 | Web origins | leave empty (the browser never calls Keycloak with JavaScript) |
 
+Tsundoku builds the redirect URIs from the public base URL entered in the setup wizard: `<public base URL>/signin-oidc` and `<public base URL>/signout-callback-oidc`. The public base URL must use HTTPS and must not contain a path, so the URIs above apply to `https://app.example.com`. Enter them exactly; wildcards are not needed.
+
 Then open **Advanced → Advanced settings** of the client and set **Proof Key for Code Exchange Code Challenge Method** to `S256`.
 
 Copy the client secret from the **Credentials** tab.
@@ -97,9 +110,9 @@ Copy the client secret from the **Credentials** tab.
 
 | Field | Value |
 |---|---|
-| Public base URL | `https://app.example.com` |
+| Public base URL | `https://app.example.com` (HTTPS, no path) |
 | Authority | `https://auth.example.com/realms/tsundoku` |
 | Client ID | `tsundoku-web` |
 | Client secret | the secret from the **Credentials** tab |
 
-The wizard shows the redirect URIs derived from the public base URL, so you can compare them with the client settings. If the sign-in fails after the setup, follow the [lock-out recovery](operations.md#lock-out-recovery).
+The wizard shows the redirect URIs built from the public base URL, so you can compare them with the client settings. If the sign-in fails after the setup, follow the [lock-out recovery](operations.md#lock-out-recovery).

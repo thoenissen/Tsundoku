@@ -1,5 +1,6 @@
 using Bunit.TestDoubles;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Client.Features.Account;
@@ -24,13 +25,16 @@ public abstract class ClientTestContext : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
 
         Services.AddLocalization();
-        Services.AddSingleton(new HttpClient(new CsrfHeaderHandler
-                                             {
-                                                 InnerHandler = Server
-                                             })
-                              {
-                                  BaseAddress = new Uri("http://localhost/")
-                              });
+        Services.AddSingleton(services => new HttpClient(new UnauthorizedRedirectHandler(services.GetRequiredService<NavigationManager>())
+                                                         {
+                                                             InnerHandler = new CsrfHeaderHandler
+                                                                            {
+                                                                                InnerHandler = Server
+                                                                            }
+                                                         })
+                                          {
+                                              BaseAddress = new Uri("http://localhost/")
+                                          });
         Services.AddScoped<AccountService>();
         Services.AddScoped<SetupClient>();
         Services.AddSingleton<CultureService>();

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -47,21 +48,45 @@ public sealed class SetupClient
     /// <summary>
     /// Gets the state of the setup
     /// </summary>
-    /// <returns>The state, or <see langword="null"/> if the setup is not available</returns>
-    public async Task<SetupStatusResponse?> GetStatusAsync()
+    /// <returns>The result of loading the state; the setup API answers <c>404</c> once the setup is complete</returns>
+    public async Task<SetupStatusResult> GetStatusAsync()
     {
         try
         {
             using (var response = await _client.GetAsync(Path))
             {
-                return response.IsSuccessStatusCode
-                           ? await response.Content.ReadFromJsonAsync<SetupStatusResponse>()
-                           : null;
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return StatusResult(SetupAvailability.AlreadyCompleted);
+                }
+
+                if (response.IsSuccessStatusCode == false)
+                {
+                    return StatusResult(SetupAvailability.Failed);
+                }
+
+                var status = await response.Content.ReadFromJsonAsync<SetupStatusResponse>();
+
+                return status == null
+                           ? StatusResult(SetupAvailability.Failed)
+                           : new SetupStatusResult
+                             {
+                                 Availability = SetupAvailability.Available,
+                                 Status = status
+                             };
             }
         }
         catch (HttpRequestException)
         {
-            return null;
+            return StatusResult(SetupAvailability.Failed);
+        }
+        catch (JsonException)
+        {
+            return StatusResult(SetupAvailability.Failed);
+        }
+        catch (NotSupportedException)
+        {
+            return StatusResult(SetupAvailability.Failed);
         }
     }
 
@@ -84,6 +109,34 @@ public sealed class SetupClient
     public Task<SetupResult> CompleteAsync(string? token, SetupRequest request)
     {
         return SendAsync(token, Path, request);
+    }
+
+    /// <summary>
+    /// Creates a result of loading the state without a state
+    /// </summary>
+    /// <param name="availability">Outcome of loading the state</param>
+    /// <returns>The result</returns>
+    private static SetupStatusResult StatusResult(SetupAvailability availability)
+    {
+        return new SetupStatusResult
+               {
+                   Availability = availability
+               };
+    }
+
+    /// <summary>
+    /// Creates the result of a request
+    /// </summary>
+    /// <param name="status">Outcome of the request</param>
+    /// <param name="error">Reason of the rejection</param>
+    /// <returns>The result</returns>
+    private static SetupResult Result(SetupResultStatus status, SetupError? error = null)
+    {
+        return new SetupResult
+               {
+                   Status = status,
+                   Error = error
+               };
     }
 
     /// <summary>
@@ -133,25 +186,24 @@ public sealed class SetupClient
                 {
                     if (response.IsSuccessStatusCode)
                     {
-                        return new SetupResult
-                               {
-                                   Succeeded = true
-                               };
+                        return Result(SetupResultStatus.Succeeded);
                     }
 
-                    return new SetupResult
-                           {
-                               Succeeded = false,
-                               Error = await ReadErrorAsync(response)
-                           };
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        return Result(SetupResultStatus.AlreadyCompleted);
+                    }
+
+                    var error = await ReadErrorAsync(response);
+
+                    return error == null
+                               ? Result(SetupResultStatus.Failed)
+                               : Result(SetupResultStatus.Rejected, error);
                 }
             }
             catch (HttpRequestException)
             {
-                return new SetupResult
-                       {
-                           Succeeded = false
-                       };
+                return Result(SetupResultStatus.Failed);
             }
         }
     }

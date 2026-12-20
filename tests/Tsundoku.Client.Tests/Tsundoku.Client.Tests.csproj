@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The tests assert English texts, so they run in English regardless of the culture of the machine. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Bunit" />
     <Using Include="Xunit" />
   </ItemGroup>

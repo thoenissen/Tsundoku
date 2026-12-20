@@ -31,6 +31,8 @@ public sealed class AuthenticationRedirectTests : ClientTestContext
                                  Assert.Equal("account/login?returnUrl=%2Fseries%3Ftype%3Dmanga", navigation.Uri);
                                  Assert.True(navigation.Options.ForceLoad);
                              });
+
+        Assert.Single(Navigation.History, entry => entry.Uri.StartsWith(AccountService.LoginPath, StringComparison.Ordinal));
     }
 
     /// <summary>

@@ -50,6 +50,9 @@
   <data name="Common.NotAvailableYet" xml:space="preserve">
     <value>Diese Seite ist noch nicht verfügbar.</value>
   </data>
+  <data name="Common.PageTitle" xml:space="preserve">
+    <value>{0} – Tsundoku</value>
+  </data>
   <data name="Account.SignOut" xml:space="preserve">
     <value>Abmelden</value>
   </data>
@@ -132,7 +135,7 @@
     <value>Angemeldet als {0}.</value>
   </data>
   <data name="Settings.About" xml:space="preserve">
-    <value>Über</value>
+    <value>Über Tsundoku</value>
   </data>
   <data name="Settings.Version" xml:space="preserve">
     <value>Version {0}</value>
@@ -140,8 +143,11 @@
   <data name="Setup.Title" xml:space="preserve">
     <value>Tsundoku einrichten</value>
   </data>
-  <data name="Setup.Unavailable" xml:space="preserve">
+  <data name="Setup.AlreadyCompleted" xml:space="preserve">
     <value>Die Einrichtung ist nicht verfügbar, weil sie bereits abgeschlossen wurde.</value>
+  </data>
+  <data name="Setup.LoadFailed" xml:space="preserve">
+    <value>Der Status der Einrichtung konnte nicht geladen werden, weil der Server nicht erreichbar ist oder einen Fehler gemeldet hat. Bitte versuche es erneut.</value>
   </data>
   <data name="Setup.OpenApplication" xml:space="preserve">
     <value>Tsundoku öffnen</value>
@@ -195,7 +201,7 @@
     <value>Die Einrichtung ist abgeschlossen. Du wirst zur Anmeldung weitergeleitet…</value>
   </data>
   <data name="Setup.Error.ConnectionFailed" xml:space="preserve">
-    <value>Der Server ist nicht erreichbar. Bitte versuche es erneut.</value>
+    <value>Der Server ist nicht erreichbar oder hat einen Fehler gemeldet. Bitte versuche es erneut.</value>
   </data>
   <data name="Setup.Error.InvalidSetupToken" xml:space="preserve">
     <value>Das Setup-Token ist ungültig. Kopiere es aus dem Container-Log. Ein Neustart erzeugt ein neues Token.</value>

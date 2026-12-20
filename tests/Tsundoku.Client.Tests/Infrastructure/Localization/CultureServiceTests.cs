@@ -42,7 +42,33 @@ public sealed class CultureServiceTests : ClientTestContext
     }
 
     /// <summary>
-    /// Without a stored culture the language of the browser is used, falling back to English
+    /// Without a stored culture the first supported language of the browser is used, falling back to English
+    /// </summary>
+    /// <param name="languages">Languages of the browser, separated by commas</param>
+    /// <param name="expected">Expected culture</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("fr-FR,de-DE,en", "de")]
+    [InlineData("en-US,de", "en")]
+    [InlineData("fr,ja", "en")]
+    public Task FirstSupportedBrowserLanguageIsUsed(string languages, string expected)
+    {
+        return WithRestoredCultureAsync(async () =>
+                                        {
+                                            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de-AT");
+                                            JSInterop.Setup<string?>("localStorage.getItem", CultureService.StorageKey).SetResult(null);
+                                            JSInterop.Setup<string[]?>(CultureService.GetBrowserLanguagesFunction).SetResult(languages.Split(','));
+
+                                            var service = Services.GetRequiredService<CultureService>();
+
+                                            await service.InitializeAsync();
+
+                                            Assert.Equal(expected, service.CurrentCulture);
+                                        });
+    }
+
+    /// <summary>
+    /// Without a stored culture and without the languages of the browser, the culture of the runtime is used, falling back to English
     /// </summary>
     /// <param name="browserCulture">Culture of the browser</param>
     /// <param name="expected">Expected culture</param>
