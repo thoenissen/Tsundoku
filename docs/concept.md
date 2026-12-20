@@ -74,7 +74,7 @@ Multiple users share **one collection**, but each user has their own reading pro
 
 | Project | Purpose |
 |---|---|
-| `src/Tsundoku.Server` | Host, authentication, minimal APIs, background services. Organized by feature folders (`Features/Series`, `Features/Orders`, `Features/Scan`, ...) |
+| `src/Tsundoku.Server` | Host, authentication, minimal APIs, background services. Organized by feature folders (`Features/Series`, `Features/Orders`, `Features/Scan`, ...). Hosts the client through its project reference as static web assets (`MapStaticAssets`, fallback to `index.html`) |
 | `src/Tsundoku.Client` | Blazor WebAssembly PWA: pages, local store, sync engine, scanner, push |
 | `src/Tsundoku.Shared` | DTOs, enums, validation, shared localization resources (the server also needs them for localized push notifications) |
 | `src/Tsundoku.Data` | Entities, `DbContext`, migrations, versioning interceptor |
@@ -339,10 +339,11 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 
 ```
 .github/
-  workflows/ci.yml          PR + push: setup .NET 11, tool restore, reihitsu-format check,
-                            build with warnings as errors, unit + integration tests
-  workflows/release.yml     push to main: image → ghcr.io/<owner>/tsundoku:latest + :sha-<short>
-                            tag v*: additional :<semver>
+  workflows/ci.yml          PR + called by release.yml: setup .NET 11, tool restore, reihitsu-format
+                            check, build with warnings as errors, unit + integration + script tests
+  workflows/release.yml     push to main, tag v* or manual run; publishes only after ci.yml passed
+                            main: image → ghcr.io/<owner>/tsundoku:latest + :sha-<short>
+                            tag v*: image → :<semver>, :<major>.<minor>, :<major>
   workflows/codeql.yml      PR + push to main + weekly: C# and JavaScript/TypeScript
                             (a language is skipped while the repository has no files of it)
   dependabot.yml            nuget, github-actions, docker; weekly, minor/patch updates grouped
@@ -351,22 +352,27 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 .config/dotnet-tools.json   reihitsu-format, dotnet-ef
 docs/                       concept.md, architecture.md, keycloak.md, operations.md, anilist.md
 scripts/setup-cloud-env.sh  Installs the .NET 11 SDK (dotnet-install.sh) and restores tools
+scripts/tests/              Tests of the scripts (run in CI)
 src/                        Tsundoku.Server, Tsundoku.Client, Tsundoku.Shared, Tsundoku.Data
 tests/                      Tsundoku.Server.Tests, Tsundoku.Client.Tests
-CLAUDE.md                   Conventions for AI coding sessions
+AGENTS.md                   Repository conventions for every agent and contributor
+CLAUDE.md                   Imports AGENTS.md and adds Claude Code specific notes
 Directory.Build.props       Reihitsu.Analyzer, nullable, warnings as errors
 Directory.Packages.props    Central package management
-Dockerfile                  Multi-stage, chiseled runtime image, non-root, port 8080
+Dockerfile                  Multi-stage, base images pinned by digest, chiseled runtime image,
+                            non-root, port 8080
 global.json                 .NET 11 SDK
 Tsundoku.slnx
-LICENSE, README.md, .editorconfig, .gitignore
+LICENSE, README.md, .editorconfig, .gitattributes, .gitignore
 ```
+
+GitHub Actions are pinned to full commit SHAs with the version as a comment; Dependabot keeps the pins and the image digests up to date.
 
 ### 12.2 Development workflow
 
 Development happens exclusively in cloud sessions (Claude Code) and GitHub Actions; there is no local development environment.
 
-- `CLAUDE.md` contains the conventions:
+- `AGENTS.md` contains the conventions for every agent and contributor; `CLAUDE.md` imports it and adds only Claude Code specific notes (cloud environment, network allowlist). The conventions include:
   - English only.
   - Run `reihitsu-format` before committing; builds must be warning-free.
   - Use feature folders; client pages access data only through the client data layer.
@@ -375,7 +381,7 @@ Development happens exclusively in cloud sessions (Claude Code) and GitHub Actio
   - Always add localization resources for `en` **and** `de`.
 - A `SessionStart` hook installs the .NET 11 SDK, because cloud sessions may not ship it.
 - Docker is not expected to be available in cloud sessions. Integration tests are marked with `Category=Integration` and run in CI only. In sessions: `dotnet test --filter "Category!=Integration"`.
-- Workflow: session works on a branch → pull request → CI must pass → merge to `main` → image `latest` is published.
+- Workflow: session works on a branch → pull request → CI must pass → merge to `main` → the release workflow runs CI again on `main` and publishes the image `latest` only if it passes.
 
 ## 13. Milestones
 

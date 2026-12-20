@@ -24,7 +24,7 @@ public sealed class PostgreSqlContainerTests : IAsyncLifetime
     /// </summary>
     public PostgreSqlContainerTests()
     {
-        _container = new PostgreSqlBuilder("postgres:18").Build();
+        _container = new PostgreSqlBuilder(PostgreSqlFixture.Image).Build();
     }
 
     #endregion // Constructor
