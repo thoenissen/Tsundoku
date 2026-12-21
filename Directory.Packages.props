@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="Code quality">
-    <PackageVersion Include="Reihitsu.Analyzer" Version="1.7.0" />
+    <PackageVersion Include="Reihitsu.Analyzer" Version="1.8.0" />
   </ItemGroup>
 
   <ItemGroup Label="ASP.NET Core">
@@ -37,7 +37,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
-    <PackageVersion Include="WireMock.Net" Version="2.36.0" />
+    <PackageVersion Include="WireMock.Net" Version="2.37.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
   </ItemGroup>
