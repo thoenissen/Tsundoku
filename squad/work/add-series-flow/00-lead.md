@@ -32,8 +32,9 @@ The four open questions of `01-planner.md`, all answered with option A:
 
 ## Follow-up candidates
 
-- No command can change the cover of an existing series (`01-planner.md`). Undecided.
+- No command can change the cover of an existing series (`04-planner.md`). Undecided.
+- `AniListCoverReference.TryParsePath` has no production caller, only tests (`06-implementer.md`). Undecided.
 
 ## Next step
 
-The plan `04-planner.md` is approved. The implementer implements it and writes `06-implementer.md`; then the review.
+A fresh reviewer reviews the implementation and writes `07-reviewer.md`.
