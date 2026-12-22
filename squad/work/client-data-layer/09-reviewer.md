@@ -35,7 +35,7 @@ In the repository, on the reviewed commit:
 Docker is not available, so the integration tests ran in a temporary copy outside the repository, with `PostgreSqlFixture` pointed at a local PostgreSQL 16 instead of `postgres:19` and the analyzers switched off:
 
 - `Category=Integration`: 138 passed, 10 failed. One of the 138 is my own probe, so 137 are tests of the branch. The 10 need Docker themselves (9 `ContainerImageTests`, `PostgreSqlContainerTests.ContainerExecutesQueries`) and did not run on this change; CI has to run them, and all others against PostgreSQL 19.
-- 17 more malformed or unusual bodies, among them unpaired surrogates in the type, an ID, an enum and property names: all malformed ones give 400, none reaches the new catch.
+- 16 more malformed bodies, among them unpaired surrogates in the type, an ID, an enum and property names: all give 400, so none reaches the new catch.
 - Charsets: `utf-8`, `us-ascii` and `iso-8859-1` give 200 for an ASCII body. A UTF-8 body declared as `utf-16` gives 400. `utf8`, `utf-7`, `windows-1252` and the quoted form `"utf-8"` give 415. The quoted form is valid HTTP; by reading, it ended as a 500 before the repair. The own client sends it unquoted.
 
 The copy, the database and its processes are removed.
