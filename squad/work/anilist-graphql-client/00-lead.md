@@ -27,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-A reviewer reviews the pushed head and writes `07-reviewer.md`.
+The implementer merges `origin/main` (016ffeb, the collection entities), resolves the conflicts and writes `07-implementer.md`; then a reviewer writes `08-reviewer.md`.
