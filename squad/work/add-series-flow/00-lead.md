@@ -23,6 +23,7 @@ The four open questions of `01-planner.md`, all answered with option A:
 | Branch `claude/ecstatic-archimedes-laelw6` | Designated by the session | lead |
 | Issues are read with `gh api` (REST) | `gh issue` and `gh pr` are not available in this environment | lead |
 | Integration tests run in CI only | Docker is not available | lead |
+| First plan revision covers the blocking finding and all notes of `03-plan-reviewer.md` | The notes are cheap to settle in the same revision | lead |
 
 ## Follow-up candidates
 
@@ -30,4 +31,4 @@ The four open questions of `01-planner.md`, all answered with option A:
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+Plan revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
