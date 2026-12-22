@@ -23,7 +23,7 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Nothing removes unreferenced cover images or the image data of soft-deleted ones, so both stay in the database and in backups (`01-planner.md`). Undecided.
+- Nothing removes unreferenced cover images or the image data of soft-deleted ones, so both stay in the database and in backups (`01-planner.md`). A cleanup must respect that an uploaded cover stays unassigned until its command arrives (`04-planner.md`). Undecided.
 
 ## Next step
 
