@@ -28,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-Plan approved. The implementer implements `04-planner.md` and writes `06-implementer.md`.
+Implementation done. A fresh reviewer reviews the head and writes `07-reviewer.md`.
