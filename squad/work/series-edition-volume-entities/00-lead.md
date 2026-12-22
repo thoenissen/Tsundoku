@@ -8,7 +8,7 @@ Verdict: running
 Branch: `claude/great-johnson-z873kv`
 
 ## Maintainer answers
-None yet.
+- Asked, unanswered: does a soft-deleted series still block its AniList media ID (`01-planner.md`, Open questions 1)?
 
 ## Decisions
 | Decision | Reason | Source |
@@ -18,4 +18,6 @@ None yet.
 None yet.
 
 ## Next step
-Planner writes `01-planner.md`.
+Waits for the maintainer's answer; then the planner folds it into `02-planner.md` and the plan reviewer runs.
+
+Blocked: pushes to origin fail with 403 (the Claude GitHub App has no access to the repository). All commits are local until the maintainer fixes this. Retry the push after every stage.
