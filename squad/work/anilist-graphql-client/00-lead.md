@@ -18,6 +18,7 @@ Verdict: running
 | Notes #2 to #5 of the plan review are part of the first plan revision | Small gaps in tests and documentation that are cheap to close in the same revision | `03-plan-reviewer.md` |
 | Notes #7 and #8 of the second plan review go to the implementer; no further plan revision | Both are details of wording and test setup that the implementer reads in the review | `05-plan-reviewer.md` |
 | The implementer's deviations are accepted | They are internal and change no behavior a user sees | `06-implementer.md` |
+| Notes #2 and #3 of the review are part of the first repair round | Two small missing tests, cheap to add next to the blocking one | `08-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-`origin/main` (016ffeb) is merged. A reviewer reviews the pushed head and writes `08-reviewer.md`.
+First repair round: a fresh implementer addresses `08-reviewer.md` and writes `09-implementer.md`; then a fresh reviewer writes `10-reviewer.md`.
