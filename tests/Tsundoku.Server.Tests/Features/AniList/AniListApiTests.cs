@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 
+using Tsundoku.Server.Tests.Features.Covers;
 using Tsundoku.Server.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
 
@@ -40,6 +41,11 @@ public sealed class AniListApiTests : IClassFixture<PostgreSqlFixture>, IAsyncLi
     /// Stubbed AniList
     /// </summary>
     private readonly FakeAniListServer _server = new();
+
+    /// <summary>
+    /// Stubbed server of AniList's covers
+    /// </summary>
+    private readonly FakeCoverServer _coverServer = new();
 
     /// <summary>
     /// Factory that runs the server in memory
@@ -113,14 +119,70 @@ public sealed class AniListApiTests : IClassFixture<PostgreSqlFixture>, IAsyncLi
     }
 
     /// <summary>
-    /// Creates a client that behaves like <see cref="TsundokuApplicationFactory.CreateBrowserClient"/> for a server using the stubbed AniList
+    /// The cover of a search result loads like an image element requests it: from the application and without the anti-CSRF header
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SearchCoverLoadsLikeAnImage()
+    {
+        var data = CoverTestImages.CreateJpeg();
+
+        _server.Respond(200, FakeAniListServer.SearchResult);
+        _coverServer.Respond("https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx1-AbC123.jpg", "image/jpeg", data);
+
+        using (var client = CreateClient())
+        {
+            await BrowserSignIn.SignInAsync(client, _provider, "user-1", "User 1");
+
+            using (var request = TsundokuApplicationFactory.CreateApiRequest(HttpMethod.Get, SearchPath))
+            {
+                using (var response = await client.SendAsync(request, TestContext.Current.CancellationToken))
+                {
+                    var result = await response.Content.ReadFromJsonAsync<List<AniListMediaResponse>>(TestContext.Current.CancellationToken);
+
+                    Assert.NotNull(result);
+
+                    using (var coverResponse = await client.GetAsync(result[0].CoverImageUrl, TestContext.Current.CancellationToken))
+                    {
+                        Assert.Equal(HttpStatusCode.OK, coverResponse.StatusCode);
+                        Assert.Equal(data, await coverResponse.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The covers of search results require a signed-in user
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AnonymousCoverRequestIsRejected()
+    {
+        using (var client = CreateClient())
+        {
+            using (var response = await client.GetAsync("/api/anilist/covers/large/bx1-AbC123.jpg", TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            }
+        }
+
+        Assert.Empty(_coverServer.Requests);
+    }
+
+    /// <summary>
+    /// Creates a client that behaves like <see cref="TsundokuApplicationFactory.CreateBrowserClient"/> for a server using the stubbed AniList and its covers
     /// </summary>
     /// <returns>The client</returns>
     private HttpClient CreateClient()
     {
         var factory = _factory ?? throw new InvalidOperationException("The test is not initialized.");
 
-        return factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(_server.ConfigureClient))
+        return factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+                                                                                   {
+                                                                                       _server.ConfigureClient(services);
+                                                                                       _coverServer.ConfigureClient(services);
+                                                                                   }))
                       .CreateClient(new WebApplicationFactoryClientOptions
                                     {
                                         AllowAutoRedirect = false,
@@ -153,6 +215,7 @@ public sealed class AniListApiTests : IClassFixture<PostgreSqlFixture>, IAsyncLi
 
         _provider.Dispose();
         _server.Dispose();
+        _coverServer.Dispose();
     }
 
     #endregion // IAsyncDisposable

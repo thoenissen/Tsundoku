@@ -1,5 +1,6 @@
 using Tsundoku.Server.Features.Account;
 using Tsundoku.Server.Features.AniList;
+using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Features.Setup;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Server.Infrastructure.Api;
@@ -21,6 +22,7 @@ builder.Services.AddTsundokuHealthChecks();
 builder.Services.AddLocalization();
 builder.Services.AddTsundokuAuthentication();
 builder.Services.AddTsundokuSetup();
+builder.Services.AddTsundokuCovers();
 builder.Services.AddTsundokuAniList();
 builder.Services.AddTsundokuSync();
 

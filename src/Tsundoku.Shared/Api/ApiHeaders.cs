@@ -8,7 +8,7 @@ public static class ApiHeaders
     #region Constants
 
     /// <summary>
-    /// Anti-CSRF header every request to <c>/api</c> has to carry
+    /// Anti-CSRF header every request to <c>/api</c> has to carry, except <c>GET</c> requests for cover images
     /// </summary>
     public const string Csrf = "X-CSRF";
 

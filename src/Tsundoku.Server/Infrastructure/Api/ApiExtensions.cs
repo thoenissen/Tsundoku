@@ -1,5 +1,6 @@
 using Tsundoku.Server.Features.Account;
 using Tsundoku.Server.Features.AniList;
+using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Features.Setup;
 using Tsundoku.Server.Features.Sync;
 
@@ -13,7 +14,7 @@ public static class ApiExtensions
     #region Methods
 
     /// <summary>
-    /// Rejects API requests without the anti-CSRF header
+    /// Rejects API requests without the anti-CSRF header, except those reading a cover image
     /// </summary>
     /// <param name="app">Builder of the request pipeline</param>
     /// <returns>The builder</returns>
@@ -39,6 +40,7 @@ public static class ApiExtensions
         api.MapSetupEndpoints();
         api.MapAccountApiEndpoints();
         api.MapAniListEndpoints();
+        api.MapCoverEndpoints();
         api.MapSyncEndpoints();
 
         api.Map("{**path}", () => Results.NotFound())

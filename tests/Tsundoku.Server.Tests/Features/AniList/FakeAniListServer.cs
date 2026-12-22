@@ -37,7 +37,7 @@ public sealed class FakeAniListServer : IDisposable
                                                  "format": "MANGA",
                                                  "status": "FINISHED",
                                                  "volumes": 12,
-                                                 "coverImage": { "extraLarge": "https://example.com/1-xl.jpg", "large": "https://example.com/1-l.jpg" }
+                                                 "coverImage": { "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx1-AbC123.jpg", "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx1-AbC123.jpg" }
                                                },
                                                {
                                                  "id": 2,
@@ -45,7 +45,7 @@ public sealed class FakeAniListServer : IDisposable
                                                  "format": "NOVEL",
                                                  "status": "RELEASING",
                                                  "volumes": null,
-                                                 "coverImage": { "extraLarge": null, "large": "https://example.com/2-l.jpg" }
+                                                 "coverImage": { "extraLarge": null, "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/2.png" }
                                                },
                                                {
                                                  "id": 3,
