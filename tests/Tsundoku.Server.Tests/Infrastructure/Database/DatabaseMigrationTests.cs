@@ -57,5 +57,59 @@ public sealed class DatabaseMigrationTests : IClassFixture<PostgreSqlFixture>
         }
     }
 
+    /// <summary>
+    /// The migrations create every table and index of the model, including those of the collection
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task MigrationsCreateEveryTableAndIndex()
+    {
+        await using (var factory = new TsundokuApplicationFactory(await _database.CreateDatabaseAsync()))
+        {
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<TsundokuDbContext>();
+
+                var created = await context.Database
+                                           .SqlQueryRaw<string>("""
+                                                                SELECT tablename || ':' || indexname AS "Value"
+                                                                FROM pg_indexes
+                                                                WHERE schemaname = 'public'
+                                                                """)
+                                           .ToListAsync(TestContext.Current.CancellationToken);
+
+                var modeled = context.Model
+                                     .GetEntityTypes()
+                                     .SelectMany(entityType => entityType.GetIndexes()
+                                                                         .Select(index => index.GetDatabaseName())
+                                                                         .Append(entityType.FindPrimaryKey()?.GetName())
+                                                                         .Select(name => $"{entityType.GetTableName()}:{name}"))
+                                     .ToList();
+
+                Assert.NotEmpty(modeled);
+                Assert.All(modeled, name => Assert.Contains(name, created));
+
+                string[] collection = [
+                                          "cover_images:pk_cover_images",
+                                          "cover_images:ix_cover_images_change_sequence",
+                                          "series:pk_series",
+                                          "series:ix_series_ani_list_media_id",
+                                          "series:ix_series_change_sequence",
+                                          "series:ix_series_cover_image_id",
+                                          "editions:pk_editions",
+                                          "editions:ix_editions_change_sequence",
+                                          "editions:ix_editions_series_id",
+                                          "volumes:pk_volumes",
+                                          "volumes:ix_volumes_change_sequence",
+                                          "volumes:ix_volumes_cover_image_id",
+                                          "volumes:ix_volumes_edition_id",
+                                          "volumes:ix_volumes_isbn"
+                                      ];
+
+                Assert.All(collection, name => Assert.Contains(name, created));
+            }
+        }
+    }
+
     #endregion // Methods
 }

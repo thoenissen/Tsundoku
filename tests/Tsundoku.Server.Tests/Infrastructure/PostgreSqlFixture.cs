@@ -14,7 +14,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     /// <summary>
     /// PostgreSQL image used by the tests
     /// </summary>
-    public const string Image = "postgres:18";
+    public const string Image = "postgres:19";
 
     #endregion // Constants
 

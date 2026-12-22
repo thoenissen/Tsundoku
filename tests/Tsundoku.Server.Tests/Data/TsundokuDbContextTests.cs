@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 using Tsundoku.Data;
@@ -188,6 +189,41 @@ public sealed class TsundokuDbContextTests
     }
 
     /// <summary>
+    /// The ISBN is unique among the volumes that have one and are not deleted
+    /// </summary>
+    [Fact]
+    public void IsbnIndexIsUniqueAndFiltered()
+    {
+        AssertUniqueIndex(typeof(Volume), nameof(Volume.Isbn), "isbn IS NOT NULL AND NOT is_deleted");
+    }
+
+    /// <summary>
+    /// The AniList media ID is unique among the series that are not deleted
+    /// </summary>
+    [Fact]
+    public void AniListMediaIdIndexIsUniqueAndFiltered()
+    {
+        AssertUniqueIndex(typeof(Series), nameof(Series.AniListMediaId), "NOT is_deleted");
+    }
+
+    /// <summary>
+    /// Enums are stored as text, so reordering their members does not change the meaning of stored rows
+    /// </summary>
+    [Fact]
+    public void EnumsOfSynchronizedEntitiesAreStoredAsText()
+    {
+        using (var context = new TsundokuDbContextFactory().CreateDbContext([]))
+        {
+            var properties = GetSynchronizedEntityTypes(context.Model).SelectMany(entityType => entityType.GetProperties())
+                                                                      .Where(property => (Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType).IsEnum)
+                                                                      .ToList();
+
+            Assert.NotEmpty(properties);
+            Assert.All(properties, property => Assert.Equal(typeof(string), property.GetTypeMapping().Converter?.ProviderClrType));
+        }
+    }
+
+    /// <summary>
     /// Creates options of a context that is not connected to a database
     /// </summary>
     /// <returns>The options</returns>
@@ -211,6 +247,29 @@ public sealed class TsundokuDbContextTests
                     .Where(entityType => entityType.BaseType == null
                                          && entityType.ClrType.IsAssignableTo(typeof(EntityBase)))
                     .ToList();
+    }
+
+    /// <summary>
+    /// Asserts that a property has a unique index with a filter
+    /// </summary>
+    /// <param name="entityType">Type of the entity</param>
+    /// <param name="propertyName">Name of the indexed property</param>
+    /// <param name="filter">Expected SQL filter of the index</param>
+    private static void AssertUniqueIndex(Type entityType, string propertyName, string filter)
+    {
+        using (var context = new TsundokuDbContextFactory().CreateDbContext([]))
+        {
+            // The runtime model does not carry index filters
+            var index = context.GetService<IDesignTimeModel>()
+                               .Model
+                               .FindEntityType(entityType)
+                               ?.GetIndexes()
+                               .SingleOrDefault(entry => entry.Properties.Count == 1 && entry.Properties[0].Name == propertyName);
+
+            Assert.NotNull(index);
+            Assert.True(index.IsUnique);
+            Assert.Equal(filter, index.GetFilter());
+        }
     }
 
     /// <summary>

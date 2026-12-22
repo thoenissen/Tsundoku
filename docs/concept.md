@@ -195,15 +195,15 @@ Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and 
 
 | Entity | Fields |
 |---|---|
-| `Series` | `AniListMediaId`, `Type` (`Manga` / `LightNovel`), `TitleRomaji`, `TitleEnglish`, `TitleNative`, `CoverImageId`, `AniListVolumeCount`, `PublicationStatus` |
-| `Edition` | `SeriesId`, `Name` (e.g. "German edition"), `Language` (`de` / `en`), `Publisher`, `IsSpecialEdition` |
-| `Volume` | `EditionId`, `Number` (decimal, supports e.g. 2.5), `Label`, `Isbn` (unique, optional), `ReleaseDate`, `ListPrice`, `CoverImageId`, `Status`, `ReceivedAt` |
+| `Series` | `AniListMediaId` (unique), `Type` (`Manga` / `LightNovel`), `TitleRomaji`, `TitleEnglish` (optional), `TitleNative` (optional), `CoverImageId` (optional), `AniListVolumeCount` (optional), `PublicationStatus` (optional; `Releasing` / `Finished` / `NotYetReleased` / `Cancelled` / `Hiatus`) |
+| `Edition` | `SeriesId`, `Name` (e.g. "German edition"), `Language` (`De` / `En`), `Publisher` (optional), `IsSpecialEdition` |
+| `Volume` | `EditionId`, `Number` (decimal, supports e.g. 2.5), `Label` (optional), `Isbn` (unique, optional; ISBN-13 digits without separators), `ReleaseDate` (optional), `ListPrice` (optional), `CoverImageId` (optional), `Status` (`NotOwned` / `Wishlist` / `Ordered` / `Received`), `ReceivedAt` (optional) |
 | `Order` | `Shop`, `OrderDate`, `Url`, `OrderNumber` (optional) |
 | `OrderItem` | `OrderId`, `VolumeId`, `Price` (EUR), `ExpectedDeliveryDate`, `IsCancelled`, `DeliveredAt` |
 | `AppUser` | `KeycloakSubject`, `DisplayName`, `Culture`, `AniListUserId`, `AniListTokenEncrypted`, `AniListTokenExpiresAt` |
 | `ReadingProgress` | `UserId`, `AniListMediaId`, `ProgressVolumes`, `ProgressChapters`, `ListStatus`, `SyncedAt` |
 | `VolumeReadOverride` | `UserId`, `VolumeId`, `IsRead` |
-| `CoverImage` | `ContentType`, `Data` (bytea), `Source` |
+| `CoverImage` | `ContentType`, `Data` (bytea), `Source` (download URL, empty for uploads) |
 | `PushSubscription` | `UserId`, `Endpoint`, `P256dh`, `Auth` |
 | `UnresolvedScan` | `Isbn`, `ScannedAt`, `UserId`, `ResolvedVolumeId` |
 | `VolumeSuggestion` | `EditionId`, `Isbn`, `Title`, `Number`, `ReleaseDate`, `Source`, `State` (`Open` / `Accepted` / `Dismissed`) |
@@ -212,6 +212,8 @@ Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and 
 | `SystemSetting` | `Key`, `Value`, `IsSecret` |
 
 There is exactly one shared collection, so no collection entity is needed.
+
+The uniqueness of `Isbn` and `AniListMediaId` ignores tombstones, so a deleted series can be added again as a new one. The ISBNs of its volumes only become available again when the volumes are tombstoned as well, which the command deleting the series or edition has to do. Enum values are stored as text, using the names of the enum members (for example `De` and `En`).
 
 `SystemSetting` is never synchronized to clients. It does not derive from the common base entity, and `Key` is its primary key.
 
