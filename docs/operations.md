@@ -67,7 +67,7 @@ services:
       - proxy
 
   tsundoku-db:
-    image: postgres:18
+    image: postgres:19
     container_name: tsundoku-db
     restart: unless-stopped
     environment:
@@ -184,6 +184,50 @@ docker compose up -d tsundoku
 ```
 
 The migrations of the database run automatically on startup. Create a backup before updating to a new major version.
+
+### Upgrading PostgreSQL from 18 to 19
+
+This section applies to installations that still run the database containers with `postgres:18`. PostgreSQL 19 cannot read the data files of PostgreSQL 18, so changing only the image is not enough: the new container finds the old data in the volume, logs an error and does not start. Nothing is lost in that case; set the image back to `postgres:18` and run `docker compose up -d` to continue with the old version.
+
+The upgrade dumps the database from PostgreSQL 18 and restores it into PostgreSQL 19 on a new volume. The old volume stays untouched as a way back. The dump contains secrets, so protect it like any other [backup](#backup-and-restore).
+
+1. Stop Tsundoku and dump the database while the old database container is still running. Continue only if `pg_dump` reports no error:
+
+   ```shell
+   docker compose stop tsundoku
+   mkdir -p /srv/backups/tsundoku
+   (umask 077; docker exec tsundoku-db pg_dump -U tsundoku -d tsundoku -Fc > /srv/backups/tsundoku/tsundoku-postgres18.dump)
+   ```
+
+2. In the Compose file, change the image and give the database a new volume. Leave the rest of the file as it is:
+
+   ```yaml
+   services:
+     tsundoku-db:
+       image: postgres:19
+       volumes:
+         - tsundoku-db-19:/var/lib/postgresql
+
+   volumes:
+     tsundoku-db-19:
+   ```
+
+3. Start only the database, which creates an empty `tsundoku` database, and restore the dump into it. The restore runs in a single transaction, so it can simply be repeated if it fails:
+
+   ```shell
+   docker compose up -d --wait tsundoku-db
+   docker exec -i tsundoku-db pg_restore -U tsundoku -d tsundoku --no-owner --single-transaction < /srv/backups/tsundoku/tsundoku-postgres18.dump
+   ```
+
+4. Start Tsundoku and check that you can sign in and that the collection is complete:
+
+   ```shell
+   docker compose up -d tsundoku
+   ```
+
+To go back, stop Tsundoku, restore the old image and volume in the Compose file and run `docker compose up -d`. Changes made after the upgrade are then lost. Once you no longer need the way back, delete the old volume with `docker volume rm`; `docker volume ls` shows its full name, which Compose prefixes with the project name.
+
+The Keycloak database is a separate instance and is upgraded independently. Read the [note on the PostgreSQL version](keycloak.md#containers) first, then follow the same steps in the directory of the Keycloak Compose file and replace `tsundoku` with `keycloak` in the commands, the volume and the name of the dump. Nobody can sign in to Tsundoku while Keycloak is stopped.
 
 ## Backup and restore
 
