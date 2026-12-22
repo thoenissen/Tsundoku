@@ -50,7 +50,7 @@ public sealed class CoverImageDownloaderTests : IDisposable
     }
 
     /// <summary>
-    /// An oversized image is rejected, whether or not the response declares its length
+    /// The client stops reading an oversized image at the limit, whether or not the response declares its length
     /// </summary>
     /// <param name="sendLength">Whether the response declares its length</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -61,7 +61,12 @@ public sealed class CoverImageDownloaderTests : IDisposable
     {
         _server.Respond(CoverUrl, "image/jpeg", CoverTestImages.CreateJpeg(CoverExtensions.MaxImageSize + 1), sendLength);
 
-        await AssertFailureAsync(CoverImageError.TooLarge);
+        var exception = await AssertFailureAsync(CoverImageError.TooLarge);
+
+        // Without the limit of the client, the validation would reject the image only after it was read completely.
+        var limitException = Assert.IsType<HttpRequestException>(exception.InnerException);
+
+        Assert.Equal(HttpRequestError.ConfigurationLimitExceeded, limitException.HttpRequestError);
     }
 
     /// <summary>
@@ -77,7 +82,7 @@ public sealed class CoverImageDownloaderTests : IDisposable
     }
 
     /// <summary>
-    /// A response without success is a failed download, and a redirect is not followed
+    /// A response without success, including a redirect, is a failed download
     /// </summary>
     /// <param name="statusCode">Status code of the response</param>
     /// <param name="location">Target of the redirect</param>
@@ -92,6 +97,33 @@ public sealed class CoverImageDownloaderTests : IDisposable
         await AssertFailureAsync(CoverImageError.DownloadFailed);
 
         Assert.Single(_server.Requests);
+    }
+
+    /// <summary>
+    /// The registered client does not follow redirects
+    /// </summary>
+    /// <remarks>
+    /// The stubbed server replaces the handler that would follow a redirect, so this test inspects the registered one.
+    /// </remarks>
+    [Fact]
+    public void RedirectIsNotFollowed()
+    {
+        var services = new ServiceCollection();
+
+        services.AddTsundokuCovers();
+
+        using (var provider = services.BuildServiceProvider())
+        {
+            var handler = provider.GetRequiredService<IHttpMessageHandlerFactory>()
+                                  .CreateHandler(nameof(CoverImageDownloader));
+
+            while (handler is DelegatingHandler { InnerHandler: { } innerHandler })
+            {
+                handler = innerHandler;
+            }
+
+            Assert.False(Assert.IsType<SocketsHttpHandler>(handler).AllowAutoRedirect);
+        }
     }
 
     /// <summary>
@@ -201,12 +233,14 @@ public sealed class CoverImageDownloaderTests : IDisposable
     /// Checks that the download of the cover fails
     /// </summary>
     /// <param name="error">Expected error</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task AssertFailureAsync(CoverImageError error)
+    /// <returns>The reported failure</returns>
+    private async Task<CoverImageException> AssertFailureAsync(CoverImageError error)
     {
         var exception = await Assert.ThrowsAsync<CoverImageException>(() => DownloadAsync(CoverUrl));
 
         Assert.Equal(error, exception.Error);
+
+        return exception;
     }
 
     #endregion // Methods

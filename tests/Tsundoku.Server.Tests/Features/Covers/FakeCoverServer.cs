@@ -45,9 +45,9 @@ public sealed class FakeCoverServer : HttpMessageHandler
     private readonly SemaphoreSlim _arrivals = new(0);
 
     /// <summary>
-    /// Releases the responses that are held back, or <see langword="null"/> if responses are sent at once
+    /// Whether requests stay unanswered
     /// </summary>
-    private TaskCompletionSource? _release;
+    private bool _holdResponses;
 
     #endregion // Fields
 
@@ -141,19 +141,11 @@ public sealed class FakeCoverServer : HttpMessageHandler
     }
 
     /// <summary>
-    /// Holds back all responses until <see cref="ReleaseResponses"/> is called
+    /// Leaves all further requests unanswered until they are cancelled or time out
     /// </summary>
     public void HoldResponses()
     {
-        _release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    /// <summary>
-    /// Sends the responses held back since <see cref="HoldResponses"/>
-    /// </summary>
-    public void ReleaseResponses()
-    {
-        _release?.TrySetResult();
+        _holdResponses = true;
     }
 
     /// <summary>
@@ -197,9 +189,9 @@ public sealed class FakeCoverServer : HttpMessageHandler
 
         _arrivals.Release();
 
-        if (_release != null)
+        if (_holdResponses)
         {
-            await _release.Task.WaitAsync(cancellationToken);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
 
         return response == null
