@@ -24,6 +24,7 @@ The four open questions of `01-planner.md`, all answered with option A:
 | Issues are read with `gh api` (REST) | `gh issue` and `gh pr` are not available in this environment | lead |
 | Integration tests run in CI only | Docker is not available | lead |
 | First plan revision covers the blocking finding and all notes of `03-plan-reviewer.md` | The notes are cheap to settle in the same revision | lead |
+| The page's behavior and texts after a definite rejection stay as planned; they are named in the review notes of the pull request | Rare error cases that follow from the maintainer's answers 1 and 2; the maintainer can overrule them there | `04-planner.md` |
 
 ## Follow-up candidates
 
@@ -31,4 +32,4 @@ The four open questions of `01-planner.md`, all answered with option A:
 
 ## Next step
 
-Plan revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+A fresh plan reviewer writes `05-plan-reviewer.md` on `04-planner.md` (revision 1 of 2).
