@@ -267,6 +267,44 @@ public sealed class AniListResilienceTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// A response after the end of a window starts a new one, which determines how long an exhausted limit lasts
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ExhaustedLimitInLaterWindowDelaysNextRequestUntilThatWindowEnds()
+    {
+        _server.Respond(200, FakeAniListServer.SearchResult, ("X-RateLimit-Remaining", "29"));
+        _server.Respond(200, FakeAniListServer.SearchResult, ("X-RateLimit-Remaining", "5"));
+        _server.Respond(200, FakeAniListServer.SearchResult, ("X-RateLimit-Remaining", "0"));
+        _server.Respond(200, FakeAniListServer.SearchResult, ("X-RateLimit-Remaining", "29"));
+
+        await SearchAsync();
+
+        _timeProvider.AdvanceSeconds(100);
+
+        await SearchAsync();
+
+        _timeProvider.AdvanceSeconds(20);
+
+        await SearchAsync();
+
+        var search = SearchAsync();
+
+        await _timeProvider.WaitForDelayAsync(40);
+
+        _timeProvider.AdvanceSeconds(39);
+
+        Assert.False(search.IsCompleted);
+        Assert.Equal(3, _server.Requests.Count);
+
+        _timeProvider.AdvanceSeconds(1);
+
+        await search;
+
+        Assert.Equal(4, _server.Requests.Count);
+    }
+
+    /// <summary>
     /// A server error is retried
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

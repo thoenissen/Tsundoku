@@ -5,6 +5,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Server.Features.AniList;
 
@@ -23,6 +25,11 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
     private readonly FakeAniListServer _server = new();
 
     /// <summary>
+    /// Clock of the application
+    /// </summary>
+    private readonly FakeTimeProvider _timeProvider = new();
+
+    /// <summary>
     /// Application with the AniList endpoints
     /// </summary>
     private readonly WebApplication _application;
@@ -39,6 +46,7 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
         var builder = WebApplication.CreateSlimBuilder();
 
         builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<TimeProvider>(_timeProvider);
         builder.Services.AddTsundokuAniList();
         _server.ConfigureClient(builder.Services);
 
@@ -110,6 +118,31 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
             Assert.Equal(TimeSpan.FromSeconds(300), response.Headers.RetryAfter?.Delta);
         }
+    }
+
+    /// <summary>
+    /// A fraction of a second is rounded up, so the caller does not repeat the search before the rate limit ends
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RemainingRateLimitIsRoundedUp()
+    {
+        _server.RespondTooManyRequests("300");
+
+        using (var response = await SearchAsync("?query=text"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
+
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(10_700));
+
+        using (var response = await SearchAsync("?query=text"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal(TimeSpan.FromSeconds(290), response.Headers.RetryAfter?.Delta);
+        }
+
+        Assert.Single(_server.Requests);
     }
 
     /// <summary>

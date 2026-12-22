@@ -165,6 +165,20 @@ public sealed class AniListClientTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// An empty entry in the list of matches is skipped without affecting the others
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SearchSkipsEmptyEntries()
+    {
+        _server.Respond(200, """{ "data": { "Page": { "media": [{ "id": 1, "format": "MANGA" }, null, { "id": 2, "format": "NOVEL" }] } } }""");
+
+        var result = await _client.SearchAsync("query", TestContext.Current.CancellationToken);
+
+        Assert.Equal([1, 2], result.Select(media => media.Id));
+    }
+
+    /// <summary>
     /// A single media is requested by its identifier and mapped
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
