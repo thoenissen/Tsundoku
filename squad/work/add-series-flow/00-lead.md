@@ -25,6 +25,10 @@ The four open questions of `01-planner.md`, all answered with option A:
 | Integration tests run in CI only | Docker is not available | lead |
 | First plan revision covers the blocking finding and all notes of `03-plan-reviewer.md` | The notes are cheap to settle in the same revision | lead |
 | The page's behavior and texts after a definite rejection stay as planned; they are named in the review notes of the pull request | Rare error cases that follow from the maintainer's answers 1 and 2; the maintainer can overrule them there | `04-planner.md` |
+| Note 7 of `05-plan-reviewer.md` is binding: the tests assert every series value, with an entered volume count that differs from AniList's | An omitted optional value would go unnoticed | `05-plan-reviewer.md` |
+| When storing the cover got no answer, the form stays editable, and "Try again" is the button that repeats the attempt with the current form values | Nothing has been created yet, so nothing needs locking; matches the planned test | `05-plan-reviewer.md`, note 8 |
+| "Create without cover" applies to one attempt; after a definite rejection the next attempt tries the cover again | Going without a cover is never silent (maintainer answer 2) | `05-plan-reviewer.md`, note 8 |
+| The pull request's review notes name the title fallback and the hidden results without a title | Rules visible to users that the plan decided | `05-plan-reviewer.md`, note 9 |
 
 ## Follow-up candidates
 
@@ -32,4 +36,4 @@ The four open questions of `01-planner.md`, all answered with option A:
 
 ## Next step
 
-A fresh plan reviewer writes `05-plan-reviewer.md` on `04-planner.md` (revision 1 of 2).
+The plan `04-planner.md` is approved. The implementer implements it and writes `06-implementer.md`; then the review.
