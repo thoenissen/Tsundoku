@@ -9,7 +9,12 @@ Verdict: running
 
 ## Maintainer answers
 
-The four open questions of `01-planner.md` were asked in the chat; no answer yet.
+The four open questions of `01-planner.md`, all answered with option A:
+
+1. Selecting a result only opens the edition form; "Create series" stores series, edition and volumes together. This departs from the issue text.
+2. When the cover cannot be loaded, creation stops and offers "Try again" or "Create without cover".
+3. The language is preselected from the UI language, the edition name is empty with an example hint, and at most 500 volumes are generated at once.
+4. `/series` gets an "Add series" button in this run.
 
 ## Decisions
 
@@ -25,4 +30,4 @@ The four open questions of `01-planner.md` were asked in the chat; no answer yet
 
 ## Next step
 
-Waits for the maintainer's answers. Then the planner folds them into `02-planner.md`, and the plan reviewer runs on it.
+The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
