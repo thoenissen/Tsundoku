@@ -199,6 +199,8 @@ The upgrade dumps the database from PostgreSQL 18 and restores it into PostgreSQ
    (umask 077; docker exec tsundoku-db pg_dump -U tsundoku -d tsundoku -Fc > /srv/backups/tsundoku/tsundoku-postgres18.dump)
    ```
 
+   The [backup script](#backup-script) deletes this dump like any other once it is older than the retention period. Copy it to another directory if you want to keep it longer.
+
 2. In the Compose file, change the image and give the database a new volume. Leave the rest of the file as it is:
 
    ```yaml
@@ -227,7 +229,7 @@ The upgrade dumps the database from PostgreSQL 18 and restores it into PostgreSQ
 
 To go back, stop Tsundoku, restore the old image and volume in the Compose file and run `docker compose up -d`. Changes made after the upgrade are then lost. Once you no longer need the way back, delete the old volume with `docker volume rm`; `docker volume ls` shows its full name, which Compose prefixes with the project name.
 
-The Keycloak database is a separate instance and is upgraded independently. Read the [note on the PostgreSQL version](keycloak.md#containers) first, then follow the same steps in the directory of the Keycloak Compose file and replace `tsundoku` with `keycloak` in the commands, the volume and the name of the dump. Nobody can sign in to Tsundoku while Keycloak is stopped.
+The Keycloak database is a separate instance and is upgraded independently; it can also stay on `postgres:18`. Read the [note on the PostgreSQL version](keycloak.md#containers) first, then follow the same steps in the directory of the Keycloak Compose file and replace `tsundoku` with `keycloak` in the commands, the volume and the name of the dump. Nobody can sign in to Tsundoku while Keycloak is stopped.
 
 ## Backup and restore
 

@@ -66,8 +66,8 @@ volumes:
 - The bootstrap admin is only meant for the first sign-in. Create a permanent administrator in the `master` realm and delete the bootstrap admin afterwards.
 - Proxy `auth.example.com` to the container on port `8080`.
 - The fixed container names (`keycloak`, `keycloak-db`) are used by the backup script and the restore commands in [operations.md](operations.md#backup-and-restore). The health check of the database lets Compose start Keycloak only once PostgreSQL accepts connections.
-- Keycloak does not list PostgreSQL 19 among its [supported databases](https://www.keycloak.org/server/db) yet; Keycloak 26.4 is tested with PostgreSQL 13 to 17. If you want a combination supported by Keycloak, use `postgres:17` for a new `keycloak-db`. It stores its data in another directory, so mount the volume at `/var/lib/postgresql/data` instead of `/var/lib/postgresql`. The version is independent of the one Tsundoku uses.
-- An existing `keycloak-db` with `postgres:18` does not start with `postgres:19` on the same volume; see [Upgrading PostgreSQL from 18 to 19](operations.md#upgrading-postgresql-from-18-to-19).
+- Keycloak does not list PostgreSQL 19 among its [supported databases](https://www.keycloak.org/server/db) yet; Keycloak 26.4 supports PostgreSQL 13 to 17. If you want a combination supported by Keycloak, use `postgres:17` for a new `keycloak-db`. It stores its data in another directory, so mount the volume at `/var/lib/postgresql/data` instead of `/var/lib/postgresql`. The version is independent of the one Tsundoku uses.
+- An existing `keycloak-db` can stay on `postgres:18`, which Keycloak supports from version 26.5 on; keep that image in your Compose file. It does not start with `postgres:19` on the same volume. To move it to PostgreSQL 19, see [Upgrading PostgreSQL from 18 to 19](operations.md#upgrading-postgresql-from-18-to-19).
 - Tsundoku calls `https://auth.example.com` from inside its container, so that name must be reachable from there as well; see [Reaching Keycloak from the container](operations.md#reaching-keycloak-from-the-container).
 
 ### Restrict the admin console
