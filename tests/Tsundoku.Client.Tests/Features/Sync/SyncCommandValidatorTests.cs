@@ -234,6 +234,24 @@ public sealed class SyncCommandValidatorTests
     }
 
     /// <summary>
+    /// A series needs a positive identifier of its medium on AniList
+    /// </summary>
+    /// <param name="aniListMediaId">Identifier of the medium on AniList</param>
+    /// <param name="isValid">Whether the identifier is valid</param>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    public void AniListMediaIdIsChecked(int aniListMediaId, bool isValid)
+    {
+        AssertValidity(isValid,
+                       Get<CreateSeriesCommand>() with
+                                                  {
+                                                      AniListMediaId = aniListMediaId
+                                                  });
+    }
+
+    /// <summary>
     /// List prices must be storable without rounding
     /// </summary>
     /// <param name="listPrice">List price</param>
