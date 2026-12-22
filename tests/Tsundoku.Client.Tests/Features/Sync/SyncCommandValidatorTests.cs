@@ -61,6 +61,11 @@ public sealed class SyncCommandValidatorTests
         }
 
         AssertValidity(false,
+                       Get<CreateSeriesCommand>() with
+                                                  {
+                                                      CoverImageId = Guid.Empty
+                                                  });
+        AssertValidity(false,
                        Get<CreateEditionCommand>() with
                                                    {
                                                        SeriesId = Guid.Empty
@@ -116,6 +121,7 @@ public sealed class SyncCommandValidatorTests
                                                   {
                                                       TitleEnglish = null,
                                                       TitleNative = null,
+                                                      CoverImageId = null,
                                                       AniListVolumeCount = null,
                                                       PublicationStatus = null
                                                   });

@@ -85,6 +85,18 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Finds the series linked to a medium on AniList
+    /// </summary>
+    /// <param name="aniListMediaId">Identifier of the medium on AniList</param>
+    /// <returns>The series, or <see langword="null"/> if it does not exist or is deleted</returns>
+    public SeriesDto? FindSeriesByAniListMediaId(int aniListMediaId)
+    {
+        return _view.Series
+                    .Values
+                    .FirstOrDefault(series => series.IsDeleted == false && series.AniListMediaId == aniListMediaId);
+    }
+
+    /// <summary>
     /// Gets the editions of a series
     /// </summary>
     /// <param name="seriesId">Identifier of the series</param>

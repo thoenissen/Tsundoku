@@ -35,7 +35,7 @@ public static class SyncCommandValidator
     {
         return command switch
                {
-                   CreateSeriesCommand create => create.AniListMediaId > 0 && AreSeriesValuesValid(create),
+                   CreateSeriesCommand create => create.AniListMediaId > 0 && create.CoverImageId != Guid.Empty && AreSeriesValuesValid(create),
                    SeriesDataCommand data => AreSeriesValuesValid(data),
                    CreateEditionCommand create => create.SeriesId != Guid.Empty && AreEditionValuesValid(create),
                    EditionDataCommand data => AreEditionValuesValid(data),

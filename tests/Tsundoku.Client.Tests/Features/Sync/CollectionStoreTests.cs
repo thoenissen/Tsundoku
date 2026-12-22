@@ -103,6 +103,25 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// A series is found by its medium on AniList unless it is deleted
+    /// </summary>
+    [Fact]
+    public void SeriesIsFoundByAniListMediaId()
+    {
+        var series = SyncTestData.CreateSeries();
+        var deleted = SyncTestData.CreateSeries(2) with
+                                                   {
+                                                       IsDeleted = true
+                                                   };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(2, series, deleted), []);
+
+        Assert.Equal(series, _store.FindSeriesByAniListMediaId(1));
+        Assert.Null(_store.FindSeriesByAniListMediaId(2));
+        Assert.Null(_store.FindSeriesByAniListMediaId(3));
+    }
+
+    /// <summary>
     /// Volumes are ordered by their number, not by their text
     /// </summary>
     [Fact]

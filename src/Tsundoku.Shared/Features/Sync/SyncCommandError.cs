@@ -36,5 +36,10 @@ public enum SyncCommandError
     /// <summary>
     /// Another volume has the same ISBN
     /// </summary>
-    DuplicateIsbn
+    DuplicateIsbn,
+
+    /// <summary>
+    /// The cover image the command refers to is not stored or deleted
+    /// </summary>
+    CoverNotFound
 }
