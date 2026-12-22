@@ -9,7 +9,8 @@ Verdict: running
 
 ## Maintainer answers
 
-_None._
+- Q1 (anti-CSRF header on cover requests): option A. Only `GET` requests for covers are exempt; the concept is updated.
+- Q2 (accepted cover files): option A. JPEG, PNG and WebP up to 5 MB.
 
 ## Decisions
 
@@ -24,4 +25,4 @@ _None._
 
 ## Next step
 
-Waits for the maintainer's answers to Q1 (anti-CSRF header on cover GET requests) and Q2 (allowed types and size limit) of `01-planner.md`; then the planner folds them into `02-planner.md`.
+Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
