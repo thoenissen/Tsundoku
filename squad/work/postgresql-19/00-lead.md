@@ -7,11 +7,13 @@ Verdict: running
 
 ## Maintainer answers
 - The project moves from PostgreSQL 18 to PostgreSQL 19 now, in the tests and in the documentation.
+- `keycloak-db` in the example of `docs/keycloak.md` stays on PostgreSQL 19.
 
 ## Decisions
 | Decision | Reason | Source |
 |---|---|---|
 | The change goes into pull request #71 | `squad/lead.md` section 7 handles a later change like a repair round | `squad/lead.md` |
+| All three notes of the review are taken in as a repair | Each corrects a statement or a gap in the upgrade documentation | `02-reviewer.md` |
 
 Facts: `postgres:19` and `19.0` are published on Docker Hub. `git grep` finds `postgres:18` in `docs/keycloak.md`, `docs/operations.md` and `tests/Tsundoku.Server.Tests/Infrastructure/PostgreSqlFixture.cs`.
 
@@ -19,4 +21,4 @@ Facts: `postgres:19` and `19.0` are published on Docker Hub. `git grep` finds `p
 None yet.
 
 ## Next step
-The reviewer writes `02-reviewer.md`. Afterwards: ask the maintainer whether `keycloak-db` in `docs/keycloak.md` stays on 19 (outside Keycloak's supported list) or uses 17, and update the description of pull request #71.
+The implementer repairs the three notes and writes `03-implementer.md`; then a fresh reviewer writes `04-reviewer.md`. The pull request description is up to date.
