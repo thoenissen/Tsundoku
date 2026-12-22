@@ -8,7 +8,7 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+- Q1 (a change to an entity another user has deleted in the meantime): option A, the deletion stands. The later change is refused and logged.
 
 ## Decisions
 
@@ -26,4 +26,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answer to Q1 in `01-planner.md` (a change to an entity deleted in the meantime). Then the planner folds it into `02-planner.md` and the plan reviewer runs.
+Planner folds the answer into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
