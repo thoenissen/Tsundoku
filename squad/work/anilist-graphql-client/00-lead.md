@@ -22,10 +22,10 @@ Verdict: running
 
 ## Follow-up candidates
 
-- For #19: the Content Security Policy blocks AniList cover images in search results (`01-planner.md`). Undecided.
-- For #19: adult titles can appear in the search results, because the query in the issue and the concept has no filter (`03-plan-reviewer.md`, note #6). Undecided.
-- Live 429 responses of AniList carry `X-RateLimit-Reset`; it could shorten the wait when `Retry-After` is missing (`06-implementer.md`). Undecided.
+- AniList covers in search results, loaded once and cached: issue #72.
+- Adult titles in the search results: dropped, accepted as is.
+- `X-RateLimit-Reset` as a fallback for `Retry-After`: dropped.
 
 ## Next step
 
-The review passed (`10-reviewer.md`). Waiting for the maintainer's decision on the three follow-up candidates; then publish.
+Delete `squad/work/anilist-graphql-client/` and open the pull request.
