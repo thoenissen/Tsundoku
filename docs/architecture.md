@@ -49,6 +49,26 @@ AniList limits the server as a whole, so the state of the rate limit is a single
 
 A wait only starts when it and one further attempt fit into the 90 seconds. Otherwise the `429` is returned at once, so the caller learns how long the limit lasts; running into the total timeout would lose that delay. The search endpoint reports it as `503` with `Retry-After`.
 
+## Client data layer
+
+Pages read the collection only from the `CollectionStore` and change it only through the `CommandDispatcher` (both in `src/Tsundoku.Client/Features/Sync`). A page never gets collection data through an HTTP service of its own. A unit test keeps components from injecting `HttpClient`, `SyncClient` or `SyncService`; only `MainLayout` uses the last one to load the collection after the sign-in.
+
+**Path of a command**
+
+1. A page creates a command (`src/Tsundoku.Shared`, for example `SetVolumeStatusCommand`) with the version of the entity it shows and passes it to the dispatcher. A bulk change is a list of commands.
+2. The store adds the command to its pending commands. Pages see the confirmed entities with the pending commands applied on top (`CommandProjection`), so the change is visible at once.
+3. `SyncService` sends the commands to `POST /api/sync/commands`. Requests run strictly one after another.
+4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`) and saves the change together with the record.
+5. A rejected command is removed from the pending commands, which undoes its change. The dispatcher then pulls; the pull replaces the other commands by their stored effect.
+
+If the server does not answer, the dispatcher pulls as well, because the commands may have been stored, and then removes them. Dispatching the same instances again keeps their `CommandId`, so nothing is applied twice.
+
+**Path of a pull**
+
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions and volumes changed since the cursor, including deleted ones, from one snapshot. The store takes them over as confirmed entities, keeps the new cursor and raises `Changed`, so pages render again.
+
+A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
+
 ## Styling and Content Security Policy
 
 The Content Security Policy allows styles only from the app's own files (`style-src 'self'`, no `'unsafe-inline'`). Inline `style` attributes are blocked by the browser, so components must not rely on them: use CSS classes in the stylesheets instead. Keep this in mind for Blazor components that set inline styles themselves (for example `Virtualize` spacer elements) and check them in the browser before using them.
