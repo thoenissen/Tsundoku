@@ -9,7 +9,7 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+The four open questions of `01-planner.md` were asked in the chat; no answer yet.
 
 ## Decisions
 
@@ -21,8 +21,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- No command can change the cover of an existing series (`01-planner.md`). Undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waits for the maintainer's answers. Then the planner folds them into `02-planner.md`, and the plan reviewer runs on it.
