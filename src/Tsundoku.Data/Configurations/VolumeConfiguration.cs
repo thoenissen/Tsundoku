@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 using Tsundoku.Data.Entities;
+using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Data.Configurations;
 
@@ -16,13 +17,13 @@ public sealed class VolumeConfiguration : IEntityTypeConfiguration<Volume>
     public void Configure(EntityTypeBuilder<Volume> builder)
     {
         builder.Property(volume => volume.Label)
-               .HasMaxLength(200);
+               .HasMaxLength(VolumeLimits.LabelLength);
 
         builder.Property(volume => volume.Isbn)
-               .HasMaxLength(13);
+               .HasMaxLength(VolumeLimits.IsbnLength);
 
         builder.Property(volume => volume.ListPrice)
-               .HasPrecision(10, 2);
+               .HasPrecision(VolumeLimits.ListPricePrecision, VolumeLimits.ListPriceScale);
 
         builder.Property(volume => volume.Status)
                .HasConversion<string>()

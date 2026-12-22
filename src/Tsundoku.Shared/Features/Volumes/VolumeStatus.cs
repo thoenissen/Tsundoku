@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Tsundoku.Shared.Features.Volumes;
 
 /// <summary>
 /// Status of a volume in the shared collection
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<VolumeStatus>))]
 public enum VolumeStatus
 {
     /// <summary>

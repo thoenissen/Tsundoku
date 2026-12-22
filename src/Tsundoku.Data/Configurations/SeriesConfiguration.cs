@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 using Tsundoku.Data.Entities;
+using Tsundoku.Shared.Features.Series;
 
 namespace Tsundoku.Data.Configurations;
 
@@ -20,13 +21,13 @@ public sealed class SeriesConfiguration : IEntityTypeConfiguration<Series>
                .HasMaxLength(20);
 
         builder.Property(series => series.TitleRomaji)
-               .HasMaxLength(500);
+               .HasMaxLength(SeriesLimits.TitleLength);
 
         builder.Property(series => series.TitleEnglish)
-               .HasMaxLength(500);
+               .HasMaxLength(SeriesLimits.TitleLength);
 
         builder.Property(series => series.TitleNative)
-               .HasMaxLength(500);
+               .HasMaxLength(SeriesLimits.TitleLength);
 
         builder.Property(series => series.PublicationStatus)
                .HasConversion<string>()

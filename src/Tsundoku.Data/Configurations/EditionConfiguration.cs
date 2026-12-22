@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 using Tsundoku.Data.Entities;
+using Tsundoku.Shared.Features.Series;
 
 namespace Tsundoku.Data.Configurations;
 
@@ -16,14 +17,14 @@ public sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
     public void Configure(EntityTypeBuilder<Edition> builder)
     {
         builder.Property(edition => edition.Name)
-               .HasMaxLength(200);
+               .HasMaxLength(EditionLimits.NameLength);
 
         builder.Property(edition => edition.Language)
                .HasConversion<string>()
                .HasMaxLength(20);
 
         builder.Property(edition => edition.Publisher)
-               .HasMaxLength(200);
+               .HasMaxLength(EditionLimits.PublisherLength);
 
         builder.HasOne<Series>()
                .WithMany()
