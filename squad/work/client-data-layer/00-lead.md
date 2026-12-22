@@ -19,6 +19,7 @@ Verdict: running
 | A bulk status change is several `SetVolumeStatus` commands in one request | Each volume keeps its own version and result | `01-planner.md` |
 | `MainLayout` pulls the feed once after sign-in | Otherwise nothing fills the store; other triggers stay with #40 | `01-planner.md` |
 | Route notes 2 to 7 of the first plan review with blocking finding 1 | They fix error responses, data checks and test gaps cheaply before code exists | `03-plan-reviewer.md` |
+| The implementer takes notes 8, 9 and 10 of the second plan review with the plan: `SyncService` is forbidden in components other than `MainLayout`; every `Rejected`/`Deleted` result is logged, also for a create below a deleted parent; concept 7.1 gets the `ReceivedAt` rule | They close a gap in the first acceptance criterion, follow the maintainer's answer to Q1, and keep the concept complete | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-Plan revision 1 of 2: a fresh planner writes `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
+Plan approved. The implementer implements `04-planner.md` and writes `06-implementer.md`.
