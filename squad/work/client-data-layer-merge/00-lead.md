@@ -18,8 +18,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-None yet.
+- #19 and #22 do not say that the commands need a way to assign a cover, nor what happens when a command refers to a cover ID that is not stored (`01-implementer.md`); undecided.
 
 ## Next step
 
-The implementer merges `origin/main`, resolves the conflicts and writes `01-implementer.md`.
+A fresh reviewer reviews the merge and writes `02-reviewer.md`.
