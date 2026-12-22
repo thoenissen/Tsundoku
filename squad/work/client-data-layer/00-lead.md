@@ -15,11 +15,15 @@ None yet.
 | Decision | Reason | Source |
 |---|---|---|
 | Work on branch `claude/confident-gauss-q3ghzy` | The session designates it | session |
+| A fourth command result, `Rejected`, for invalid or impossible commands | Applied, duplicate and conflict cannot express a refusal | `01-planner.md` |
+| A bulk status change is several `SetVolumeStatus` commands in one request | Each volume keeps its own version and result | `01-planner.md` |
+| `MainLayout` pulls the feed once after sign-in | Otherwise nothing fills the store; other triggers stay with #40 | `01-planner.md` |
 
 ## Follow-up candidates
 
-None yet.
+- #39: commands sent late need the time of the action, otherwise `ReceivedAt` is the upload time (`01-planner.md`); undecided.
+- #38: after a server restore a persisted cursor can be ahead of the server, and the client misses changes (`01-planner.md`); undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answer to Q1 in `01-planner.md` (a change to an entity deleted in the meantime). Then the planner folds it into `02-planner.md` and the plan reviewer runs.
