@@ -37,6 +37,18 @@ Apart from the connection string, all settings are stored in the `system_setting
 3. Keycloak posts the code to `/signin-oidc`. The server redeems it, creates or updates the `AppUser` and issues the persistent HttpOnly authentication cookie, which keeps only the ID token.
 4. `POST /account/logout` removes the cookie and ends the Keycloak session. It is only accepted from the app's own origin (`Sec-Fetch-Site` and `Origin` checks).
 
+## AniList
+
+`Features/AniList` contains the typed client of the AniList GraphQL API. Every request passes these handlers, from the outside in:
+
+1. **Total timeout** of 90 seconds and **retry** with at most three retries. A `429` is retried after the delay AniList indicates; network errors, timeouts, `408` and `5xx` are retried with exponential backoff.
+2. **Rate limit:** the request waits while AniList limits the rate.
+3. **Attempt timeout** of 10 seconds. It is the innermost handler, so waiting for the rate limit does not count as a slow attempt.
+
+AniList limits the server as a whole, so the state of the rate limit is a singleton shared by all requests. One `429` therefore pauses every request instead of letting each one collect its own.
+
+A wait only starts when it and one further attempt fit into the 90 seconds. Otherwise the `429` is returned at once, so the caller learns how long the limit lasts; running into the total timeout would lose that delay. The search endpoint reports it as `503` with `Retry-After`.
+
 ## Styling and Content Security Policy
 
 The Content Security Policy allows styles only from the app's own files (`style-src 'self'`, no `'unsafe-inline'`). Inline `style` attributes are blocked by the browser, so components must not rely on them: use CSS classes in the stylesheets instead. Keep this in mind for Blazor components that set inline styles themselves (for example `Virtualize` spacer elements) and check them in the browser before using them.

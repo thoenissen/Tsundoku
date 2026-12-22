@@ -129,6 +129,7 @@ TLS is terminated by the reverse proxy. Whatever proxy you use, it must:
 - Serve Tsundoku at the root of its own host name (`https://app.example.com/`). A path prefix such as `https://example.com/tsundoku/` is not supported.
 - Send `X-Forwarded-For` and `X-Forwarded-Proto`, and either `X-Forwarded-Host` or the original `Host` header. Tsundoku uses them to detect the client address, the HTTPS scheme (required for its secure cookies) and the host name, which prefills the public base URL in the setup wizard.
 - Allow request bodies of a few megabytes (cover images are uploaded later).
+- Allow responses that take up to 100 seconds, because a search on AniList can wait for its rate limit. A shorter proxy timeout ends the search with an error of the proxy.
 - **Not cache** `/service-worker.js`, `/service-worker-assets.js` and `/manifest.webmanifest`. If these files are cached, installed apps never see a new version. Tsundoku sends `Cache-Control: no-cache` for them; make sure the proxy or CDN respects it or add an explicit bypass rule.
 - Keep `/health` reachable for your monitoring, or restrict it to your network.
 

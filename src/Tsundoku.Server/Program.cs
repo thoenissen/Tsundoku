@@ -1,4 +1,5 @@
 using Tsundoku.Server.Features.Account;
+using Tsundoku.Server.Features.AniList;
 using Tsundoku.Server.Features.Setup;
 using Tsundoku.Server.Infrastructure.Api;
 using Tsundoku.Server.Infrastructure.Authentication;
@@ -19,6 +20,7 @@ builder.Services.AddTsundokuHealthChecks();
 builder.Services.AddLocalization();
 builder.Services.AddTsundokuAuthentication();
 builder.Services.AddTsundokuSetup();
+builder.Services.AddTsundokuAniList();
 
 var app = builder.Build();
 

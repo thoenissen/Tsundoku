@@ -249,11 +249,11 @@ Read state belongs to the series (AniList media), so it applies to all editions 
 
 ### 8.1 AniList (GraphQL, read-only)
 
-- **Search** (`Media(search, type: MANGA, format_in: [MANGA, NOVEL, ONE_SHOT])`) is used to create series with titles, cover and volume count.
+- **Search** (`Page { media(search, type: MANGA, format_in: [MANGA, NOVEL, ONE_SHOT]) }`) is used to create series with titles, cover, volume count and publication status. `GET /api/anilist/search?query=` returns the 20 best matches without paging. The format determines the `Type`: `NOVEL` becomes `LightNovel`, `MANGA` and `ONE_SHOT` become `Manga`.
 - **OAuth per user** (authorization code grant): `https://anilist.co/api/v2/oauth/authorize`, callback `/api/anilist/callback`. The API client is registered by the administrator, see `docs/anilist.md`.
 - AniList access tokens are valid for **one year and cannot be refreshed**. The token expiry is stored and users are reminded before it expires.
 - A background service synchronizes the reading progress of all linked users **hourly**. Users can trigger a manual sync.
-- Rate limits are respected (throttling, honoring `Retry-After`, batched queries).
+- Rate limits are respected (throttling, honoring `Retry-After`, batched queries). A request answered with `429` is retried after `Retry-After` (60 seconds if the header is missing), at most three times, as long as the wait and one further attempt fit into the 90 seconds a request may take in total. All requests pause while a limit is active, also when `X-RateLimit-Remaining` reaches 0. If the limit lasts longer, the search endpoint answers `503` with `Retry-After`; it answers `502` for any other failure of AniList.
 
 ### 8.2 Metadata lookup by ISBN
 

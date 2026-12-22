@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Tsundoku.Shared.Features.Series;
 
 /// <summary>
 /// Publication status of a series
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PublicationStatus>))]
 public enum PublicationStatus
 {
     /// <summary>
