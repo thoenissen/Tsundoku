@@ -31,4 +31,4 @@ Verdict: running
 
 ## Next step
 
-First repair round: a fresh implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+`09-reviewer.md` passes. Waits for the maintainer's decision on both follow-up candidates; then section 7 (publish).
