@@ -16,7 +16,7 @@ Branch: `claude/great-johnson-z873kv`
 | The implementer takes in all four notes of the plan review; no plan revision | Each is a small sharpening of a test or a concept sentence and changes no approach | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
-None yet.
+- `docs/concept.md` names no currency for `Volume.ListPrice`, while `OrderItem.Price` is EUR (`04-implementer.md`). Undecided.
 
 ## Next step
-The implementer implements `02-planner.md` and writes `04-implementer.md`; then the reviewer runs.
+The reviewer reviews the change and writes `05-reviewer.md`; then the follow-up candidates go to the maintainer.
