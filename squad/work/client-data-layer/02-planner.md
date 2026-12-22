@@ -104,7 +104,7 @@ Handlers: `Features/Series/SeriesCommandHandler.cs`, `Features/Series/EditionCom
 4. Pull. A successful pull removes the commands acknowledged before it started. Removing them earlier would make the change flicker back. If the pull fails, they stay until the next successful one.
 5. Return the results. If the server could not be reached, remove the commands and return `null`; the page may dispatch the same instances again, which is safe because the `CommandId` stays the same.
 
-The pull after every send also brings the server's outcome into the store: the merged state after a conflict, and the tombstone after a change to a deleted entity.
+The pull after every send also brings the server's outcome into the store: the stored state after a conflict, and the tombstone after a change to a deleted entity.
 
 **Projection:**
 
@@ -141,11 +141,11 @@ Docker is not available in the session (`docker info` fails), so the integration
 `tests/Tsundoku.Server.Tests`, integration (`Category=Integration`):
 
 - `Features/Sync/SyncCommandApiTests`
-  - `RepeatedCommandIsAppliedOnce`: second result `Duplicate`, `Version` raised once, one log row.
+  - `RepeatedCommandIsAppliedOnce`: second result `Duplicate`, `Version` raised once, one `CommandLog` row.
   - `SimultaneousRepeatedCommandIsAppliedOnce`: two parallel requests give one `Applied` and one `Duplicate`.
   - `OutdatedBaseVersionWinsAndIsLogged`: result `Conflict`, new value stored, warning in `TsundokuApplicationFactory.Logs`.
-  - `RejectedCommandDoesNotAffectOthers`: valid, duplicate ISBN, valid in one request; both valid ones are stored and the rejected one has no log row.
-  - `ChangeOfDeletedEntityIsRejectedAndLogged`: update of a series, an edition and a volume, and a status change, each after the deletion. Result `Rejected` / `Deleted`, the tombstone keeps its `Version` and values, a warning is logged, no log row is written.
+  - `RejectedCommandDoesNotAffectOthers`: valid, duplicate ISBN, valid in one request; both valid ones are stored and the rejected one has no `CommandLog` row.
+  - `ChangeOfDeletedEntityIsRejectedAndLogged`: update of a series, an edition and a volume, and a status change, each after the deletion. Result `Rejected` / `Deleted`, the tombstone keeps its `Version` and values, a warning is logged, no `CommandLog` row is written.
   - `DeletingDeletedEntityChangesNothing`: result `Applied`, `Version` unchanged.
   - `EveryCommandTypeIsHandled`: one command of every type registered on `SyncCommand`; none ends in a server error, and the test fails if a registered type is missing from its list.
   - `DeletingSeriesDeletesEditionsAndVolumes`, `DeletingEditionDeletesVolumes`: tombstones, and the ISBN can be used again.
