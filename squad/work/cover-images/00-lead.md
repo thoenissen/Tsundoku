@@ -21,6 +21,7 @@ Verdict: running
 | Finding 1 of `03-plan-reviewer.md` is accepted: the plan follows section 6.1 of the concept, so an uploaded cover can be created with a client-generated ID | Keeps the concept as it is; a server-assigned ID would be a deviation only the maintainer can approve | `03-plan-reviewer.md` |
 | Notes 2 to 5 of `03-plan-reviewer.md` are routed with the revision | A revision is needed anyway and the notes are small | `03-plan-reviewer.md` |
 | Notes 6 and 7 of `05-plan-reviewer.md` are part of the implementation | Small, internal, and the reviewer proposes them for this run; no plan revision needed | `05-plan-reviewer.md` |
+| The extra helper `CoverEndpoints.RestrictToSameOrigin` is accepted | Internal; shares one header between both cover endpoints | `06-implementer.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ Verdict: running
 
 ## Next step
 
-Implementer implements `04-planner.md` and writes `06-implementer.md`.
+Reviewer reviews the branch head and writes `07-reviewer.md`.
