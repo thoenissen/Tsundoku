@@ -16,6 +16,11 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     private readonly Dictionary<string, Func<HttpRequestMessage, Task<HttpResponseMessage>>> _responses = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// Responses by method and start of the path, used if <see cref="_responses"/> has none for the exact path
+    /// </summary>
+    private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _prefixResponses = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Recorded requests
     /// </summary>
     private readonly List<RecordedRequest> _requests = [];
@@ -80,6 +85,17 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     }
 
     /// <summary>
+    /// Answers requests to all paths with a common start, for example because the client generates the rest of the path
+    /// </summary>
+    /// <param name="method">HTTP method</param>
+    /// <param name="pathPrefix">Start of the absolute path; the response to an exact path takes precedence</param>
+    /// <param name="response">Creates the response</param>
+    public void RespondToPrefix(HttpMethod method, string pathPrefix, Func<HttpRequestMessage, HttpResponseMessage> response)
+    {
+        _prefixResponses[$"{method} {pathPrefix}"] = response;
+    }
+
+    /// <summary>
     /// Lets requests to an endpoint fail as if the server could not be reached
     /// </summary>
     /// <param name="method">HTTP method</param>
@@ -108,9 +124,18 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
                           Body = body
                       });
 
-        if (_responses.TryGetValue($"{request.Method} {request.RequestUri?.AbsolutePath}", out var response))
+        var endpoint = $"{request.Method} {request.RequestUri?.AbsolutePath}";
+
+        if (_responses.TryGetValue(endpoint, out var response))
         {
             return await response(request);
+        }
+
+        var prefix = _prefixResponses.Keys.FirstOrDefault(key => endpoint.StartsWith(key, StringComparison.Ordinal));
+
+        if (prefix != null)
+        {
+            return _prefixResponses[prefix](request);
         }
 
         return new HttpResponseMessage(HttpStatusCode.NotFound);

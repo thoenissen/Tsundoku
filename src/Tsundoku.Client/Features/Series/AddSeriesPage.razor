@@ -1,3 +1,136 @@
 @page "/series/new"
+@using Tsundoku.Client.Features.AniList
+@using Tsundoku.Shared.Features.Series
 
-<PlaceholderPage Title="@L["Pages.AddSeries"]" />
+<PageTitle>@L["Common.PageTitle", L["Pages.AddSeries"]]</PageTitle>
+
+<h1>@L["Pages.AddSeries"]</h1>
+
+@if (Connectivity.IsOnline == false)
+{
+    <p class="callout" role="status">@L["Common.OnlineOnly"]</p>
+}
+
+<fieldset class="fieldset" disabled="@(CanInteract == false)">
+    @if (_selected == null)
+    {
+        <form class="form" role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <div class="form__field">
+                <label for="add-series-query">@L["AddSeries.SearchLabel"]</label>
+                <input id="add-series-query" type="search" autocomplete="off" @bind="_query" />
+            </div>
+            <div class="form__actions">
+                <button type="submit" class="button button--primary">@L["AddSeries.Search"]</button>
+            </div>
+        </form>
+
+        @if (_isBusy)
+        {
+            <LoadingIndicator />
+        }
+        else
+        {
+            switch (_searchStatus)
+            {
+                case AniListSearchStatus.Succeeded when _results.Count == 0:
+                    <p role="status">@L["AddSeries.NoResults"]</p>
+                    break;
+
+                case AniListSearchStatus.Succeeded:
+                    <ul class="search-results">
+                        @foreach (var media in _results)
+                        {
+                            <li @key="media.Id">
+                                <button type="button" class="search-results__item" @onclick="() => Select(media)">
+                                    <AniListMediaSummary Media="media" />
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                    break;
+
+                case AniListSearchStatus.RateLimited:
+                    <p class="form__error" role="alert">@L["AddSeries.RateLimited"]</p>
+                    break;
+
+                case AniListSearchStatus.Failed:
+                    <p class="form__error" role="alert">@L["AddSeries.SearchFailed"]</p>
+                    break;
+            }
+        }
+    }
+    else
+    {
+        <section class="card">
+            <AniListMediaSummary Media="_selected" />
+            @if (_unconfirmedCommands == null)
+            {
+                <button type="button" id="add-series-choose-other" class="button" @onclick="ChooseOther">@L["AddSeries.ChooseOther"]</button>
+            }
+        </section>
+
+        @if (_problem == AddSeriesProblem.PartlyCreated)
+        {
+            <p class="form__error" role="alert">@L["AddSeries.PartlyCreated"]</p>
+            <p><a class="button button--primary" href="series/@_createdSeriesId">@L["AddSeries.OpenSeries"]</a></p>
+        }
+        else
+        {
+            <form class="form" @onsubmit="() => CreateAsync(true)" @onsubmit:preventDefault>
+                <fieldset id="add-series-values" class="fieldset form" disabled="@(_unconfirmedCommands != null)">
+                    <h2>@L["AddSeries.Edition"]</h2>
+                    <div class="form__field">
+                        <label for="add-series-name">@L["AddSeries.EditionName"]</label>
+                        <input id="add-series-name" type="text" autocomplete="off" required maxlength="@EditionLimits.NameLength" @bind="_input.Name" />
+                        <small class="form__hint">@L["AddSeries.EditionNameHint"]</small>
+                        @if (_isValidated && _input.IsNameValid == false)
+                        {
+                            <p class="form__error" role="alert">@L["AddSeries.EditionNameInvalid", EditionLimits.NameLength]</p>
+                        }
+                    </div>
+                    <div class="form__field">
+                        <label for="add-series-language">@L["AddSeries.Language"]</label>
+                        <select id="add-series-language" @bind="_input.Language">
+                            @foreach (var language in Enum.GetValues<EditionLanguage>())
+                            {
+                                <option value="@language">@L[$"EditionLanguage.{language}"]</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form__field">
+                        <label for="add-series-publisher">@L["AddSeries.Publisher"]</label>
+                        <input id="add-series-publisher" type="text" autocomplete="off" maxlength="@EditionLimits.PublisherLength" @bind="_input.Publisher" />
+                        @if (_isValidated && _input.IsPublisherValid == false)
+                        {
+                            <p class="form__error" role="alert">@L["AddSeries.PublisherInvalid", EditionLimits.PublisherLength]</p>
+                        }
+                    </div>
+                    <label class="form__checkbox">
+                        <input id="add-series-special-edition" type="checkbox" @bind="_input.IsSpecialEdition" />
+                        <span>@L["AddSeries.SpecialEdition"]</span>
+                    </label>
+                    <div class="form__field">
+                        <label for="add-series-volume-count">@L["AddSeries.VolumeCount"]</label>
+                        <input id="add-series-volume-count" type="number" inputmode="numeric" min="0" max="@AddSeriesInput.MaxVolumeCount" step="1" @bind="_input.VolumeCount" />
+                        <small class="form__hint">@L["AddSeries.VolumeCountHint"]</small>
+                        @if (_isValidated && _input.IsVolumeCountValid == false)
+                        {
+                            <p class="form__error" role="alert">@L["AddSeries.VolumeCountInvalid", AddSeriesInput.MaxVolumeCount]</p>
+                        }
+                    </div>
+                </fieldset>
+                @if (ProblemText != null)
+                {
+                    <p id="add-series-problem" class="form__error" role="alert">@ProblemText</p>
+                }
+                <div class="form__actions">
+                    @if (_problem == AddSeriesProblem.CoverUnavailable)
+                    {
+                        <button type="button" id="add-series-without-cover" class="button" @onclick="() => CreateAsync(false)">@L["AddSeries.CreateWithoutCover"]</button>
+                    }
+                    <button type="submit" class="button button--primary">@SubmitText</button>
+                </div>
+            </form>
+        }
+    }
+</fieldset>

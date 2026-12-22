@@ -4,6 +4,8 @@ using System.Resources;
 using System.Text.RegularExpressions;
 
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.AniList;
+using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Setup;
 using Tsundoku.Shared.Localization;
 
@@ -65,6 +67,34 @@ public sealed partial class SharedResourcesTests
         var english = LoadTexts(CultureInfo.InvariantCulture);
         var missing = Enum.GetValues<SetupError>()
                           .Select(error => $"Setup.Error.{error}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every format of a search result has a text, which is resolved by the name of the format
+    /// </summary>
+    [Fact]
+    public void EveryAniListFormatHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<AniListMediaFormat>()
+                          .Select(format => $"AniList.Format.{format}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every language of an edition has a text, which is resolved by the name of the language
+    /// </summary>
+    [Fact]
+    public void EveryEditionLanguageHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<EditionLanguage>()
+                          .Select(language => $"EditionLanguage.{language}")
                           .Where(key => english.ContainsKey(key) == false);
 
         Assert.Empty(missing);
