@@ -22,8 +22,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- No page can edit or delete a series, although both commands exist (`01-planner.md`): undecided
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waits for the maintainer's answers to the three open questions of `01-planner.md` (volume selection, adding several volumes, place of the edition forms); then the planner folds them into a new plan handover.
