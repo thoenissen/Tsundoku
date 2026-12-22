@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216171310_AddSystemSettingKeyCaseInsensitiveIndex";
+    public override string LastMigrationId => "20261222180647_AddCollectionEntities";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -112,6 +112,211 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("app_users");
             });
 
+        modelBuilder.Entity("Tsundoku.Data.Entities.CoverImage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("content_type");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("data");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Source")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("source");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_cover_images");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_cover_images_change_sequence");
+
+                b.ToTable("cover_images");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.Edition", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<bool>("IsSpecialEdition")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_special_edition");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("language");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Publisher")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("publisher");
+
+                b.Property<Guid>("SeriesId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("series_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_editions");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_editions_change_sequence");
+
+                b.HasIndex("SeriesId")
+                    .HasDatabaseName("ix_editions_series_id");
+
+                b.ToTable("editions");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.Series", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AniListMediaId")
+                    .HasColumnType("integer")
+                    .HasColumnName("ani_list_media_id");
+
+                b.Property<int?>("AniListVolumeCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("ani_list_volume_count");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<Guid?>("CoverImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cover_image_id");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("PublicationStatus")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("publication_status");
+
+                b.Property<string>("TitleEnglish")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title_english");
+
+                b.Property<string>("TitleNative")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title_native");
+
+                b.Property<string>("TitleRomaji")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title_romaji");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("type");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_series");
+
+                b.HasIndex("AniListMediaId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_series_ani_list_media_id")
+                    .HasFilter("NOT is_deleted");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_series_change_sequence");
+
+                b.HasIndex("CoverImageId")
+                    .HasDatabaseName("ix_series_cover_image_id");
+
+                b.ToTable("series");
+            });
+
         modelBuilder.Entity("Tsundoku.Data.Entities.SystemSetting", b =>
             {
                 b.Property<string>("Key")
@@ -132,6 +337,131 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_system_settings");
 
                 b.ToTable("system_settings");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.Volume", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<Guid?>("CoverImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cover_image_id");
+
+                b.Property<Guid>("EditionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("edition_id");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Isbn")
+                    .HasMaxLength(13)
+                    .HasColumnType("character varying(13)")
+                    .HasColumnName("isbn");
+
+                b.Property<string>("Label")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("label");
+
+                b.Property<decimal?>("ListPrice")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)")
+                    .HasColumnName("list_price");
+
+                b.Property<decimal>("Number")
+                    .HasColumnType("numeric")
+                    .HasColumnName("number");
+
+                b.Property<DateTimeOffset?>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("received_at");
+
+                b.Property<DateOnly?>("ReleaseDate")
+                    .HasColumnType("date")
+                    .HasColumnName("release_date");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_volumes");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_volumes_change_sequence");
+
+                b.HasIndex("CoverImageId")
+                    .HasDatabaseName("ix_volumes_cover_image_id");
+
+                b.HasIndex("EditionId")
+                    .HasDatabaseName("ix_volumes_edition_id");
+
+                b.HasIndex("Isbn")
+                    .IsUnique()
+                    .HasDatabaseName("ix_volumes_isbn")
+                    .HasFilter("isbn IS NOT NULL AND NOT is_deleted");
+
+                b.ToTable("volumes");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.Edition", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.Series", null)
+                    .WithMany()
+                    .HasForeignKey("SeriesId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_editions_series_series_id");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.Series", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.CoverImage", null)
+                    .WithMany()
+                    .HasForeignKey("CoverImageId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .HasConstraintName("fk_series_cover_images_cover_image_id");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.Volume", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.CoverImage", null)
+                    .WithMany()
+                    .HasForeignKey("CoverImageId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .HasConstraintName("fk_volumes_cover_images_cover_image_id");
+
+                b.HasOne("Tsundoku.Data.Entities.Edition", null)
+                    .WithMany()
+                    .HasForeignKey("EditionId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_volumes_editions_edition_id");
             });
 #pragma warning restore 612, 618
     }
