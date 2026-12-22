@@ -1,0 +1,54 @@
+using Tsundoku.Shared.Features.Series;
+using Tsundoku.Shared.Features.Volumes;
+
+namespace Tsundoku.Client.Features.Sync;
+
+/// <summary>
+/// Entities of the collection by their identifier, including deleted ones
+/// </summary>
+public sealed class CollectionState
+{
+    #region Constructor
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CollectionState"/> class without entities
+    /// </summary>
+    public CollectionState()
+    {
+        Series = [];
+        Editions = [];
+        Volumes = [];
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CollectionState"/> class with the entities of another state
+    /// </summary>
+    /// <param name="source">State to copy</param>
+    public CollectionState(CollectionState source)
+    {
+        Series = new Dictionary<Guid, SeriesDto>(source.Series);
+        Editions = new Dictionary<Guid, EditionDto>(source.Editions);
+        Volumes = new Dictionary<Guid, VolumeDto>(source.Volumes);
+    }
+
+    #endregion // Constructor
+
+    #region Properties
+
+    /// <summary>
+    /// Series
+    /// </summary>
+    public Dictionary<Guid, SeriesDto> Series { get; }
+
+    /// <summary>
+    /// Editions
+    /// </summary>
+    public Dictionary<Guid, EditionDto> Editions { get; }
+
+    /// <summary>
+    /// Volumes
+    /// </summary>
+    public Dictionary<Guid, VolumeDto> Volumes { get; }
+
+    #endregion // Properties
+}

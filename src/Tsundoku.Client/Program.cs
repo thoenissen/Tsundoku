@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Tsundoku.Client;
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.Setup;
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Http;
 using Tsundoku.Client.Infrastructure.Localization;
 
@@ -32,6 +33,11 @@ builder.Services.AddScoped(services => new HttpClient(new UnauthorizedRedirectHa
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
 builder.Services.AddScoped<SetupClient>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<SyncClient>();
+builder.Services.AddScoped<CollectionStore>();
+builder.Services.AddScoped<SyncService>();
+builder.Services.AddScoped<CommandDispatcher>();
 builder.Services.AddSingleton<CultureService>();
 
 var host = builder.Build();

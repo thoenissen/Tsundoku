@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Features.Account;
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Localization;
 
 namespace Tsundoku.Client.Layout;
@@ -24,6 +25,12 @@ public partial class MainLayout
     [Inject]
     public required CultureService CultureService { get; set; }
 
+    /// <summary>
+    /// Loads the collection of the signed-in user into the client
+    /// </summary>
+    [Inject]
+    public required SyncService SyncService { get; set; }
+
     #endregion // Properties
 
     #region ComponentBase
@@ -36,6 +43,7 @@ public partial class MainLayout
         if (result.User != null)
         {
             await CultureService.SynchronizeAsync(result.User.Culture);
+            await SyncService.PullAsync();
         }
     }
 

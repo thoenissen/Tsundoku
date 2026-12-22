@@ -1,0 +1,183 @@
+using Tsundoku.Client.Features.Sync;
+using Tsundoku.Shared.Features.Sync;
+using Tsundoku.Shared.Features.Volumes;
+
+namespace Tsundoku.Client.Tests.Features.Sync;
+
+/// <summary>
+/// Tests the store pages read from
+/// </summary>
+public sealed class CollectionStoreTests
+{
+    #region Fields
+
+    /// <summary>
+    /// Store under test
+    /// </summary>
+    private readonly CollectionStore _store = new();
+
+    #endregion // Fields
+
+    #region Methods
+
+    /// <summary>
+    /// The store is empty and not loaded until the first changes arrive, which can be empty as well
+    /// </summary>
+    [Fact]
+    public void StoreIsLoadedByFirstChanges()
+    {
+        Assert.False(_store.IsLoaded);
+        Assert.Empty(_store.GetSeries());
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+
+        Assert.True(_store.IsLoaded);
+        Assert.Empty(_store.GetSeries());
+    }
+
+    /// <summary>
+    /// Changes add new entities, replace known ones and move the cursor
+    /// </summary>
+    [Fact]
+    public void ChangesAddAndReplaceEntities()
+    {
+        var series = SyncTestData.CreateSeries();
+        var otherSeries = SyncTestData.CreateSeries(2);
+        var edition = SyncTestData.CreateEdition(series);
+        var volume = SyncTestData.CreateVolume(edition);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(4, series, otherSeries, edition, volume), []);
+
+        Assert.Equal(4, _store.Cursor);
+        Assert.Equal([series, otherSeries], _store.GetSeries().OrderBy(entry => entry.AniListMediaId));
+        Assert.Equal([edition], _store.GetEditions(series.Id));
+        Assert.Empty(_store.GetEditions(otherSeries.Id));
+        Assert.Equal([volume], _store.GetVolumes(edition.Id));
+
+        var changedSeries = series with
+                                   {
+                                       Version = 2,
+                                       TitleRomaji = "Changed"
+                                   };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, changedSeries), []);
+
+        Assert.Equal(5, _store.Cursor);
+        Assert.Equal(changedSeries, _store.FindSeries(series.Id));
+        Assert.Equal(edition, _store.FindEdition(edition.Id));
+        Assert.Equal(volume, _store.FindVolume(volume.Id));
+    }
+
+    /// <summary>
+    /// Deleted entities are neither listed nor found
+    /// </summary>
+    [Fact]
+    public void DeletedEntitiesAreHidden()
+    {
+        var series = SyncTestData.CreateSeries();
+        var edition = SyncTestData.CreateEdition(series);
+        var volume = SyncTestData.CreateVolume(edition);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(3, series, edition, volume), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(6,
+                                                       series with
+                                                              {
+                                                                  IsDeleted = true
+                                                              },
+                                                       edition with
+                                                               {
+                                                                   IsDeleted = true
+                                                               },
+                                                       volume with
+                                                              {
+                                                                  IsDeleted = true
+                                                              }),
+                            []);
+
+        Assert.Empty(_store.GetSeries());
+        Assert.Empty(_store.GetEditions(series.Id));
+        Assert.Empty(_store.GetVolumes(edition.Id));
+        Assert.Null(_store.FindSeries(series.Id));
+        Assert.Null(_store.FindEdition(edition.Id));
+        Assert.Null(_store.FindVolume(volume.Id));
+    }
+
+    /// <summary>
+    /// Volumes are ordered by their number, not by their text
+    /// </summary>
+    [Fact]
+    public void VolumesAreOrderedByNumber()
+    {
+        var edition = SyncTestData.CreateEdition(SyncTestData.CreateSeries());
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(4,
+                                                       SyncTestData.CreateVolume(edition, 10),
+                                                       SyncTestData.CreateVolume(edition, 2.5m),
+                                                       SyncTestData.CreateVolume(edition),
+                                                       SyncTestData.CreateVolume(edition, 2)),
+                            []);
+
+        Assert.Equal([1m, 2m, 2.5m, 10m], _store.GetVolumes(edition.Id).Select(volume => volume.Number));
+    }
+
+    /// <summary>
+    /// Pages are notified after the new state is visible, for changes of the server as well as for pending commands
+    /// </summary>
+    [Fact]
+    public void ChangedIsRaisedAfterEveryChange()
+    {
+        var volume = SyncTestData.CreateVolume(SyncTestData.CreateEdition(SyncTestData.CreateSeries()));
+        var observed = new List<VolumeStatus?>();
+
+        _store.Changed += () => observed.Add(_store.FindVolume(volume.Id)?.Status);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, volume), []);
+
+        var pending = _store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch);
+
+        _store.Discard(pending);
+
+        Assert.Equal([VolumeStatus.NotOwned, VolumeStatus.Ordered, VolumeStatus.NotOwned], observed);
+    }
+
+    /// <summary>
+    /// Changes of the server replace acknowledged commands, whereas commands without a result stay on top of them
+    /// </summary>
+    [Fact]
+    public void ChangesReplaceAcknowledgedCommandsOnly()
+    {
+        var edition = SyncTestData.CreateEdition(SyncTestData.CreateSeries());
+        var acknowledged = SyncTestData.CreateVolume(edition);
+        var unanswered = SyncTestData.CreateVolume(edition, 2);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(2, acknowledged, unanswered), []);
+
+        var command = SyncTestData.CreateStatusCommand(acknowledged, VolumeStatus.Ordered);
+        var pending = _store.AddPending([command], DateTimeOffset.UnixEpoch);
+
+        _store.AddPending([SyncTestData.CreateStatusCommand(unanswered, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch);
+        _store.Complete(pending,
+                        [
+                            new SyncCommandResult
+                            {
+                                CommandId = command.CommandId,
+                                Status = SyncCommandStatus.Applied
+                            }
+                        ]);
+
+        Assert.Equal(VolumeStatus.Ordered, _store.FindVolume(acknowledged.Id)?.Status);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(4,
+                                                       acknowledged with
+                                                                    {
+                                                                        Version = 3,
+                                                                        Status = VolumeStatus.Wishlist
+                                                                    }),
+                            []);
+
+        Assert.Equal(VolumeStatus.Wishlist, _store.FindVolume(acknowledged.Id)?.Status);
+        Assert.Equal(VolumeStatus.Ordered, _store.FindVolume(unanswered.Id)?.Status);
+    }
+
+    #endregion // Methods
+}

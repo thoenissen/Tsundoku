@@ -1,9 +1,12 @@
 using System.Net;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Localization;
 using Tsundoku.Client.Layout;
+using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Account;
 
@@ -14,6 +17,15 @@ namespace Tsundoku.Client.Tests.Layout;
 /// </summary>
 public sealed class MainLayoutTests : ClientTestContext
 {
+    #region Constants
+
+    /// <summary>
+    /// Path of the change feed
+    /// </summary>
+    private const string ChangesPath = "/api/sync/changes";
+
+    #endregion // Constants
+
     #region Constructor
 
     /// <summary>
@@ -88,6 +100,55 @@ public sealed class MainLayoutTests : ClientTestContext
 
         Assert.Empty(Navigation.History);
         JSInterop.VerifyNotInvoke("localStorage.setItem");
+    }
+
+    /// <summary>
+    /// The layout loads the collection of a signed-in user once
+    /// </summary>
+    [Fact]
+    public void CollectionIsLoadedOnce()
+    {
+        var series = SyncTestData.CreateSeries();
+
+        StubUser("en");
+        Server.Respond(HttpMethod.Get, ChangesPath, HttpStatusCode.OK, SyncTestData.CreateChanges(1, series));
+
+        var cut = RenderLayout();
+        var store = Services.GetRequiredService<CollectionStore>();
+
+        cut.WaitForAssertion(() => Assert.Equal([series], store.GetSeries()));
+
+        Assert.Single(Server.Requests, request => request.Path == ChangesPath);
+    }
+
+    /// <summary>
+    /// Without a signed-in user the collection is not requested
+    /// </summary>
+    [Fact]
+    public void CollectionIsNotLoadedWithoutUser()
+    {
+        Server.Respond(HttpMethod.Get, "/api/account/me", HttpStatusCode.Unauthorized);
+
+        RenderLayout();
+
+        Assert.DoesNotContain(Server.Requests, request => request.Path == ChangesPath);
+    }
+
+    /// <summary>
+    /// The layout is rendered even if the collection cannot be loaded
+    /// </summary>
+    [Fact]
+    public void FailedLoadKeepsLayout()
+    {
+        StubUser("en");
+        Server.Fail(HttpMethod.Get, ChangesPath);
+
+        var cut = RenderLayout();
+
+        cut.WaitForAssertion(() => Assert.Contains(Server.Requests, request => request.Path == ChangesPath));
+
+        Assert.Contains("Page content", cut.Markup, StringComparison.Ordinal);
+        Assert.False(Services.GetRequiredService<CollectionStore>().IsLoaded);
     }
 
     /// <summary>
