@@ -19,4 +19,4 @@ Facts: `postgres:19` and `19.0` are published on Docker Hub. `git grep` finds `p
 None yet.
 
 ## Next step
-The implementer makes the change and writes `01-implementer.md`; then the reviewer writes `02-reviewer.md`.
+The reviewer writes `02-reviewer.md`. Afterwards: ask the maintainer whether `keycloak-db` in `docs/keycloak.md` stays on 19 (outside Keycloak's supported list) or uses 17, and update the description of pull request #71.
