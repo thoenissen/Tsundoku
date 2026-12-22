@@ -20,8 +20,8 @@ _None._
 
 ## Follow-up candidates
 
-_None._
+- Nothing removes unreferenced cover images or the image data of soft-deleted ones, so both stay in the database and in backups (`01-planner.md`). Undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waits for the maintainer's answers to Q1 (anti-CSRF header on cover GET requests) and Q2 (allowed types and size limit) of `01-planner.md`; then the planner folds them into `02-planner.md`.
