@@ -22,7 +22,7 @@ public static class CoverExtensions
     #region Methods
 
     /// <summary>
-    /// Registers the services storing and downloading cover images
+    /// Registers the services storing, downloading and caching cover images
     /// </summary>
     /// <param name="services">Service collection</param>
     /// <returns>The service collection</returns>
@@ -31,6 +31,7 @@ public static class CoverExtensions
     /// </remarks>
     public static IServiceCollection AddTsundokuCovers(this IServiceCollection services)
     {
+        services.AddSingleton(_ => new CoverImageCache(CoverImageCache.DefaultSizeLimit));
         services.AddScoped<CoverImageService>();
         services.AddHttpClient<CoverImageDownloader>(client =>
                                                      {

@@ -1,7 +1,7 @@
 namespace Tsundoku.Server.Features.Covers;
 
 /// <summary>
-/// Downloads cover images
+/// Downloads cover images through the <see cref="CoverImageCache"/>
 /// </summary>
 /// <remarks>
 /// The URLs must come from the providers the server itself queries, never from a client. Otherwise a client could let the
@@ -17,6 +17,11 @@ public sealed class CoverImageDownloader
     private readonly HttpClient _client;
 
     /// <summary>
+    /// Cache of the downloaded images
+    /// </summary>
+    private readonly CoverImageCache _cache;
+
+    /// <summary>
     /// Logger of the downloader
     /// </summary>
     private readonly ILogger<CoverImageDownloader> _logger;
@@ -29,10 +34,12 @@ public sealed class CoverImageDownloader
     /// Initializes a new instance of the <see cref="CoverImageDownloader"/> class
     /// </summary>
     /// <param name="client">HTTP client</param>
+    /// <param name="cache">Cache of the downloaded images</param>
     /// <param name="logger">Logger of the downloader</param>
-    public CoverImageDownloader(HttpClient client, ILogger<CoverImageDownloader> logger)
+    public CoverImageDownloader(HttpClient client, CoverImageCache cache, ILogger<CoverImageDownloader> logger)
     {
         _client = client;
+        _cache = cache;
         _logger = logger;
     }
 
@@ -41,14 +48,14 @@ public sealed class CoverImageDownloader
     #region Methods
 
     /// <summary>
-    /// Downloads and validates an image
+    /// Gets an image from the cache or downloads and validates it
     /// </summary>
     /// <param name="url">Absolute <c>https</c> URL of the image</param>
-    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <param name="cancellationToken">Token to stop waiting; a running download continues, because other callers can wait for it as well</param>
     /// <returns>The image</returns>
     /// <exception cref="ArgumentException">The URL is relative or does not use <c>https</c></exception>
     /// <exception cref="CoverImageException">The download failed, or the response is no valid cover image</exception>
-    public async Task<CoverImageContent> DownloadAsync(Uri url, CancellationToken cancellationToken)
+    public Task<CoverImageContent> DownloadAsync(Uri url, CancellationToken cancellationToken)
     {
         if (url.IsAbsoluteUri == false
             || url.Scheme != Uri.UriSchemeHttps)
@@ -56,9 +63,20 @@ public sealed class CoverImageDownloader
             throw new ArgumentException("The URL has to be absolute and use https.", nameof(url));
         }
 
+        return _cache.GetOrDownloadAsync(url, () => RequestAndLogAsync(url), cancellationToken);
+    }
+
+    /// <summary>
+    /// Requests and validates an image and logs a failure
+    /// </summary>
+    /// <param name="url">URL of the image</param>
+    /// <returns>The image</returns>
+    /// <exception cref="CoverImageException">The download failed, or the response is no valid cover image</exception>
+    private async Task<CoverImageContent> RequestAndLogAsync(Uri url)
+    {
         try
         {
-            return await RequestAsync(url, cancellationToken);
+            return await RequestAsync(url);
         }
         catch (CoverImageException exception)
         {
@@ -72,14 +90,13 @@ public sealed class CoverImageDownloader
     /// Requests and validates an image
     /// </summary>
     /// <param name="url">URL of the image</param>
-    /// <param name="cancellationToken">Token of the caller, whose cancellation is not a failed download</param>
     /// <returns>The image</returns>
     /// <exception cref="CoverImageException">The download failed, or the response is no valid cover image</exception>
-    private async Task<CoverImageContent> RequestAsync(Uri url, CancellationToken cancellationToken)
+    private async Task<CoverImageContent> RequestAsync(Uri url)
     {
         try
         {
-            using (var response = await _client.GetAsync(url, cancellationToken))
+            using (var response = await _client.GetAsync(url))
             {
                 if (response.IsSuccessStatusCode == false)
                 {
@@ -87,7 +104,7 @@ public sealed class CoverImageDownloader
                 }
 
                 return CoverImageContent.Create(response.Content.Headers.ContentType?.MediaType,
-                                                await response.Content.ReadAsByteArrayAsync(cancellationToken));
+                                                await response.Content.ReadAsByteArrayAsync());
             }
         }
         catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
@@ -98,7 +115,7 @@ public sealed class CoverImageDownloader
         {
             throw new CoverImageException(CoverImageError.DownloadFailed, "The request failed.", exception);
         }
-        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested == false)
+        catch (OperationCanceledException exception)
         {
             throw new CoverImageException(CoverImageError.DownloadFailed, "The request timed out.", exception);
         }

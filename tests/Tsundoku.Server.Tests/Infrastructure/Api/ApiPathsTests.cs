@@ -23,6 +23,9 @@ public sealed class ApiPathsTests
     [InlineData("GET", "/api/covers", false)]
     [InlineData("GET", "/api/covers/", false)]
     [InlineData("GET", "/api/coversx/1", false)]
+    [InlineData("GET", "/api/anilist/covers/large/a.jpg", true)]
+    [InlineData("PUT", "/api/anilist/covers/large/a.jpg", false)]
+    [InlineData("GET", "/api/anilist/search", false)]
     [InlineData("GET", "/api/account/me", false)]
     public void CoverImageRequestIsRecognized(string method, string path, bool expected)
     {

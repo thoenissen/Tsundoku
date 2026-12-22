@@ -17,6 +17,11 @@ public static class ApiPaths
     /// </summary>
     public const string Covers = Prefix + "/covers";
 
+    /// <summary>
+    /// Path of the covers of AniList search results
+    /// </summary>
+    public const string AniListCovers = Prefix + "/anilist/covers";
+
     #endregion // Constants
 
     #region Methods
@@ -35,11 +40,12 @@ public static class ApiPaths
     /// Checks whether a request reads a cover image, which browsers do through an <c>img</c> element
     /// </summary>
     /// <param name="request">Request</param>
-    /// <returns><see langword="true"/> if it is a <c>GET</c> request below <see cref="Covers"/></returns>
+    /// <returns><see langword="true"/> if it is a <c>GET</c> request below <see cref="Covers"/> or <see cref="AniListCovers"/></returns>
     public static bool IsCoverImageRequest(HttpRequest request)
     {
         return HttpMethods.IsGet(request.Method)
-               && IsBelow(request.Path, Covers);
+               && (IsBelow(request.Path, Covers)
+                   || IsBelow(request.Path, AniListCovers));
     }
 
     /// <summary>
