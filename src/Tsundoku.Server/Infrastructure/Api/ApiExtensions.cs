@@ -2,6 +2,7 @@ using Tsundoku.Server.Features.Account;
 using Tsundoku.Server.Features.AniList;
 using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Features.Setup;
+using Tsundoku.Server.Features.Sync;
 
 namespace Tsundoku.Server.Infrastructure.Api;
 
@@ -40,6 +41,7 @@ public static class ApiExtensions
         api.MapAccountApiEndpoints();
         api.MapAniListEndpoints();
         api.MapCoverEndpoints();
+        api.MapSyncEndpoints();
 
         api.Map("{**path}", () => Results.NotFound())
            .AllowAnonymous();

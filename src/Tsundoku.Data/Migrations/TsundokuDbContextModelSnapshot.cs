@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222180647_AddCollectionEntities";
+    public override string LastMigrationId => "20261222193550_AddCommandLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -110,6 +110,22 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_app_users_keycloak_subject");
 
                 b.ToTable("app_users");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.CommandLog", b =>
+            {
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("command_id");
+
+                b.Property<DateTimeOffset>("AppliedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("applied_at");
+
+                b.HasKey("CommandId")
+                    .HasName("pk_command_logs");
+
+                b.ToTable("command_logs");
             });
 
         modelBuilder.Entity("Tsundoku.Data.Entities.CoverImage", b =>

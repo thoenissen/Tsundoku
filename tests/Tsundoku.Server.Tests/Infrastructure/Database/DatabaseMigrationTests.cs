@@ -90,6 +90,7 @@ public sealed class DatabaseMigrationTests : IClassFixture<PostgreSqlFixture>
                 Assert.All(modeled, name => Assert.Contains(name, created));
 
                 string[] collection = [
+                                          "command_logs:pk_command_logs",
                                           "cover_images:pk_cover_images",
                                           "cover_images:ix_cover_images_change_sequence",
                                           "series:pk_series",

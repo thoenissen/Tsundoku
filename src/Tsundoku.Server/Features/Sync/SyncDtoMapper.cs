@@ -1,0 +1,84 @@
+using Tsundoku.Data.Entities;
+using Tsundoku.Shared.Features.Series;
+using Tsundoku.Shared.Features.Volumes;
+
+using SeriesEntity = Tsundoku.Data.Entities.Series;
+
+namespace Tsundoku.Server.Features.Sync;
+
+/// <summary>
+/// Maps synchronized entities to the DTOs of the change feed
+/// </summary>
+public static class SyncDtoMapper
+{
+    #region Methods
+
+    /// <summary>
+    /// Maps a series
+    /// </summary>
+    /// <param name="series">Series</param>
+    /// <returns>The DTO</returns>
+    public static SeriesDto ToDto(SeriesEntity series)
+    {
+        return new SeriesDto
+               {
+                   Id = series.Id,
+                   Version = series.Version,
+                   IsDeleted = series.IsDeleted,
+                   AniListMediaId = series.AniListMediaId,
+                   Type = series.Type,
+                   TitleRomaji = series.TitleRomaji,
+                   TitleEnglish = series.TitleEnglish,
+                   TitleNative = series.TitleNative,
+                   CoverImageId = series.CoverImageId,
+                   AniListVolumeCount = series.AniListVolumeCount,
+                   PublicationStatus = series.PublicationStatus
+               };
+    }
+
+    /// <summary>
+    /// Maps an edition
+    /// </summary>
+    /// <param name="edition">Edition</param>
+    /// <returns>The DTO</returns>
+    public static EditionDto ToDto(Edition edition)
+    {
+        return new EditionDto
+               {
+                   Id = edition.Id,
+                   Version = edition.Version,
+                   IsDeleted = edition.IsDeleted,
+                   SeriesId = edition.SeriesId,
+                   Name = edition.Name,
+                   Language = edition.Language,
+                   Publisher = edition.Publisher,
+                   IsSpecialEdition = edition.IsSpecialEdition
+               };
+    }
+
+    /// <summary>
+    /// Maps a volume
+    /// </summary>
+    /// <param name="volume">Volume</param>
+    /// <returns>The DTO</returns>
+    public static VolumeDto ToDto(Volume volume)
+    {
+        return new VolumeDto
+               {
+                   Id = volume.Id,
+                   Version = volume.Version,
+                   IsDeleted = volume.IsDeleted,
+                   EditionId = volume.EditionId,
+                   Number = volume.Number,
+                   Label = volume.Label,
+                   Isbn = volume.Isbn,
+                   ReleaseDate = volume.ReleaseDate,
+                   ListPrice = volume.ListPrice,
+                   CoverImageId = volume.CoverImageId,
+                   Status = volume.Status,
+                   ReceivedAt = volume.ReceivedAt
+               };
+    }
+
+    #endregion // Methods
+}

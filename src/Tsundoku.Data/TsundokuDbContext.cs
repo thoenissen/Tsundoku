@@ -74,6 +74,11 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     /// </summary>
     public DbSet<CoverImage> CoverImages => Set<CoverImage>();
 
+    /// <summary>
+    /// Commands that have already been applied
+    /// </summary>
+    public DbSet<CommandLog> CommandLogs => Set<CommandLog>();
+
     #endregion // Properties
 
     #region Methods

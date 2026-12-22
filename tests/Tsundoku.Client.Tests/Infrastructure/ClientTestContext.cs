@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.Setup;
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Http;
 using Tsundoku.Client.Infrastructure.Localization;
 
@@ -37,6 +38,11 @@ public abstract class ClientTestContext : BunitContext
                                           });
         Services.AddScoped<AccountService>();
         Services.AddScoped<SetupClient>();
+        Services.AddSingleton(TimeProvider.System);
+        Services.AddScoped<SyncClient>();
+        Services.AddScoped<CollectionStore>();
+        Services.AddScoped<SyncService>();
+        Services.AddScoped<CommandDispatcher>();
         Services.AddSingleton<CultureService>();
     }
 
