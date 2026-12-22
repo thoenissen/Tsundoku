@@ -20,11 +20,13 @@ Verdict: running
 | Issues are read with `gh api repos/thoenissen/tsundoku/issues/<N>` and `.../comments` | `gh issue view` needs GraphQL, which this environment refuses | Session setup |
 | Finding 1 of `03-plan-reviewer.md` is accepted: the plan follows section 6.1 of the concept, so an uploaded cover can be created with a client-generated ID | Keeps the concept as it is; a server-assigned ID would be a deviation only the maintainer can approve | `03-plan-reviewer.md` |
 | Notes 2 to 5 of `03-plan-reviewer.md` are routed with the revision | A revision is needed anyway and the notes are small | `03-plan-reviewer.md` |
+| Notes 6 and 7 of `05-plan-reviewer.md` are part of the implementation | Small, internal, and the reviewer proposes them for this run; no plan revision needed | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
 - Nothing removes unreferenced cover images or the image data of soft-deleted ones, so both stay in the database and in backups (`01-planner.md`). A cleanup must respect that an uploaded cover stays unassigned until its command arrives (`04-planner.md`). Undecided.
+- For #39: what the outbox does with a command whose cover upload is finally refused (409, 413 or 415); the cover columns of series and volumes are foreign keys, so the command could not be saved (`05-plan-reviewer.md`). Undecided.
 
 ## Next step
 
-First plan revision: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+Implementer implements `04-planner.md` and writes `06-implementer.md`.
