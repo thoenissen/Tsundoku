@@ -17,12 +17,14 @@ Verdict: running
 | GitHub is accessed with `gh api repos/thoenissen/tsundoku/issues/<N>` (and `/comments`) instead of `gh issue view` | The session's GitHub access serves REST only | Session environment |
 | Notes #2 to #5 of the plan review are part of the first plan revision | Small gaps in tests and documentation that are cheap to close in the same revision | `03-plan-reviewer.md` |
 | Notes #7 and #8 of the second plan review go to the implementer; no further plan revision | Both are details of wording and test setup that the implementer reads in the review | `05-plan-reviewer.md` |
+| The implementer's deviations are accepted | They are internal and change no behavior a user sees | `06-implementer.md` |
 
 ## Follow-up candidates
 
 - For #19: the Content Security Policy blocks AniList cover images in search results (`01-planner.md`). Undecided.
 - For #19: adult titles can appear in the search results, because the query in the issue and the concept has no filter (`03-plan-reviewer.md`, note #6). Undecided.
+- Live 429 responses of AniList carry `X-RateLimit-Reset`; it could shorten the wait when `Retry-After` is missing (`06-implementer.md`). Undecided.
 
 ## Next step
 
-The implementer implements `04-planner.md` and writes `06-implementer.md`; then a reviewer writes `07-reviewer.md`.
+A reviewer reviews the pushed head and writes `07-reviewer.md`.
