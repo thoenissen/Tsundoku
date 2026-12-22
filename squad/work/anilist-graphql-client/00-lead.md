@@ -8,7 +8,7 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+- Asked, unanswered: may the server use the new package `Microsoft.Extensions.Http.Resilience` (option A), or is the pipeline written by hand (option B)? See `01-planner.md`, Open questions.
 
 ## Decisions
 
@@ -18,8 +18,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- For #19: the Content Security Policy blocks AniList cover images in search results (`01-planner.md`). Undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answer on the package. Then: the planner folds it into `02-planner.md`, and the plan reviewer runs on it.
