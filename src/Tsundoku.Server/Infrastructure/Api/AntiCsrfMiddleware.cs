@@ -3,11 +3,18 @@ using Tsundoku.Shared.Api;
 namespace Tsundoku.Server.Infrastructure.Api;
 
 /// <summary>
-/// Rejects API requests without the anti-CSRF header
+/// Rejects API requests without the anti-CSRF header, except those reading a cover image
 /// </summary>
 /// <remarks>
+/// <para>
 /// Browsers only send custom headers cross-origin after a successful CORS preflight. The server does not allow
 /// cross-origin requests, so a request carrying the header originates from the application itself.
+/// </para>
+/// <para>
+/// <c>GET</c> requests for cover images are exempt, because an <c>img</c> element cannot send the header. They change no stored
+/// data, the <c>SameSite=Strict</c> cookie keeps out other sites, and <c>Cross-Origin-Resource-Policy: same-origin</c> prevents
+/// other hosts of the same site from embedding the images.
+/// </para>
 /// </remarks>
 public sealed class AntiCsrfMiddleware
 {
@@ -43,6 +50,7 @@ public sealed class AntiCsrfMiddleware
     public Task InvokeAsync(HttpContext context)
     {
         if (ApiPaths.IsApiRequest(context.Request)
+            && ApiPaths.IsCoverImageRequest(context.Request) == false
             && string.Equals(context.Request.Headers[ApiHeaders.Csrf], ApiHeaders.CsrfValue, StringComparison.Ordinal) == false)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;

@@ -12,6 +12,11 @@ public static class ApiPaths
     /// </summary>
     public const string Prefix = "/api";
 
+    /// <summary>
+    /// Path of the stored cover images
+    /// </summary>
+    public const string Covers = Prefix + "/covers";
+
     #endregion // Constants
 
     #region Methods
@@ -24,6 +29,29 @@ public static class ApiPaths
     public static bool IsApiRequest(HttpRequest request)
     {
         return request.Path.StartsWithSegments(Prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Checks whether a request reads a cover image, which browsers do through an <c>img</c> element
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <returns><see langword="true"/> if it is a <c>GET</c> request below <see cref="Covers"/></returns>
+    public static bool IsCoverImageRequest(HttpRequest request)
+    {
+        return HttpMethods.IsGet(request.Method)
+               && IsBelow(request.Path, Covers);
+    }
+
+    /// <summary>
+    /// Checks whether a path is below another one
+    /// </summary>
+    /// <param name="path">Path</param>
+    /// <param name="parent">Parent path</param>
+    /// <returns><see langword="true"/> if the path has further segments after the parent path</returns>
+    private static bool IsBelow(PathString path, string parent)
+    {
+        return path.StartsWithSegments(parent, StringComparison.OrdinalIgnoreCase, out var remaining)
+               && remaining.Value?.Length > 1;
     }
 
     #endregion // Methods
