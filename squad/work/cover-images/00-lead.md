@@ -32,3 +32,5 @@ Verdict: running
 ## Next step
 
 `09-reviewer.md` passes. Waits for the maintainer's decision on both follow-up candidates; then section 7 (publish).
+
+Maintainer decision: both follow-ups become issues (cleanup: issue #74; refused uploads: issue #75). Next: publish.
