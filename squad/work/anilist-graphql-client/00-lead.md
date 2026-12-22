@@ -28,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-First repair round: a fresh implementer addresses `08-reviewer.md` and writes `09-implementer.md`; then a fresh reviewer writes `10-reviewer.md`.
+First repair round is implemented (`09-implementer.md`). A fresh reviewer writes `10-reviewer.md`.
