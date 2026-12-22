@@ -22,6 +22,7 @@ Verdict: running
 | Notes 2 to 5 of `03-plan-reviewer.md` are routed with the revision | A revision is needed anyway and the notes are small | `03-plan-reviewer.md` |
 | Notes 6 and 7 of `05-plan-reviewer.md` are part of the implementation | Small, internal, and the reviewer proposes them for this run; no plan revision needed | `05-plan-reviewer.md` |
 | The extra helper `CoverEndpoints.RestrictToSameOrigin` is accepted | Internal; shares one header between both cover endpoints | `06-implementer.md` |
+| Findings 8 and 9 and note 10 of `07-reviewer.md` go into the first repair round | All in scope; the note is small and in the same files | `07-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -30,4 +31,4 @@ Verdict: running
 
 ## Next step
 
-Reviewer reviews the branch head and writes `07-reviewer.md`.
+First repair round: a fresh implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
