@@ -37,4 +37,4 @@ The four open questions of `01-planner.md`, all answered with option A:
 
 ## Next step
 
-A fresh reviewer reviews the implementation and writes `07-reviewer.md`.
+Repair round 1 of 3: the implementer resolves finding 1 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
