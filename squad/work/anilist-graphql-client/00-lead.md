@@ -8,7 +8,7 @@ Verdict: running
 
 ## Maintainer answers
 
-- Asked, unanswered: may the server use the new package `Microsoft.Extensions.Http.Resilience` (option A), or is the pipeline written by hand (option B)? See `01-planner.md`, Open questions.
+- May the server use the new package `Microsoft.Extensions.Http.Resilience`? Yes, use the package (option A of `01-planner.md`).
 
 ## Decisions
 
@@ -22,4 +22,4 @@ Verdict: running
 
 ## Next step
 
-Waiting for the maintainer's answer on the package. Then: the planner folds it into `02-planner.md`, and the plan reviewer runs on it.
+The planner folds the answer into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
