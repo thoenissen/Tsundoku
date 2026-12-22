@@ -111,7 +111,8 @@
                     </label>
                     <div class="form__field">
                         <label for="add-series-volume-count">@L["AddSeries.VolumeCount"]</label>
-                        <input id="add-series-volume-count" type="number" inputmode="numeric" min="0" max="@AddSeriesInput.MaxVolumeCount" step="1" @bind="_input.VolumeCount" />
+                        @* A field of the type "number" reports a text it cannot read as empty, which would create the series without volumes. *@
+                        <input id="add-series-volume-count" type="text" inputmode="numeric" autocomplete="off" @bind="_input.VolumeCount" />
                         <small class="form__hint">@L["AddSeries.VolumeCountHint"]</small>
                         @if (_isValidated && _input.IsVolumeCountValid == false)
                         {

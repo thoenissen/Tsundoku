@@ -273,6 +273,34 @@ public sealed class AddSeriesPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A number of volumes that cannot be read is also reported when going without a cover, which skips the validation of the browser
+    /// </summary>
+    /// <remarks>
+    /// A number field would report such a text as an empty value, which means that no volumes are created. The test passes the text
+    /// directly to the page, so it has to check the type of the field.
+    /// </remarks>
+    [Fact]
+    public void UnreadableVolumeCountIsNotSentWithoutCover()
+    {
+        StubCover(HttpStatusCode.BadGateway);
+
+        var cut = RenderForm();
+
+        Assert.Equal("text", cut.Find("#add-series-volume-count").GetAttribute("type"));
+
+        Create(cut);
+
+        cut.WaitForElement("#add-series-without-cover");
+        cut.Find("#add-series-volume-count").Change("1e");
+        cut.Find("#add-series-without-cover").Click();
+
+        Assert.Equal("Enter a number between 0 and 500.", cut.Find(".form__field [role=alert]").TextContent);
+        Assert.Equal("1e", cut.Find("#add-series-volume-count").GetAttribute("value"));
+        Assert.Empty(SentCommands);
+        Assert.Empty(Navigation.History);
+    }
+
+    /// <summary>
     /// If a value the user cannot change is invalid, nothing is sent, because the server would create the rest
     /// </summary>
     [Fact]
