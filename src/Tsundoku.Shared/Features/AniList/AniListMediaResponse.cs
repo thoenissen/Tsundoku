@@ -40,7 +40,7 @@ public sealed class AniListMediaResponse
     public string? TitleNative { get; init; }
 
     /// <summary>
-    /// URL of the largest available cover image, or <see langword="null"/> if there is none
+    /// Path of the application that serves the largest available cover image, or <see langword="null"/> if there is none
     /// </summary>
     public string? CoverImageUrl { get; init; }
 

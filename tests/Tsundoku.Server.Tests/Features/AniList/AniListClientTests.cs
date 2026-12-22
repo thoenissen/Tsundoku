@@ -72,7 +72,7 @@ public sealed class AniListClientTests : IAsyncDisposable
                               Assert.Equal("Romaji 1", media.TitleRomaji);
                               Assert.Equal("English 1", media.TitleEnglish);
                               Assert.Equal("Native 1", media.TitleNative);
-                              Assert.Equal("https://example.com/1-xl.jpg", media.CoverImageUrl);
+                              Assert.Equal("/api/anilist/covers/large/bx1-AbC123.jpg", media.CoverImageUrl);
                               Assert.Equal(12, media.VolumeCount);
                               Assert.Equal(PublicationStatus.Finished, media.PublicationStatus);
                           },
@@ -84,7 +84,7 @@ public sealed class AniListClientTests : IAsyncDisposable
                               Assert.Equal("Romaji 2", media.TitleRomaji);
                               Assert.Null(media.TitleEnglish);
                               Assert.Null(media.TitleNative);
-                              Assert.Equal("https://example.com/2-l.jpg", media.CoverImageUrl);
+                              Assert.Equal("/api/anilist/covers/medium/2.png", media.CoverImageUrl);
                               Assert.Null(media.VolumeCount);
                               Assert.Equal(PublicationStatus.Releasing, media.PublicationStatus);
                           },
@@ -98,6 +98,26 @@ public sealed class AniListClientTests : IAsyncDisposable
                               Assert.Null(media.CoverImageUrl);
                               Assert.Equal(1, media.VolumeCount);
                           });
+    }
+
+    /// <summary>
+    /// The first cover address in the known format is used, and a media without one is returned without a cover
+    /// </summary>
+    /// <param name="extraLarge">Address of the largest version</param>
+    /// <param name="large">Address of the large version</param>
+    /// <param name="expected">Expected path of the cover</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("https://example.com/1-xl.jpg", "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/1.jpg", "/api/anilist/covers/medium/1.jpg")]
+    [InlineData("https://example.com/1-xl.jpg", "https://example.com/1-l.jpg", null)]
+    public async Task UnrecognizedCoverIsSkipped(string extraLarge, string large, string? expected)
+    {
+        _server.Respond(200, $$$"""{ "data": { "Page": { "media": [{ "id": 1, "format": "MANGA", "coverImage": { "extraLarge": "{{{extraLarge}}}", "large": "{{{large}}}" } }] } } }""");
+
+        var media = Assert.Single(await _client.SearchAsync("query", TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, media.Id);
+        Assert.Equal(expected, media.CoverImageUrl);
     }
 
     /// <summary>

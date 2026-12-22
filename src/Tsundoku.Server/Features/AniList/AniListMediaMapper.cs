@@ -31,10 +31,22 @@ internal static class AniListMediaMapper
                    TitleRomaji = media.Title?.Romaji,
                    TitleEnglish = media.Title?.English,
                    TitleNative = media.Title?.Native,
-                   CoverImageUrl = media.CoverImage?.ExtraLarge ?? media.CoverImage?.Large,
+                   CoverImageUrl = MapCover(media.CoverImage),
                    VolumeCount = media.Volumes,
                    PublicationStatus = MapStatus(media.Status)
                };
+    }
+
+    /// <summary>
+    /// Maps the cover of a media to the path of the application that serves it
+    /// </summary>
+    /// <param name="coverImage">Addresses returned by AniList</param>
+    /// <returns>The path of the largest version whose address has the known format, or <see langword="null"/> if there is none</returns>
+    private static string? MapCover(AniListCoverImage? coverImage)
+    {
+        var reference = AniListCoverReference.TryParseSourceUrl(coverImage?.ExtraLarge) ?? AniListCoverReference.TryParseSourceUrl(coverImage?.Large);
+
+        return reference?.Path;
     }
 
     /// <summary>

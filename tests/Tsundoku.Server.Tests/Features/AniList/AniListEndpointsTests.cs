@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Server.Features.AniList;
+using Tsundoku.Server.Features.Covers;
 
 namespace Tsundoku.Server.Tests.Features.AniList;
 
@@ -47,6 +48,7 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
 
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton<TimeProvider>(_timeProvider);
+        builder.Services.AddTsundokuCovers();
         builder.Services.AddTsundokuAniList();
         _server.ConfigureClient(builder.Services);
 
