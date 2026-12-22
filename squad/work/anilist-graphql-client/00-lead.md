@@ -28,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-First repair round is implemented (`09-implementer.md`). A fresh reviewer writes `10-reviewer.md`.
+The review passed (`10-reviewer.md`). Waiting for the maintainer's decision on the three follow-up candidates; then publish.
