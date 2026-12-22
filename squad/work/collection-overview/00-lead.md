@@ -18,8 +18,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- No order issue (#24 to #27) covers the "has open orders" filter of the overview. Source: `01-planner.md`. Undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waits for the maintainer's answers to the four open questions in `01-planner.md`.
