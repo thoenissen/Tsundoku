@@ -16,6 +16,7 @@ Verdict: running
 |---|---|---|
 | GitHub is accessed with `gh api repos/thoenissen/tsundoku/issues/<N>` (and `/comments`) instead of `gh issue view` | The session's GitHub access serves REST only | Session environment |
 | Notes #2 to #5 of the plan review are part of the first plan revision | Small gaps in tests and documentation that are cheap to close in the same revision | `03-plan-reviewer.md` |
+| Notes #7 and #8 of the second plan review go to the implementer; no further plan revision | Both are details of wording and test setup that the implementer reads in the review | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -24,4 +25,4 @@ Verdict: running
 
 ## Next step
 
-First plan revision: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The implementer implements `04-planner.md` and writes `06-implementer.md`; then a reviewer writes `07-reviewer.md`.
