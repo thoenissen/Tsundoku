@@ -13,11 +13,10 @@ Branch: `claude/great-johnson-z873kv`
 ## Decisions
 | Decision | Reason | Source |
 |---|---|---|
+| The implementer takes in all four notes of the plan review; no plan revision | Each is a small sharpening of a test or a concept sentence and changes no approach | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 None yet.
 
 ## Next step
-The planner folds the answer into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
-
-Blocked: pushes to origin fail with 403 (the Claude GitHub App has no access to the repository). All commits are local until the maintainer fixes this. Retry the push after every stage.
+The implementer implements `02-planner.md` and writes `04-implementer.md`; then the reviewer runs.
