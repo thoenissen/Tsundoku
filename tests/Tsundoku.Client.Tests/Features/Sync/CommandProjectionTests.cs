@@ -280,6 +280,37 @@ public sealed class CommandProjectionTests
     }
 
     /// <summary>
+    /// Commands carry no cover and keep the assigned one
+    /// </summary>
+    [Fact]
+    public void ChangesKeepCover()
+    {
+        var coverImageId = Guid.CreateVersion7();
+
+        _state.Series[_series.Id] = _series with
+                                            {
+                                                CoverImageId = coverImageId
+                                            };
+        _state.Volumes[_volume.Id] = _volume with
+                                             {
+                                                 CoverImageId = coverImageId
+                                             };
+
+        Apply(GetCommand<UpdateSeriesCommand>() with
+                                                {
+                                                    EntityId = _series.Id
+                                                });
+        Apply(GetCommand<UpdateVolumeCommand>() with
+                                                {
+                                                    EntityId = _volume.Id
+                                                });
+        Apply(SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Received));
+
+        Assert.Equal((2, coverImageId), (_state.Series[_series.Id].Version, _state.Series[_series.Id].CoverImageId));
+        Assert.Equal((3, coverImageId), (_state.Volumes[_volume.Id].Version, _state.Volumes[_volume.Id].CoverImageId));
+    }
+
+    /// <summary>
     /// A command that keeps all values does not raise the version
     /// </summary>
     [Fact]

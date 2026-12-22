@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Server.Features.Sync;
+using Tsundoku.Server.Tests.Features.Covers;
 using Tsundoku.Server.Tests.Infrastructure;
 using Tsundoku.Server.Tests.Infrastructure.Logging;
 using Tsundoku.Shared.Features.Series;
@@ -541,6 +543,48 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// The change feed returns the identifiers of assigned covers, and commands, which carry no cover, keep them
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CommandsKeepAssignedCovers()
+    {
+        var createSeries = SyncCommandFactory.CreateSeries();
+        var createEdition = SyncCommandFactory.CreateEdition(createSeries.EntityId);
+        var createVolume = SyncCommandFactory.CreateVolume(createEdition.EntityId);
+
+        await ApplyAsync(createSeries, createEdition, createVolume);
+
+        var seriesCoverId = await UploadCoverAsync();
+        var volumeCoverId = await UploadCoverAsync();
+
+        await UseContextAsync(async context =>
+                              {
+                                  var series = await context.Series.SingleAsync(TestContext.Current.CancellationToken);
+                                  var volume = await context.Volumes.SingleAsync(TestContext.Current.CancellationToken);
+
+                                  series.CoverImageId = seriesCoverId;
+                                  volume.CoverImageId = volumeCoverId;
+
+                                  return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                              });
+
+        var assigned = await GetChangesAsync();
+
+        Assert.Equal(seriesCoverId, Assert.Single(assigned.Series).CoverImageId);
+        Assert.Equal(volumeCoverId, Assert.Single(assigned.Volumes).CoverImageId);
+
+        await ApplyAsync(SyncCommandFactory.UpdateSeries(createSeries.EntityId, 2),
+                         SyncCommandFactory.UpdateVolume(createVolume.EntityId, 2),
+                         SyncCommandFactory.SetStatus(createVolume.EntityId, 3, VolumeStatus.Received));
+
+        var updated = await GetChangesAsync(assigned.Cursor);
+
+        Assert.Equal(seriesCoverId, Assert.Single(updated.Series).CoverImageId);
+        Assert.Equal(volumeCoverId, Assert.Single(updated.Volumes).CoverImageId);
+    }
+
+    /// <summary>
     /// Deleting a series deletes its editions and volumes and releases their ISBNs
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -766,6 +810,27 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                 return response.StatusCode;
             }
         }
+    }
+
+    /// <summary>
+    /// Uploads a cover with a new identifier
+    /// </summary>
+    /// <returns>The identifier of the cover</returns>
+    private async Task<Guid> UploadCoverAsync()
+    {
+        var id = Guid.CreateVersion7();
+
+        using (var content = new ByteArrayContent(CoverTestImages.CreatePng()))
+        {
+            content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+
+            using (var response = await Client.PutAsync($"/api/covers/{id}", content, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+        }
+
+        return id;
     }
 
     /// <summary>

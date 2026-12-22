@@ -52,7 +52,8 @@ public sealed class CoverImageService
     /// <exception cref="CoverImageException">The download failed, or the response is no valid cover image</exception>
     /// <remarks>
     /// The caller saves the image together with the series or volume using it. Call this method before starting a transaction:
-    /// saving a synchronized entity takes a lock that is held until the commit, and a download must not prolong it.
+    /// saving a synchronized entity takes a lock that is held until the commit, and a download must not prolong it. The handlers
+    /// of synchronization commands already run in such a transaction, so they must not call this method.
     /// </remarks>
     public async Task<CoverImage> AddFromUrlAsync(Uri url, CancellationToken cancellationToken)
     {
