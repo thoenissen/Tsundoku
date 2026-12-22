@@ -37,7 +37,7 @@ _None._
 - **Client flow (by reading):** traced a rejection, a lost response, a failed pull after a successful send, and a second command issued before the first is answered. The planned rules give a consistent view in each case, and each has a test.
 - **Concept:** compared with sections 6.1, 6.2, 7.1 and 9. Deviations are listed as concept changes, except finding 10. The rule for deleted entities matches the maintainer's answer in `00-lead.md`.
 - **Conventions:** feature folders, no `ExecuteUpdate` or `ExecuteDelete`, explicit tombstones for children, a migration without a trigger for the unsynchronized `CommandLog`, no new setting, no new UI text.
-- **Tests:** each named test fails without the behavior it covers. Docker is not available here (`docker info` fails), so no integration test was run.
+- **Tests (by reading the plan):** I found no named test that would pass without the behavior it covers. Docker is not available here (`docker info` fails), so no integration test was run.
 - **Simplicity:** the additions of this revision are small and each answers a finding. Nothing to remove.
 - **Open questions:** no maintainer decision is taken silently.
 - **Later issues:** read the scope of #17, #19, #20, #24 and #38 to #40; the plan does not block them.
