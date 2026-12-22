@@ -20,12 +20,14 @@ Verdict: running
 | `MainLayout` pulls the feed once after sign-in | Otherwise nothing fills the store; other triggers stay with #40 | `01-planner.md` |
 | Route notes 2 to 7 of the first plan review with blocking finding 1 | They fix error responses, data checks and test gaps cheaply before code exists | `03-plan-reviewer.md` |
 | The implementer takes notes 8, 9 and 10 of the second plan review with the plan: `SyncService` is forbidden in components other than `MainLayout`; every `Rejected`/`Deleted` result is logged, also for a create below a deleted parent; concept 7.1 gets the `ReceivedAt` rule | They close a gap in the first acceptance criterion, follow the maintainer's answer to Q1, and keep the concept complete | `05-plan-reviewer.md` |
+| Route notes 11, 12 and 13 of the review as one small repair | An error answered with 500, an untested safeguard and an unchecked ID are cheap to close now | `07-reviewer.md` |
 
 ## Follow-up candidates
 
 - #39: commands sent late need the time of the action, otherwise `ReceivedAt` is the upload time (`01-planner.md`); undecided.
 - #38: after a server restore a persisted cursor can be ahead of the server, and the client misses changes (`01-planner.md`); undecided.
+- `SetupEndpoints.CompleteAsync` likely answers an unknown request charset with 500 instead of 400 or 415; read, not run; existed before this change (`07-reviewer.md`); undecided.
 
 ## Next step
 
-Implementation done. A fresh reviewer reviews the head and writes `07-reviewer.md`.
+Review passed on `d220c47`. Repair round 1 of 3: a fresh implementer addresses notes 11 to 13 and writes `08-implementer.md`, then a fresh reviewer writes `09-reviewer.md`. After that, ask the maintainer about the follow-up candidates.
