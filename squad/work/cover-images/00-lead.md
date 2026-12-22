@@ -18,6 +18,8 @@ Verdict: running
 |---|---|---|
 | Both issues are one run on branch `claude/funny-pasteur-bwxtym` | The session designates the branch | Session setup |
 | Issues are read with `gh api repos/thoenissen/tsundoku/issues/<N>` and `.../comments` | `gh issue view` needs GraphQL, which this environment refuses | Session setup |
+| Finding 1 of `03-plan-reviewer.md` is accepted: the plan follows section 6.1 of the concept, so an uploaded cover can be created with a client-generated ID | Keeps the concept as it is; a server-assigned ID would be a deviation only the maintainer can approve | `03-plan-reviewer.md` |
+| Notes 2 to 5 of `03-plan-reviewer.md` are routed with the revision | A revision is needed anyway and the notes are small | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -25,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+First plan revision: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
