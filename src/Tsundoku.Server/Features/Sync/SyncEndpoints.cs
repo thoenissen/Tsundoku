@@ -44,7 +44,7 @@ public static class SyncEndpoints
     /// <param name="request">Current request carrying the commands</param>
     /// <param name="executor">Executes the commands</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>200 with one result per command; 415 or 400 for a malformed body, of which no command is executed</returns>
+    /// <returns>200 with one result per command; 415 for an unsupported content type or charset and 400 for a malformed body, of which no command is executed</returns>
     /// <remarks>
     /// The body is read here instead of being bound to a parameter, because a command without a valid type would otherwise end as a server error.
     /// </remarks>
@@ -68,6 +68,11 @@ public static class SyncEndpoints
         catch (NotSupportedException)
         {
             return Results.BadRequest();
+        }
+        catch (InvalidOperationException)
+        {
+            // The content type names a charset the server does not know.
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
         // The deserializer accepts null for a list and its entries, although both are declared as not nullable.

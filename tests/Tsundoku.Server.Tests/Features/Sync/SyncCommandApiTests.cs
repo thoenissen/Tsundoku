@@ -680,6 +680,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         var validBody = $"{{\"commands\":[{validCommand}]}}";
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, await PostAsync(validBody, "text/plain"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, await PostAsync(validBody, "application/json", "unknown"));
         Assert.Empty((await GetChangesAsync()).Series);
         Assert.Equal(HttpStatusCode.OK, await PostAsync(validBody, "application/json"));
         Assert.Single((await GetChangesAsync()).Series);
@@ -750,11 +751,16 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     /// </summary>
     /// <param name="body">Body</param>
     /// <param name="mediaType">Media type of the body</param>
+    /// <param name="charset">Charset named by the content type; the body itself is always encoded as UTF-8</param>
     /// <returns>The status code of the response</returns>
-    private async Task<HttpStatusCode> PostAsync(string body, string mediaType)
+    private async Task<HttpStatusCode> PostAsync(string body, string mediaType, string charset = "utf-8")
     {
         using (var content = new StringContent(body, Encoding.UTF8, mediaType))
         {
+            Assert.NotNull(content.Headers.ContentType);
+
+            content.Headers.ContentType.CharSet = charset;
+
             using (var response = await Client.PostAsync(CommandsPath, content, TestContext.Current.CancellationToken))
             {
                 return response.StatusCode;
