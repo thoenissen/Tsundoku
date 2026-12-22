@@ -37,4 +37,4 @@ The four open questions of `01-planner.md`, all answered with option A:
 
 ## Next step
 
-A fresh reviewer reviews the repair and writes `09-reviewer.md` (repair round 1 of 3).
+The review passed (`09-reviewer.md`). Waits for the maintainer's decision on the follow-up candidates; then the pull request.
