@@ -100,6 +100,9 @@ public static class CommandProjection
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="command">Command</param>
+    /// <remarks>
+    /// The client cannot check whether the cover is stored. If it is not, the server rejects the command, which undoes the series.
+    /// </remarks>
     private static void CreateSeries(CollectionState state, CreateSeriesCommand command)
     {
         if (state.Series.Values.Any(series => series.IsDeleted == false && series.AniListMediaId == command.AniListMediaId))
@@ -117,6 +120,7 @@ public static class CommandProjection
                                 TitleRomaji = command.TitleRomaji,
                                 TitleEnglish = command.TitleEnglish,
                                 TitleNative = command.TitleNative,
+                                CoverImageId = command.CoverImageId,
                                 AniListVolumeCount = command.AniListVolumeCount,
                                 PublicationStatus = command.PublicationStatus
                             });

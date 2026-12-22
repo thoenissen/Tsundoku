@@ -205,9 +205,34 @@ code {
     font-weight: 600;
 }
 
+.form__checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+}
+
+.form__checkbox input {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    accent-color: var(--color-primary);
+}
+
 .form__actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+/* Groups controls that are disabled together, without the frame of the browser */
+.fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
 }
 
 /* Cards and notices */
@@ -248,6 +273,72 @@ code {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.5rem;
+}
+
+/* Search results */
+.search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.search-results__item {
+    display: block;
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.search-results__item:hover {
+    background: var(--color-surface-muted);
+}
+
+.search-results__item:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.media-summary {
+    display: flex;
+    gap: 1rem;
+}
+
+.media-summary__cover {
+    width: 4rem;
+    height: 6rem;
+    flex: none;
+    border-radius: 0.375rem;
+    background: var(--color-surface-muted);
+    object-fit: cover;
+}
+
+.media-summary__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.media-summary__title {
+    font-weight: 600;
+}
+
+.media-summary__detail {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.card .media-summary + .button {
+    margin-top: 1rem;
 }
 
 /* Loading */

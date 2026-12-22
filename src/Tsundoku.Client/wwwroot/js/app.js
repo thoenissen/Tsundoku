@@ -77,6 +77,17 @@
         });
     }
 
+    // Reports changes of the connection for the lifetime of the app and returns the current state.
+    tsundoku.connectivity = {
+        subscribe(reference) {
+            for (const type of ['online', 'offline']) {
+                window.addEventListener(type, () => reference.invokeMethodAsync('OnConnectivityChanged', navigator.onLine));
+            }
+
+            return navigator.onLine;
+        }
+    };
+
     // Service worker registration and update notification
     let waitingWorker = null;
     let subscriber = null;

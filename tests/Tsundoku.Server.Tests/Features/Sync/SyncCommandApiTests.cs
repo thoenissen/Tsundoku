@@ -349,6 +349,40 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// A series referring to an unknown or a deleted cover is rejected instead of ending as a server error, and the other commands are applied
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnknownCoverIsRejected()
+    {
+        var deletedCoverId = await UploadCoverAsync();
+
+        await UseContextAsync(async context =>
+                              {
+                                  context.CoverImages.Remove(await context.CoverImages.SingleAsync(TestContext.Current.CancellationToken));
+
+                                  return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                              });
+
+        var independent = SyncCommandFactory.CreateSeries(3);
+        var results = await SendAsync(SyncCommandFactory.CreateSeries() with
+                                                                        {
+                                                                            CoverImageId = Guid.CreateVersion7()
+                                                                        },
+                                      SyncCommandFactory.CreateSeries(2) with
+                                                                         {
+                                                                             CoverImageId = deletedCoverId
+                                                                         },
+                                      independent);
+
+        AssertRejected(SyncCommandError.CoverNotFound, results[0]);
+        AssertRejected(SyncCommandError.CoverNotFound, results[1]);
+
+        Assert.Equal(SyncCommandStatus.Applied, results[2].Status);
+        Assert.Equal(independent.EntityId, Assert.Single((await GetChangesAsync()).Series).Id);
+    }
+
+    /// <summary>
     /// Invalid values are rejected instead of ending as a server error
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -408,11 +442,14 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     [Fact]
     public async Task CreateAndUpdateStoreEveryValue()
     {
+        var coverId = await UploadCoverAsync();
+
         var createSeries = SyncCommandFactory.CreateSeries(30002) with
                                                                   {
                                                                       Type = SeriesType.LightNovel,
                                                                       TitleEnglish = "English",
                                                                       TitleNative = "\u7A4D\u3093\u8AAD",
+                                                                      CoverImageId = coverId,
                                                                       AniListVolumeCount = 12,
                                                                       PublicationStatus = PublicationStatus.Hiatus
                                                                   };
@@ -444,6 +481,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                          TitleRomaji = "Series",
                          TitleEnglish = "English",
                          TitleNative = "\u7A4D\u3093\u8AAD",
+                         CoverImageId = coverId,
                          AniListVolumeCount = 12,
                          PublicationStatus = PublicationStatus.Hiatus
                      };
@@ -535,15 +573,11 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                      ],
                      updated.Volumes);
 
-        var userId = await UseContextAsync(context => context.AppUsers
-                                                             .Select(user => user.Id)
-                                                             .SingleAsync(TestContext.Current.CancellationToken));
-
-        Assert.Equal(userId, (await GetSeriesAsync(series.Id)).UpdatedBy);
+        Assert.Equal(await GetUserIdAsync(), (await GetSeriesAsync(series.Id)).UpdatedBy);
     }
 
     /// <summary>
-    /// The change feed returns the identifiers of assigned covers, and commands, which carry no cover, keep them
+    /// The change feed returns the identifiers of assigned covers, and commands that carry no cover keep them
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -810,6 +844,17 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                 return response.StatusCode;
             }
         }
+    }
+
+    /// <summary>
+    /// Gets the identifier of the only user
+    /// </summary>
+    /// <returns>The identifier</returns>
+    private Task<Guid> GetUserIdAsync()
+    {
+        return UseContextAsync(context => context.AppUsers
+                                                 .Select(user => user.Id)
+                                                 .SingleAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>

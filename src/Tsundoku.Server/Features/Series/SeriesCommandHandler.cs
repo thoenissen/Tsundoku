@@ -59,6 +59,12 @@ public sealed class SeriesCommandHandler
             return SyncCommandOutcome.Rejected(SyncCommandError.DuplicateAniListMediaId);
         }
 
+        if (command.CoverImageId != null
+            && await _context.CoverImages.AnyAsync(image => image.Id == command.CoverImageId, cancellationToken) == false)
+        {
+            return SyncCommandOutcome.Rejected(SyncCommandError.CoverNotFound);
+        }
+
         _context.Series.Add(new SeriesEntity
                             {
                                 Id = command.EntityId,
@@ -67,6 +73,7 @@ public sealed class SeriesCommandHandler
                                 TitleRomaji = command.TitleRomaji,
                                 TitleEnglish = command.TitleEnglish,
                                 TitleNative = command.TitleNative,
+                                CoverImageId = command.CoverImageId,
                                 AniListVolumeCount = command.AniListVolumeCount,
                                 PublicationStatus = command.PublicationStatus
                             });

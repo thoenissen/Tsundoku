@@ -1,0 +1,18 @@
+<span class="media-summary">
+    @if (Media.CoverImageUrl == null)
+    {
+        <span class="media-summary__cover"></span>
+    }
+    else
+    {
+        <img class="media-summary__cover" src="@Media.CoverImageUrl" alt="" width="64" height="96" loading="lazy" />
+    }
+    <span class="media-summary__text">
+        <span class="media-summary__title">@MainTitle</span>
+        @foreach (var title in OtherTitles)
+        {
+            <span class="media-summary__detail">@title</span>
+        }
+        <span class="media-summary__detail">@L[$"AniList.Format.{Media.Format}"]</span>
+    </span>
+</span>

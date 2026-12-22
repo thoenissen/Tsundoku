@@ -53,6 +53,9 @@
   <data name="Common.PageTitle" xml:space="preserve">
     <value>{0} – Tsundoku</value>
   </data>
+  <data name="Common.OnlineOnly" xml:space="preserve">
+    <value>You are offline. This feature needs a connection to the server.</value>
+  </data>
   <data name="Account.SignOut" xml:space="preserve">
     <value>Sign out</value>
   </data>
@@ -229,5 +232,101 @@
   </data>
   <data name="Setup.Error.SetupCompleted" xml:space="preserve">
     <value>The setup has already been completed. Reload the page to sign in.</value>
+  </data>
+  <data name="AniList.Format.Manga" xml:space="preserve">
+    <value>Manga</value>
+  </data>
+  <data name="AniList.Format.Novel" xml:space="preserve">
+    <value>Light novel</value>
+  </data>
+  <data name="AniList.Format.OneShot" xml:space="preserve">
+    <value>One-shot</value>
+  </data>
+  <data name="EditionLanguage.De" xml:space="preserve">
+    <value>German</value>
+  </data>
+  <data name="EditionLanguage.En" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="AddSeries.SearchLabel" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="AddSeries.Search" xml:space="preserve">
+    <value>Search AniList</value>
+  </data>
+  <data name="AddSeries.NoResults" xml:space="preserve">
+    <value>No series found.</value>
+  </data>
+  <data name="AddSeries.SearchFailed" xml:space="preserve">
+    <value>The search failed. Please try again.</value>
+  </data>
+  <data name="AddSeries.RateLimited" xml:space="preserve">
+    <value>AniList is currently limiting requests. Please try again in a moment.</value>
+  </data>
+  <data name="AddSeries.ChooseOther" xml:space="preserve">
+    <value>Choose another series</value>
+  </data>
+  <data name="AddSeries.Edition" xml:space="preserve">
+    <value>First edition</value>
+  </data>
+  <data name="AddSeries.EditionName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="AddSeries.EditionNameHint" xml:space="preserve">
+    <value>For example "German edition"</value>
+  </data>
+  <data name="AddSeries.EditionNameInvalid" xml:space="preserve">
+    <value>Enter a name with at most {0} characters.</value>
+  </data>
+  <data name="AddSeries.Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="AddSeries.Publisher" xml:space="preserve">
+    <value>Publisher (optional)</value>
+  </data>
+  <data name="AddSeries.PublisherInvalid" xml:space="preserve">
+    <value>Enter a publisher with at most {0} characters.</value>
+  </data>
+  <data name="AddSeries.SpecialEdition" xml:space="preserve">
+    <value>Special edition</value>
+  </data>
+  <data name="AddSeries.VolumeCount" xml:space="preserve">
+    <value>Number of volumes</value>
+  </data>
+  <data name="AddSeries.VolumeCountHint" xml:space="preserve">
+    <value>Volumes 1 to this number are created. Leave it empty if it is unknown.</value>
+  </data>
+  <data name="AddSeries.VolumeCountInvalid" xml:space="preserve">
+    <value>Enter a number between 0 and {0}.</value>
+  </data>
+  <data name="AddSeries.Create" xml:space="preserve">
+    <value>Create series</value>
+  </data>
+  <data name="AddSeries.Creating" xml:space="preserve">
+    <value>Creating…</value>
+  </data>
+  <data name="AddSeries.CoverUnavailable" xml:space="preserve">
+    <value>The cover could not be loaded from AniList. Nothing has been created yet.</value>
+  </data>
+  <data name="AddSeries.CreateWithoutCover" xml:space="preserve">
+    <value>Create without cover</value>
+  </data>
+  <data name="AddSeries.ConnectionFailed" xml:space="preserve">
+    <value>The server could not be reached. Nothing has been created yet.</value>
+  </data>
+  <data name="AddSeries.CreateUnconfirmed" xml:space="preserve">
+    <value>It is not certain that everything was saved. Try again; nothing will be created twice.</value>
+  </data>
+  <data name="AddSeries.NotCreated" xml:space="preserve">
+    <value>The series could not be created. It is not part of the collection.</value>
+  </data>
+  <data name="AddSeries.PartlyCreated" xml:space="preserve">
+    <value>The series was created, but its edition or some of its volumes were not.</value>
+  </data>
+  <data name="AddSeries.OpenSeries" xml:space="preserve">
+    <value>Open series</value>
+  </data>
+  <data name="AddSeries.AlreadyExists" xml:space="preserve">
+    <value>This series is already part of the collection.</value>
   </data>
 </root>

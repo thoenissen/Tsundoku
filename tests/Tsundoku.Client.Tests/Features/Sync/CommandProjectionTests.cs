@@ -91,6 +91,8 @@ public sealed class CommandProjectionTests
         Apply(createEdition);
         Apply(createVolume);
 
+        Assert.NotNull(createSeries.CoverImageId);
+
         Assert.Equal(new SeriesDto
                      {
                          Id = createSeries.EntityId,
@@ -100,6 +102,7 @@ public sealed class CommandProjectionTests
                          TitleRomaji = "Romaji",
                          TitleEnglish = "English",
                          TitleNative = "Native",
+                         CoverImageId = createSeries.CoverImageId,
                          AniListVolumeCount = 12,
                          PublicationStatus = PublicationStatus.Hiatus
                      },

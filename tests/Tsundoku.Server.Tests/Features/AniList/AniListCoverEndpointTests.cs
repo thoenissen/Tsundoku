@@ -3,7 +3,9 @@ using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
+using Tsundoku.Data;
 using Tsundoku.Server.Features.AniList;
 using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Tests.Features.Covers;
@@ -11,7 +13,7 @@ using Tsundoku.Server.Tests.Features.Covers;
 namespace Tsundoku.Server.Tests.Features.AniList;
 
 /// <summary>
-/// Tests the endpoint serving the covers of search results without the rest of the application
+/// Tests the endpoints serving and storing the covers of search results without the rest of the application
 /// </summary>
 public sealed class AniListCoverEndpointTests : IAsyncLifetime
 {
@@ -55,6 +57,7 @@ public sealed class AniListCoverEndpointTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         builder.Services.AddTsundokuCovers();
         builder.Services.AddTsundokuAniList();
+        builder.Services.AddDbContext<TsundokuDbContext>(options => options.UseTsundokuDatabase("Host=localhost;Database=unused"));
         _server.ConfigureClient(builder.Services);
 
         _application = builder.Build();
@@ -171,6 +174,62 @@ public sealed class AniListCoverEndpointTests : IAsyncLifetime
         _server.RespondStatus(CoverUrl, HttpStatusCode.NotFound);
 
         await AssertBadGatewayAsync();
+    }
+
+    /// <summary>
+    /// Storing a cover requires an identifier generated like all others
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task StoringWithOtherIdentifierIsRejected()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, await StoreAsync(CoverPath, Guid.NewGuid()));
+        Assert.Empty(_server.Requests);
+    }
+
+    /// <summary>
+    /// A path that names no cover of AniList cannot be stored and causes no download
+    /// </summary>
+    /// <param name="path">Path below the endpoint</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("small/1.jpg")]
+    [InlineData("large/1")]
+    [InlineData("large/..%2F1.jpg")]
+    public async Task OtherPathCannotBeStored(string path)
+    {
+        Assert.Equal(HttpStatusCode.NotFound, await StoreAsync("/api/anilist/covers/" + path, Guid.CreateVersion7()));
+        Assert.Empty(_server.Requests);
+    }
+
+    /// <summary>
+    /// Storing a cover that cannot be downloaded is reported as a failure of AniList
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedDownloadIsNotStored()
+    {
+        _server.RespondStatus(CoverUrl, HttpStatusCode.NotFound);
+
+        Assert.Equal(HttpStatusCode.BadGateway, await StoreAsync(CoverPath, Guid.CreateVersion7()));
+        Assert.Equal([CoverUrl], _server.Requests);
+    }
+
+    /// <summary>
+    /// Requests to store a cover
+    /// </summary>
+    /// <param name="path">Path of the cover</param>
+    /// <param name="id">Identifier of the stored cover</param>
+    /// <returns>The status code of the response</returns>
+    private async Task<HttpStatusCode> StoreAsync(string path, Guid id)
+    {
+        using (var client = _application.GetTestClient())
+        {
+            using (var response = await client.PutAsync($"{path}/{id}", null, TestContext.Current.CancellationToken))
+            {
+                return response.StatusCode;
+            }
+        }
     }
 
     /// <summary>

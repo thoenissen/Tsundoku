@@ -119,6 +119,7 @@ public static class SyncTestData
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 0,
                        AniListMediaId = 30002,
+                       CoverImageId = Guid.CreateVersion7(),
                        Type = SeriesType.LightNovel,
                        TitleRomaji = "Romaji",
                        TitleEnglish = "English",
