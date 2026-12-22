@@ -18,6 +18,7 @@ Verdict: running
 | A fourth command result, `Rejected`, for invalid or impossible commands | Applied, duplicate and conflict cannot express a refusal | `01-planner.md` |
 | A bulk status change is several `SetVolumeStatus` commands in one request | Each volume keeps its own version and result | `01-planner.md` |
 | `MainLayout` pulls the feed once after sign-in | Otherwise nothing fills the store; other triggers stay with #40 | `01-planner.md` |
+| Route notes 2 to 7 of the first plan review with blocking finding 1 | They fix error responses, data checks and test gaps cheaply before code exists | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -26,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-Planner folds the answer into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+Plan revision 1 of 2: a fresh planner writes `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
