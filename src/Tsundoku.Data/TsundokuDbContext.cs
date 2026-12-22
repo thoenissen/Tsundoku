@@ -54,6 +54,26 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     /// </summary>
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
+    /// <summary>
+    /// Series of the collection
+    /// </summary>
+    public DbSet<Series> Series => Set<Series>();
+
+    /// <summary>
+    /// Editions of the series
+    /// </summary>
+    public DbSet<Edition> Editions => Set<Edition>();
+
+    /// <summary>
+    /// Volumes of the editions
+    /// </summary>
+    public DbSet<Volume> Volumes => Set<Volume>();
+
+    /// <summary>
+    /// Cover images of series and volumes
+    /// </summary>
+    public DbSet<CoverImage> CoverImages => Set<CoverImage>();
+
     #endregion // Properties
 
     #region Methods

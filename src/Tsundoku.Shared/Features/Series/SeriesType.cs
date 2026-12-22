@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Tsundoku.Shared.Features.Series;
 
 /// <summary>
-/// Types of a series
+/// Type of a series
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<SeriesType>))]
 public enum SeriesType

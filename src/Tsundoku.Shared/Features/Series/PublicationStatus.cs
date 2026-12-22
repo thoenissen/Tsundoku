@@ -3,33 +3,33 @@ using System.Text.Json.Serialization;
 namespace Tsundoku.Shared.Features.Series;
 
 /// <summary>
-/// States of the original publication of a series
+/// Publication status of a series
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PublicationStatus>))]
 public enum PublicationStatus
 {
-    /// <summary>
-    /// The publication has been announced but has not started
-    /// </summary>
-    NotYetReleased,
-
     /// <summary>
     /// The series is being published
     /// </summary>
     Releasing,
 
     /// <summary>
-    /// The series is complete
+    /// The series is completed
     /// </summary>
     Finished,
 
     /// <summary>
-    /// The publication is paused
+    /// The publication has not started yet
     /// </summary>
-    Hiatus,
+    NotYetReleased,
 
     /// <summary>
-    /// The publication ended before the series was complete
+    /// The publication ended before the series was completed
     /// </summary>
-    Cancelled
+    Cancelled,
+
+    /// <summary>
+    /// The publication is paused
+    /// </summary>
+    Hiatus
 }
