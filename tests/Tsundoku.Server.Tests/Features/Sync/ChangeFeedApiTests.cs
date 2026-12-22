@@ -1,0 +1,127 @@
+using System.Net;
+using System.Text.Json;
+
+using Tsundoku.Data.Entities;
+using Tsundoku.Server.Tests.Infrastructure;
+
+namespace Tsundoku.Server.Tests.Features.Sync;
+
+/// <summary>
+/// Tests reading the change feed through the API
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class ChangeFeedApiTests : SyncApiTestBase
+{
+    #region Constructor
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChangeFeedApiTests"/> class
+    /// </summary>
+    /// <param name="database">Fixture providing the database</param>
+    public ChangeFeedApiTests(PostgreSqlFixture database)
+        : base(database)
+    {
+    }
+
+    #endregion // Constructor
+
+    #region Methods
+
+    /// <summary>
+    /// A cursor that is not a number is rejected
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task NonNumericCursorIsRejected()
+    {
+        using (var response = await Client.GetAsync($"{ChangesPath}?since=abc", TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    /// <summary>
+    /// Only entities changed after the cursor are returned, including deleted ones
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OnlyChangesAfterCursorAreReturned()
+    {
+        var series = SyncCommandFactory.CreateSeries();
+        var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+        var volume = SyncCommandFactory.CreateVolume(edition.EntityId);
+        var otherVolume = SyncCommandFactory.CreateVolume(edition.EntityId, 2);
+
+        await ApplyAsync(series, edition, volume, otherVolume);
+
+        var first = await GetChangesAsync();
+
+        Assert.Equal([series.EntityId], first.Series.Select(entity => entity.Id));
+        Assert.Equal([edition.EntityId], first.Editions.Select(entity => entity.Id));
+        Assert.Equal([volume.EntityId, otherVolume.EntityId], first.Volumes.Select(entity => entity.Id));
+
+        await ApplyAsync(SyncCommandFactory.UpdateSeries(series.EntityId, 1), SyncCommandFactory.DeleteVolume(volume.EntityId));
+
+        var second = await GetChangesAsync(first.Cursor);
+
+        Assert.True(second.Cursor > first.Cursor);
+        Assert.Equal("Changed series", Assert.Single(second.Series).TitleRomaji);
+        Assert.Empty(second.Editions);
+
+        var deletedVolume = Assert.Single(second.Volumes);
+
+        Assert.Equal(volume.EntityId, deletedVolume.Id);
+        Assert.True(deletedVolume.IsDeleted);
+    }
+
+    /// <summary>
+    /// Without changes the cursor stays the same
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CursorIsKeptWithoutChanges()
+    {
+        Assert.Equal(0, (await GetChangesAsync()).Cursor);
+
+        await ApplyAsync(SyncCommandFactory.CreateSeries());
+
+        var first = await GetChangesAsync();
+        var second = await GetChangesAsync(first.Cursor);
+
+        Assert.True(first.Cursor > 0);
+        Assert.Equal(first.Cursor, second.Cursor);
+        Assert.Empty(second.Series);
+        Assert.Empty(second.Editions);
+        Assert.Empty(second.Volumes);
+    }
+
+    /// <summary>
+    /// The feed contains neither users nor cover images
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UsersAndCoverImagesAreNotReturned()
+    {
+        await UseContextAsync(context =>
+                              {
+                                  context.CoverImages.Add(new CoverImage
+                                                          {
+                                                              Id = Guid.CreateVersion7(),
+                                                              ContentType = "image/png",
+                                                              Data = [1, 2, 3]
+                                                          });
+
+                                  return context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                              });
+
+        using (var document = JsonDocument.Parse(await Client.GetStringAsync(ChangesPath, TestContext.Current.CancellationToken)))
+        {
+            var root = document.RootElement;
+
+            Assert.Equal(["cursor", "editions", "series", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(0, root.GetProperty("cursor").GetInt64());
+        }
+    }
+
+    #endregion // Methods
+}
