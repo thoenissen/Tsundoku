@@ -31,4 +31,4 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 
 ## Next step
 
-A fresh reviewer reviews repair round 1 and writes `07-reviewer.md`.
+The review passed (`07-reviewer.md`). Waits for the maintainer to decide the follow-up candidate, then publish.
