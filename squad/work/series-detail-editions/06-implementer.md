@@ -71,7 +71,7 @@ _None._
 
 | Command | Result |
 |---|---|
-| `dotnet tool run reihitsu-format --check` | `0 of 323 file(s) need formatting.` |
+| `dotnet tool run reihitsu-format --check` | `0 of 322 file(s) need formatting.` |
 | `dotnet build -c Release --no-incremental` | `0 Warning(s)`, `0 Error(s)` |
 | `dotnet test -c Release --no-build --filter "Category!=Integration"` | Client 294 passed, server 230 passed, 0 failed, 0 skipped |
 
