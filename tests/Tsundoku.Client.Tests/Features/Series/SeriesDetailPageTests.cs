@@ -36,9 +36,9 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     #region Fields
 
     /// <summary>
-    /// Time after which a deletion can be confirmed
+    /// Time for which commands are locked after the controls have been replaced
     /// </summary>
-    private static readonly TimeSpan _confirmationDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Provides the time, which only passes when a test advances it
@@ -232,6 +232,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         Assert.Equal("3 selected", cut.Find(".selection-bar [role=status]").TextContent);
 
+        await WaitForUnlockAsync(cut);
         ClickButton(cut, "Received");
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".selection-bar")));
@@ -271,6 +272,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.All(FindSection(cut, _second).QuerySelectorAll(".volume-tile"), tile => Assert.Equal("true", tile.GetAttribute("aria-pressed")));
         Assert.All(FindSection(cut, _first).QuerySelectorAll(".volume-tile"), tile => Assert.Equal("false", tile.GetAttribute("aria-pressed")));
 
+        await WaitForUnlockAsync(cut);
         ClickButton(cut, "Wishlist");
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".selection-bar")));
@@ -337,6 +339,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         cut.WaitForAssertion(() => Assert.Equal("1 selected", cut.Find(".selection-bar [role=status]").TextContent));
 
+        await WaitForUnlockAsync(cut);
         ClickButton(cut, "Ordered");
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".selection-bar")));
@@ -395,6 +398,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         cut.Find("#add-volumes-from").Change("1");
         cut.Find("#add-volumes-to").Change("4");
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
@@ -466,6 +470,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         ClickButton(cut, "Add several volumes");
         cut.Find("#add-volumes-to").Change("2");
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         AssertProblem(cut, UnconfirmedText);
@@ -473,6 +478,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Empty(GetTiles(cut, _first));
 
         // The disabled controls do not send other commands either.
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
         Assert.Single(_collection.SentCommands);
 
@@ -548,6 +554,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         ClickButton(cut, "Select volumes");
         FindButton(cut, "Select all").Click();
+        await WaitForUnlockAsync(cut);
         ClickButton(cut, "Received");
 
         AssertProblem(cut, IncompleteText);
@@ -583,6 +590,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         cut.Find("#edition-form-publisher").Change("Publisher");
         cut.Find("#edition-form-special-edition").Change(true);
         cut.Find("#edition-form-volume-count").Change("3");
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
@@ -632,6 +640,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         cut.Find("#edition-form-language").Change("En");
         cut.Find("#edition-form-publisher").Change("  ");
         cut.Find("#edition-form-special-edition").Change(false);
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
@@ -673,6 +682,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Equal("First", cut.Find("#edition-form-name").GetAttribute("value"));
         Assert.Equal("Entered", cut.Find("#edition-form-publisher").GetAttribute("value"));
 
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
@@ -727,6 +737,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         ClickButton(cut, "Add edition");
         cut.Find("#edition-form-name").Change("a\0b");
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         AssertProblem(cut, "The change could not be saved.");
@@ -766,7 +777,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         Assert.Empty(_collection.SentCommands);
 
-        WaitForConfirmation(cut);
+        await WaitForUnlockAsync(cut);
         FindButton(FindSection(cut, _first), "Delete edition").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(["Second"], cut.FindAll(".edition h2").Select(element => element.TextContent)));
@@ -798,7 +809,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.True(FindButton(cut, "Delete edition").HasAttribute("disabled"));
         Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
 
-        _timeProvider.Advance(_confirmationDelay - TimeSpan.FromMilliseconds(1));
+        await AdvanceAsync(cut, _lockDuration - TimeSpan.FromMilliseconds(1));
 
         ClickButton(cut, "Delete edition");
 
@@ -808,15 +819,214 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         ClickButton(cut, "Cancel");
         ClickButton(cut, "Delete edition");
 
-        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        await AdvanceAsync(cut, TimeSpan.FromMilliseconds(1));
 
         Assert.True(FindButton(cut, "Delete edition").HasAttribute("disabled"));
 
-        WaitForConfirmation(cut);
+        await WaitForUnlockAsync(cut);
         ClickButton(cut, "Delete edition");
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".edition")));
         Assert.IsType<DeleteEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+    }
+
+    /// <summary>
+    /// The button that adds a volume can appear under the finger that closed a form or the selection, so a double tap must not add one.
+    /// Afterwards every tap adds a volume.
+    /// </summary>
+    /// <param name="button">Button that replaces the actions</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Select volumes")]
+    [InlineData("Add several volumes")]
+    [InlineData("Edit edition")]
+    [InlineData("Delete edition")]
+    [InlineData("Add edition")]
+    public async Task DoubleTapOnCancelDoesNotAddVolume(string button)
+    {
+        _collection.Store(_series, _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, button);
+        await AdvanceAsync(cut, _lockDuration);
+        ClickButton(cut, "Cancel");
+        ClickButton(cut, "Add volume 2");
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.True(FindButton(cut, "Add volume 2").HasAttribute("disabled"));
+
+        await AdvanceAsync(cut, _lockDuration - TimeSpan.FromMilliseconds(1));
+
+        ClickButton(cut, "Add volume 2");
+
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+
+        await FindButton(cut, "Add volume 2").ClickAsync();
+        await FindButton(cut, "Add volume 3").ClickAsync();
+
+        Assert.Equal([2m, 3m], _collection.SentCommands.Select(commands => Assert.IsType<CreateVolumeCommand>(Assert.Single(commands)).Number));
+    }
+
+    /// <summary>
+    /// The button that adds a volume can appear under the finger that saved a form, so a double tap must not add one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnSaveDoesNotAddVolume()
+    {
+        _collection.Store(_series, _first);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit edition");
+        await WaitForUnlockAsync(cut);
+
+        await cut.Find("form").SubmitAsync();
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        Assert.IsType<UpdateEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+    }
+
+    /// <summary>
+    /// The button that adds a volume to another edition can appear under the finger that deleted an edition, so a double tap must not add
+    /// one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnConfirmationDoesNotAddVolume()
+    {
+        _collection.Store(_series, _first, _second);
+
+        var cut = await RenderPageAsync();
+
+        FindButton(FindSection(cut, _first), "Delete edition").Click();
+        await WaitForUnlockAsync(cut);
+
+        await FindButton(cut, "Delete edition").ClickAsync();
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        Assert.IsType<DeleteEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+    }
+
+    /// <summary>
+    /// The bar with the statuses covers the page, so the button that adds a volume can appear under the finger that changed the status
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnStatusDoesNotAddVolume()
+    {
+        _collection.Store(_series, _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Select volumes");
+        FindTile(cut, _first, "1").Click();
+        await WaitForUnlockAsync(cut);
+
+        await FindButton(cut, "Received").ClickAsync();
+        await FindButton(cut, "Add volume 2").ClickAsync();
+
+        Assert.IsType<SetVolumeStatusCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+    }
+
+    /// <summary>
+    /// The message about unanswered commands disappears as soon as they are repeated, so a double tap must not add a volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnTryAgainDoesNotAddVolume()
+    {
+        _collection.Store(_series, _first);
+
+        var cut = await RenderPageAsync();
+
+        _collection.LoseAnswers();
+
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+
+        _collection.StubCommands(_ => null);
+
+        await WaitForUnlockAsync(cut);
+
+        await FindButton(cut, "Try again").ClickAsync();
+        await FindButton(cut, "Add volume 2").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+    }
+
+    /// <summary>
+    /// The button that saves can appear under the finger that opened the form or started the selection, so a double tap must not save.
+    /// Closing is possible at once.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnOpeningButtonDoesNotSave()
+    {
+        _collection.Store(_series, _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit edition");
+
+        Assert.True(FindButton(cut, "Save").HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+
+        await cut.Find("form").SubmitAsync();
+
+        ClickButton(cut, "Cancel");
+        ClickButton(cut, "Add several volumes");
+
+        Assert.True(FindButton(cut, "Add").HasAttribute("disabled"));
+
+        cut.Find("#add-volumes-to").Change("3");
+
+        await cut.Find("form").SubmitAsync();
+
+        ClickButton(cut, "Cancel");
+        ClickButton(cut, "Select volumes");
+        FindTile(cut, _first, "1").Click();
+
+        Assert.True(FindButton(cut, "Received").HasAttribute("disabled"));
+
+        await FindButton(cut, "Received").ClickAsync();
+
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// The page itself can appear under the finger that opened it, for example after a series was added, so a double tap must not add a
+    /// volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapThatOpensPageDoesNotAddVolume()
+    {
+        _collection.Store(_series, _first);
+
+        await PullAsync();
+
+        var cut = Render<SeriesDetailPage>(parameters => parameters.Add(page => page.Id, _series.Id));
+
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.True(FindButton(cut, "Add volume 1").HasAttribute("disabled"));
+
+        await WaitForUnlockAsync(cut);
+
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        Assert.Single(_collection.SentCommands);
     }
 
     /// <summary>
@@ -839,6 +1049,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
                                  });
         _collection.StubCommands(_ => SyncCommandError.Deleted);
 
+        await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
         AssertProblem(cut, IncompleteText);
@@ -1048,17 +1259,6 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Lets the time pass after which the deletion of an edition can be confirmed
-    /// </summary>
-    /// <param name="cut">Rendered page showing the confirmation</param>
-    private void WaitForConfirmation(IRenderedComponent<SeriesDetailPage> cut)
-    {
-        _timeProvider.Advance(_confirmationDelay);
-
-        cut.WaitForAssertion(() => Assert.False(FindButton(cut, "Delete edition").HasAttribute("disabled")));
-    }
-
-    /// <summary>
     /// Adds volumes to an edition on the server
     /// </summary>
     /// <param name="edition">Edition</param>
@@ -1090,6 +1290,33 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// Lets time pass and waits until the page has reacted to it
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="duration">Duration</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AdvanceAsync(IRenderedComponent<SeriesDetailPage> cut, TimeSpan duration)
+    {
+        // The page continues on its dispatcher, so everything the elapsed time has triggered precedes the second call.
+        await cut.InvokeAsync(() => _timeProvider.Advance(duration));
+        await cut.InvokeAsync(() =>
+                              {
+                              });
+    }
+
+    /// <summary>
+    /// Lets the time pass for which commands are locked
+    /// </summary>
+    /// <param name="cut">Rendered page, on which no button is disabled for another reason</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task WaitForUnlockAsync(IRenderedComponent<SeriesDetailPage> cut)
+    {
+        await AdvanceAsync(cut, _lockDuration);
+
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.HasAttribute("disabled"));
+    }
+
+    /// <summary>
     /// Loads the changes of the server
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -1099,14 +1326,18 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Loads the collection and opens the page of the series
+    /// Loads the collection, opens the page of the series and waits until commands can be sent
     /// </summary>
     /// <returns>The rendered page</returns>
     private async Task<IRenderedComponent<SeriesDetailPage>> RenderPageAsync()
     {
         await PullAsync();
 
-        return Render<SeriesDetailPage>(parameters => parameters.Add(page => page.Id, _series.Id));
+        var cut = Render<SeriesDetailPage>(parameters => parameters.Add(page => page.Id, _series.Id));
+
+        await WaitForUnlockAsync(cut);
+
+        return cut;
     }
 
     #endregion // Methods

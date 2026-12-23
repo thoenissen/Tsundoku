@@ -50,6 +50,12 @@ public partial class EditionForm
     public EditionDto? Edition { get; set; }
 
     /// <summary>
+    /// Whether commands are locked for a moment, so that a double tap does not trigger a button that has just appeared
+    /// </summary>
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    /// <summary>
     /// Raised with the commands that save the entered values
     /// </summary>
     [Parameter]

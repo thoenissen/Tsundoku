@@ -17,6 +17,6 @@
     }
     <div class="form__actions">
         <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
-        <button type="submit" class="button button--primary">@L["SeriesDetail.Add"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["SeriesDetail.Add"]</button>
     </div>
 </form>

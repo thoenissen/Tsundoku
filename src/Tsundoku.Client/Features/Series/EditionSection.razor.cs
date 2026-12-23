@@ -56,6 +56,12 @@ public partial class EditionSection
     public required IReadOnlySet<Guid> SelectedVolumeIds { get; set; }
 
     /// <summary>
+    /// Whether commands are locked for a moment, so that a double tap does not trigger a button that has just appeared
+    /// </summary>
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    /// <summary>
     /// Raised with the identifier of a volume the user selects or deselects
     /// </summary>
     [Parameter]

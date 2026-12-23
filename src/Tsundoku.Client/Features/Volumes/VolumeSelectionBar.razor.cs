@@ -18,6 +18,12 @@ public partial class VolumeSelectionBar
     public int Count { get; set; }
 
     /// <summary>
+    /// Whether commands are locked for a moment, so that a double tap does not trigger a button that has just appeared
+    /// </summary>
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    /// <summary>
     /// Raised when the user chooses the new status of the selected volumes
     /// </summary>
     [Parameter]

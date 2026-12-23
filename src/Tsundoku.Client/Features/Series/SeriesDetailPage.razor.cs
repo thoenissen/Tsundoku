@@ -18,6 +18,17 @@ public partial class SeriesDetailPage : IDisposable
     #region Fields
 
     /// <summary>
+    /// Time for which commands are locked after the controls have been replaced, which is longer than the pause between the taps of a
+    /// double tap
+    /// </summary>
+    private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Ends the lock when the page is closed
+    /// </summary>
+    private readonly CancellationTokenSource _closed = new();
+
+    /// <summary>
     /// Identifiers of the selected volumes, which may include volumes deleted in the meantime
     /// </summary>
     private readonly HashSet<Guid> _selectedVolumeIds = [];
@@ -66,6 +77,16 @@ public partial class SeriesDetailPage : IDisposable
     /// </summary>
     private bool _isBusy;
 
+    /// <summary>
+    /// State of the page that decided which controls were rendered last, or <see langword="null"/> before the first rendering
+    /// </summary>
+    private object? _renderedControls;
+
+    /// <summary>
+    /// Marks the running lock, or <see langword="null"/> if commands are not locked
+    /// </summary>
+    private object? _lock;
+
     #endregion // Fields
 
     #region Properties
@@ -87,6 +108,12 @@ public partial class SeriesDetailPage : IDisposable
     /// </summary>
     [Inject]
     public required CommandDispatcher Dispatcher { get; set; }
+
+    /// <summary>
+    /// Measures the lock
+    /// </summary>
+    [Inject]
+    public required TimeProvider TimeProvider { get; set; }
 
     /// <summary>
     /// Series, or <see langword="null"/> if it is not part of the collection
@@ -119,6 +146,15 @@ public partial class SeriesDetailPage : IDisposable
     /// Whether new commands can be sent
     /// </summary>
     private bool CanSubmit => _isBusy == false && _unconfirmedCommands == null;
+
+    /// <summary>
+    /// Whether commands are locked, because the controls have just been replaced
+    /// </summary>
+    /// <remarks>
+    /// Controls are replaced in place, so a button can appear under the finger that caused the change. Without the lock, the second tap
+    /// of a double tap would send a command the user has not chosen.
+    /// </remarks>
+    private bool IsLocked => _lock != null || GetControls().Equals(_renderedControls) == false;
 
     /// <summary>
     /// Text describing why the last change did not succeed, or <see langword="null"/> if there is nothing to describe
@@ -165,6 +201,18 @@ public partial class SeriesDetailPage : IDisposable
     private bool HasActions()
     {
         return _isSelecting == false && GetOpenEditor() == SeriesDetailEditor.None;
+    }
+
+    /// <summary>
+    /// Gets the state of the page that decides which controls are shown
+    /// </summary>
+    /// <returns>The state, which can be compared with another one</returns>
+    /// <remarks>
+    /// The volumes are not part of it, so that several volumes can be added with one tap each.
+    /// </remarks>
+    private object GetControls()
+    {
+        return (Id, Series != null, GetOpenEditor(), _editorEditionId, _isSelecting, _problem);
     }
 
     /// <summary>
@@ -244,14 +292,14 @@ public partial class SeriesDetailPage : IDisposable
     }
 
     /// <summary>
-    /// Checks and sends new commands unless others are running or unanswered
+    /// Checks and sends new commands unless others are running or unanswered or the controls have just been replaced
     /// </summary>
     /// <param name="commands">Commands</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task SubmitAsync(IReadOnlyList<SyncCommand> commands)
     {
         // A second tap can arrive before the controls are rendered as disabled.
-        if (CanSubmit == false)
+        if (CanSubmit == false || IsLocked)
         {
             return;
         }
@@ -371,6 +419,40 @@ public partial class SeriesDetailPage : IDisposable
         EndSelection();
     }
 
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var controls = GetControls();
+
+        if (controls.Equals(_renderedControls))
+        {
+            return;
+        }
+
+        var currentLock = new object();
+
+        _renderedControls = controls;
+        _lock = currentLock;
+
+        // The lock starts after the rendering, because rendering many volumes can take longer than a double tap.
+        try
+        {
+            await Task.Delay(_lockDuration, TimeProvider, _closed.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // The controls may have been replaced again in the meantime, which has started another lock.
+        if (_lock == currentLock)
+        {
+            _lock = null;
+
+            StateHasChanged();
+        }
+    }
+
     #endregion // ComponentBase
 
     #region IDisposable
@@ -379,6 +461,9 @@ public partial class SeriesDetailPage : IDisposable
     public void Dispose()
     {
         Store.Changed -= OnCollectionChanged;
+
+        _closed.Cancel();
+        _closed.Dispose();
 
         GC.SuppressFinalize(this);
     }

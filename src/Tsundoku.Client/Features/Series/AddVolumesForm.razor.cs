@@ -38,6 +38,12 @@ public partial class AddVolumesForm
     public required IReadOnlyList<VolumeDto> Volumes { get; set; }
 
     /// <summary>
+    /// Whether commands are locked for a moment, so that a double tap does not trigger a button that has just appeared
+    /// </summary>
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    /// <summary>
     /// Raised with the numbers of the volumes to add
     /// </summary>
     [Parameter]
