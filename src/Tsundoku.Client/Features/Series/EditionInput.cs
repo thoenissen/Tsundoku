@@ -89,6 +89,22 @@ public sealed class EditionInput
     }
 
     /// <summary>
+    /// Creates the input for editing an edition
+    /// </summary>
+    /// <param name="edition">Edition</param>
+    /// <returns>The input with the values of the edition</returns>
+    public static EditionInput FromEdition(EditionDto edition)
+    {
+        return new EditionInput
+               {
+                   Name = edition.Name,
+                   Language = edition.Language,
+                   Publisher = edition.Publisher,
+                   IsSpecialEdition = edition.IsSpecialEdition
+               };
+    }
+
+    /// <summary>
     /// Converts <see cref="VolumeCount"/> to a number
     /// </summary>
     /// <returns>The number of volumes to create, or <see langword="null"/> if the text is no allowed number</returns>

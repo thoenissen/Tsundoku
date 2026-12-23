@@ -47,6 +47,9 @@
   <data name="Common.Cancel" xml:space="preserve">
     <value>Abbrechen</value>
   </data>
+  <data name="Common.Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
   <data name="Common.TryAgain" xml:space="preserve">
     <value>Erneut versuchen</value>
   </data>
@@ -400,6 +403,18 @@
   </data>
   <data name="SeriesDetail.Add" xml:space="preserve">
     <value>Hinzufügen</value>
+  </data>
+  <data name="SeriesDetail.AddEdition" xml:space="preserve">
+    <value>Ausgabe hinzufügen</value>
+  </data>
+  <data name="SeriesDetail.EditEdition" xml:space="preserve">
+    <value>Ausgabe bearbeiten</value>
+  </data>
+  <data name="SeriesDetail.DeleteEdition" xml:space="preserve">
+    <value>Ausgabe löschen</value>
+  </data>
+  <data name="SeriesDetail.DeleteEditionQuestion" xml:space="preserve">
+    <value>Ausgabe „{0}“ mit allen Bänden ({1}) löschen? Das kann nicht rückgängig gemacht werden.</value>
   </data>
   <data name="SeriesDetail.NotSaved" xml:space="preserve">
     <value>Die Änderung konnte nicht gespeichert werden.</value>

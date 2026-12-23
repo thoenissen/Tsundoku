@@ -13,5 +13,20 @@ public enum SeriesDetailEditor
     /// <summary>
     /// Adds several volumes to an edition
     /// </summary>
-    AddVolumes
+    AddVolumes,
+
+    /// <summary>
+    /// Adds an edition to the series
+    /// </summary>
+    AddEdition,
+
+    /// <summary>
+    /// Changes the values of an edition
+    /// </summary>
+    EditEdition,
+
+    /// <summary>
+    /// Asks for confirmation before an edition is deleted
+    /// </summary>
+    DeleteEdition
 }

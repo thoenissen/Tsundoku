@@ -161,6 +161,17 @@ code {
     background: var(--color-primary-hover);
 }
 
+.button--danger,
+.button--danger:hover {
+    border-color: var(--color-error);
+    background: var(--color-error);
+    color: var(--color-on-error);
+}
+
+.button--danger:hover {
+    filter: brightness(0.92);
+}
+
 .button:disabled {
     opacity: 0.6;
     cursor: default;

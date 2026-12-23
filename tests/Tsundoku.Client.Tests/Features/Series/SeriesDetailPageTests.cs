@@ -539,20 +539,270 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If another user deletes the edition whose form is open, the other actions are available again
+    /// A new edition is created with its volumes in one request and has a section of its own
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task FormOfDeletedEditionIsClosed()
+    public async Task EditionIsAddedWithVolumes()
+    {
+        _collection.Store(_series, _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add edition");
+
+        Assert.True(string.IsNullOrEmpty(cut.Find("#edition-form-name").GetAttribute("value")));
+        Assert.True(string.IsNullOrEmpty(cut.Find("#edition-form-volume-count").GetAttribute("value")));
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() is "Add edition" or "Edit edition" or "Select volumes");
+
+        cut.Find("#edition-form-name").Change(" New ");
+        cut.Find("#edition-form-language").Change("De");
+        cut.Find("#edition-form-publisher").Change("Publisher");
+        cut.Find("#edition-form-special-edition").Change(true);
+        cut.Find("#edition-form-volume-count").Change("3");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
+
+        var commands = Assert.Single(_collection.SentCommands);
+        var edition = Assert.IsType<CreateEditionCommand>(commands[0]);
+
+        Assert.Equal((_series.Id, "New", EditionLanguage.De, "Publisher", true),
+                     (edition.SeriesId, edition.Name, edition.Language, edition.Publisher, edition.IsSpecialEdition));
+        Assert.Equal([(edition.EntityId, 1m), (edition.EntityId, 2m), (edition.EntityId, 3m)],
+                     commands.Skip(1)
+                             .Cast<CreateVolumeCommand>()
+                             .Select(command => (command.EditionId, command.Number)));
+        Assert.Equal(["1", "2", "3"], cut.FindAll($"#edition-{edition.EntityId} .volume-tile__text").Select(element => element.TextContent));
+        Assert.Equal(["1"], GetTiles(cut, _first));
+    }
+
+    /// <summary>
+    /// The values of an edition can be changed, but not its volumes
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EditionIsEdited()
+    {
+        _collection.Store(_series,
+                          _first with
+                                 {
+                                     Version = 3,
+                                     Publisher = "Publisher",
+                                     IsSpecialEdition = true
+                                 },
+                          _second);
+        AddVolumes(_first, 1, 2);
+
+        var cut = await RenderPageAsync();
+
+        FindButton(FindSection(cut, _first), "Edit edition").Click();
+
+        Assert.NotNull(cut.Find("form").Closest($"#edition-{_first.Id}"));
+        Assert.Equal("First", cut.Find("#edition-form-name").GetAttribute("value"));
+        Assert.Equal("De", cut.Find("#edition-form-language").GetAttribute("value"));
+        Assert.Equal("Publisher", cut.Find("#edition-form-publisher").GetAttribute("value"));
+        Assert.True(cut.Find("#edition-form-special-edition").HasAttribute("checked"));
+        Assert.Empty(cut.FindAll("#edition-form-volume-count"));
+
+        cut.Find("#edition-form-name").Change(" Changed ");
+        cut.Find("#edition-form-language").Change("En");
+        cut.Find("#edition-form-publisher").Change("  ");
+        cut.Find("#edition-form-special-edition").Change(false);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
+
+        var command = Assert.IsType<UpdateEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+
+        Assert.Equal((_first.Id, 3L, "Changed", EditionLanguage.En, null, false),
+                     (command.EntityId, command.BaseVersion, command.Name, command.Language, command.Publisher, command.IsSpecialEdition));
+        Assert.Equal("Changed", FindSection(cut, _first).QuerySelector("h2")?.TextContent);
+        Assert.Equal("English", FindSection(cut, _first).QuerySelector(".edition__detail")?.TextContent);
+        Assert.Equal(["1", "2"], GetTiles(cut, _first));
+        Assert.Equal("Second", FindSection(cut, _second).QuerySelector("h2")?.TextContent);
+    }
+
+    /// <summary>
+    /// If another user changes the edition while its form is open, the entered values stay and the update is based on the version the
+    /// user has seen, so that the server recognizes the conflict
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EditIsBasedOnVersionShown()
+    {
+        _collection.Store(_series, _first);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit edition");
+        cut.Find("#edition-form-publisher").Change("Entered");
+
+        _collection.Store(_first with
+                                 {
+                                     Version = 2,
+                                     Name = "Other user"
+                                 });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("Other user", FindSection(cut, _first).QuerySelector("h2")?.TextContent));
+        Assert.Equal("First", cut.Find("#edition-form-name").GetAttribute("value"));
+        Assert.Equal("Entered", cut.Find("#edition-form-publisher").GetAttribute("value"));
+
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
+
+        var command = Assert.IsType<UpdateEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+
+        Assert.Equal((1L, "First", "Entered"), (command.BaseVersion, command.Name, command.Publisher));
+    }
+
+    /// <summary>
+    /// Invalid values are reported at their field, and nothing is sent
+    /// </summary>
+    /// <param name="name">Name of the edition</param>
+    /// <param name="publisherLength">Length of the publisher</param>
+    /// <param name="volumeCount">Number of volumes</param>
+    /// <param name="expected">Expected error</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("  ", 0, "1", "Enter a name with at most 200 characters.")]
+    [InlineData("Edition", 201, "1", "Enter a publisher with at most 200 characters.")]
+    [InlineData("Edition", 0, "501", "Enter a number between 0 and 500.")]
+    public async Task InvalidEditionIsNotSent(string name, int publisherLength, string volumeCount, string expected)
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add edition");
+        cut.Find("#edition-form-name").Change(name);
+        cut.Find("#edition-form-publisher").Change(new string('a', publisherLength));
+        cut.Find("#edition-form-volume-count").Change(volumeCount);
+
+        Assert.Empty(cut.FindAll("[role=alert]"));
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(expected, cut.Find(".form__field [role=alert]").TextContent);
+        Assert.Single(cut.FindAll("[role=alert]"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A value the server cannot store is reported without sending anything, and the form stays open
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task InvalidCommandsAreNotSent()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add edition");
+        cut.Find("#edition-form-name").Change("a\0b");
+        cut.Find("form").Submit();
+
+        AssertProblem(cut, "The change could not be saved.");
+        Assert.Empty(_collection.SentCommands);
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+        Assert.Single(cut.FindAll("form"));
+
+        ClickButton(cut, "Cancel");
+
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// An edition is deleted with its volumes, but only after the user has confirmed it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EditionIsDeletedAfterConfirmation()
+    {
+        _collection.Store(_series, _first, _second);
+        AddVolumes(_first, 1, 2);
+        AddVolumes(_second, 1);
+
+        var cut = await RenderPageAsync();
+
+        FindButton(FindSection(cut, _first), "Delete edition").Click();
+
+        Assert.Contains("Delete the edition \"First\" with all its volumes (2)? This cannot be undone.", FindSection(cut, _first).TextContent, StringComparison.Ordinal);
+
+        ClickButton(cut, "Cancel");
+
+        Assert.DoesNotContain("This cannot be undone.", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(_collection.SentCommands);
+
+        FindButton(FindSection(cut, _first), "Delete edition").Click();
+
+        Assert.Empty(_collection.SentCommands);
+
+        FindButton(FindSection(cut, _first), "Delete edition").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Second"], cut.FindAll(".edition h2").Select(element => element.TextContent)));
+
+        var command = Assert.IsType<DeleteEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+
+        Assert.Equal((_first.Id, 1L), (command.EntityId, command.BaseVersion));
+        Assert.Equal(["1"], GetTiles(cut, _second));
+        Assert.Empty(Services.GetRequiredService<CollectionStore>().GetVolumes(_first.Id));
+        FindButton(cut, "Add edition");
+    }
+
+    /// <summary>
+    /// Changing an edition another user has deleted is reported
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EditionDeletedInMeantimeIsReported()
+    {
+        _collection.Store(_series, _first);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit edition");
+        cut.Find("#edition-form-name").Change("Changed");
+
+        _collection.Store(_first with
+                                 {
+                                     IsDeleted = true
+                                 });
+        _collection.StubCommands(_ => SyncCommandError.Deleted);
+
+        cut.Find("form").Submit();
+
+        AssertProblem(cut, IncompleteText);
+        Assert.Empty(cut.FindAll(".edition"));
+        Assert.Contains("This series has no editions yet.", cut.Markup, StringComparison.Ordinal);
+        FindButton(cut, "Add edition");
+    }
+
+    /// <summary>
+    /// If another user deletes the edition whose form is open, the other actions are available again
+    /// </summary>
+    /// <param name="button">Button that opens the form</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Add several volumes")]
+    [InlineData("Edit edition")]
+    [InlineData("Delete edition")]
+    public async Task FormOfDeletedEditionIsClosed(string button)
     {
         _collection.Store(_series, _first, _second);
         AddVolumes(_second, 1);
 
         var cut = await RenderPageAsync();
 
-        FindButton(FindSection(cut, _first), "Add several volumes").Click();
+        FindButton(FindSection(cut, _first), button).Click();
 
-        Assert.Single(cut.FindAll("form"));
+        Assert.Empty(FindSection(cut, _second).QuerySelectorAll("button"));
 
         _collection.Store(_first with
                                  {
@@ -561,10 +811,10 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         await PullAsync();
 
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".edition")));
+        Assert.Empty(cut.FindAll("form"));
         FindButton(cut, "Select volumes");
-        FindButton(FindSection(cut, _second), "Add several volumes").Click();
-        Assert.Single(cut.FindAll("form"));
+        FindButton(FindSection(cut, _second), button);
     }
 
     /// <summary>

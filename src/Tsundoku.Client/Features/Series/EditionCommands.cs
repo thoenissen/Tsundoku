@@ -37,6 +37,39 @@ public static class EditionCommands
     }
 
     /// <summary>
+    /// Creates the command that replaces the values of an edition
+    /// </summary>
+    /// <param name="edition">Edition in the version the user has seen</param>
+    /// <param name="input">Valid input</param>
+    /// <returns>The command</returns>
+    public static UpdateEditionCommand Update(EditionDto edition, EditionInput input)
+    {
+        return new UpdateEditionCommand
+               {
+                   EntityId = edition.Id,
+                   BaseVersion = edition.Version,
+                   Name = GetName(input),
+                   Language = input.Language,
+                   Publisher = GetPublisher(input),
+                   IsSpecialEdition = input.IsSpecialEdition
+               };
+    }
+
+    /// <summary>
+    /// Creates the command that deletes an edition with its volumes
+    /// </summary>
+    /// <param name="edition">Edition in the version the user has seen</param>
+    /// <returns>The command</returns>
+    public static DeleteEditionCommand Delete(EditionDto edition)
+    {
+        return new DeleteEditionCommand
+               {
+                   EntityId = edition.Id,
+                   BaseVersion = edition.Version
+               };
+    }
+
+    /// <summary>
     /// Creates the commands that add volumes to an edition
     /// </summary>
     /// <param name="editionId">Identifier of the edition</param>

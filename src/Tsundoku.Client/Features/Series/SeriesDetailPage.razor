@@ -64,6 +64,20 @@ else
                             OnEditorClosed="CloseEditor"
                             OnSubmitted="SubmitAsync" />
         }
+
+        @if (GetOpenEditor() == SeriesDetailEditor.AddEdition)
+        {
+            <section class="card">
+                <h2>@L["SeriesDetail.AddEdition"]</h2>
+                <EditionForm SeriesId="Id" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
+            </section>
+        }
+        else if (HasActions())
+        {
+            <p>
+                <button type="button" id="series-detail-add-edition" class="button" @onclick="() => OpenEditor(SeriesDetailEditor.AddEdition, null)">@L["SeriesDetail.AddEdition"]</button>
+            </p>
+        }
     </fieldset>
 
     @if (_isSelecting || ProblemText != null)
