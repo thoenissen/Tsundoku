@@ -1,3 +1,90 @@
 @page "/series/{Id:guid}"
+@using Tsundoku.Client.Features.Volumes
 
-<PlaceholderPage Title="@L["Pages.Series"]" />
+<PageTitle>@L["Common.PageTitle", Series?.TitleRomaji ?? L["Pages.Series"].Value]</PageTitle>
+
+@if (Store.IsLoaded == false)
+{
+    <h1>@L["Pages.Series"]</h1>
+    <LoadingIndicator />
+}
+else if (Series == null)
+{
+    <h1>@L["Pages.Series"]</h1>
+    <p>@L["SeriesDetail.NotFound"]</p>
+    <a class="button button--primary" href="series">@L["SeriesDetail.BackToCollection"]</a>
+}
+else
+{
+    <h1 class="series-title">@Series.TitleRomaji</h1>
+
+    <fieldset class="fieldset" disabled="@(CanSubmit == false)">
+        <section class="card media-summary">
+            @if (Series.CoverImageId == null)
+            {
+                <span class="media-summary__cover"></span>
+            }
+            else
+            {
+                <img class="media-summary__cover" src="api/covers/@Series.CoverImageId" alt="" width="64" height="96" />
+            }
+            <div class="media-summary__text">
+                @foreach (var title in OtherTitles)
+                {
+                    <span class="media-summary__detail">@title</span>
+                }
+                <span class="media-summary__detail">@L[$"SeriesType.{Series.Type}"]</span>
+                <a href="https://anilist.co/manga/@Series.AniListMediaId" target="_blank" rel="noopener noreferrer">@L["SeriesDetail.OpenAniList"]</a>
+            </div>
+        </section>
+
+        @if (Editions.Count == 0)
+        {
+            <p>@L["SeriesDetail.NoEditions"]</p>
+        }
+        else if (HasActions() && Volumes.Count > 0)
+        {
+            <p>
+                <button type="button" class="button" @onclick="StartSelection">@L["SeriesDetail.SelectVolumes"]</button>
+            </p>
+        }
+
+        @foreach (var edition in Editions)
+        {
+            <EditionSection @key="edition.Id"
+                            Edition="edition"
+                            Volumes="Store.GetVolumes(edition.Id)"
+                            Editor="GetEditor(edition)"
+                            HasActions="HasActions()"
+                            IsSelecting="_isSelecting"
+                            SelectedVolumeIds="_selectedVolumeIds"
+                            OnVolumeToggled="ToggleVolume"
+                            OnAllSelected="() => SelectAll(edition)"
+                            OnEditorOpened="editor => OpenEditor(editor, edition.Id)"
+                            OnEditorClosed="CloseEditor"
+                            OnSubmitted="SubmitAsync" />
+        }
+    </fieldset>
+
+    @if (_isSelecting || ProblemText != null)
+    {
+        <div class="action-bar">
+            @if (ProblemText != null)
+            {
+                <div class="action-bar__problem">
+                    <p id="series-detail-problem" class="form__error" role="alert">@ProblemText</p>
+                    @if (_problem == SeriesDetailProblem.Unconfirmed)
+                    {
+                        <button type="button" class="button button--primary" @onclick="RetryAsync">@L["Common.TryAgain"]</button>
+                    }
+                </div>
+            }
+            @if (_isSelecting)
+            {
+                <fieldset class="fieldset" disabled="@(CanSubmit == false)">
+                    <VolumeSelectionBar Count="SelectedVolumes.Count" OnStatusSelected="SetStatusAsync" OnCancelled="EndSelection" />
+                </fieldset>
+            }
+        </div>
+    }
+}

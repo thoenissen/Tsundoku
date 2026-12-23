@@ -100,12 +100,13 @@ public sealed class CollectionStore
     /// Gets the editions of a series
     /// </summary>
     /// <param name="seriesId">Identifier of the series</param>
-    /// <returns>The editions in no particular order</returns>
+    /// <returns>The editions ordered by their creation</returns>
     public IReadOnlyList<EditionDto> GetEditions(Guid seriesId)
     {
         return _view.Editions
                     .Values
                     .Where(edition => edition.IsDeleted == false && edition.SeriesId == seriesId)
+                    .OrderBy(edition => edition.Id)
                     .ToList();
     }
 

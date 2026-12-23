@@ -55,6 +55,18 @@ public static class EditionCommands
     }
 
     /// <summary>
+    /// Gets the number of the volume that follows the highest one, regardless of gaps
+    /// </summary>
+    /// <param name="volumes">Volumes of the edition</param>
+    /// <returns>The next whole number, or 1 if there are no volumes</returns>
+    public static decimal GetNextNumber(IReadOnlyList<VolumeDto> volumes)
+    {
+        return volumes.Count == 0
+                   ? 1
+                   : decimal.Floor(volumes.Max(volume => volume.Number)) + 1;
+    }
+
+    /// <summary>
     /// Gets the name to store
     /// </summary>
     /// <param name="input">Input</param>

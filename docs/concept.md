@@ -329,7 +329,7 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 | `/` | Dashboard: releases this week, overdue deliveries, unresolved scans, volume suggestions, sync status |
 | `/series` | Collection overview: search, filters (type, language, has missing volumes, has open orders), button that adds a series |
 | `/series/new` | AniList search → first edition → number of volumes. Nothing is stored before the last step, which creates the series with its cover, edition and volumes 1..n (at most 500 at once) together. Selecting a series that already exists opens it. If the cover cannot be loaded, the user can try again or create the series without it |
-| `/series/{id}` | Editions with a volume grid: status (color/icon), per-user read state (avatars), multi-select for status changes and ordering |
+| `/series/{id}` | Header with cover, titles, type and AniList link; one section per edition with a volume grid: status (color/icon), per-user read state (avatars). A selection mode selects volumes across editions to set any status at once and to order them. Adds the next volume with one tap or a range of volumes (at most 500 at once, existing numbers are skipped) |
 | `/volumes/{id}` | Details, ISBN (also via scan), cover, order history, read state override |
 | `/orders`, `/orders/new`, `/orders/{id}` | Orders with items; volumes from multiple series per order |
 | `/scan` | Toggle Receive / Check, list of unresolved scans |

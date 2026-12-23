@@ -1,0 +1,16 @@
+@if (IsSelecting)
+{
+    <button type="button" class="@CssClass" title="@Title" aria-pressed="@(IsSelected ? "true" : "false")" @onclick="OnToggled">
+        <VolumeStatusIcon Status="Volume.Status" />
+        <span class="volume-tile__text">@Text</span>
+        <span class="visually-hidden">@StatusText</span>
+    </button>
+}
+else
+{
+    <a class="@CssClass" title="@Title" href="volumes/@Volume.Id">
+        <VolumeStatusIcon Status="Volume.Status" />
+        <span class="volume-tile__text">@Text</span>
+        <span class="visually-hidden">@StatusText</span>
+    </a>
+}

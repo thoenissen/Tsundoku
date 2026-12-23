@@ -44,6 +44,9 @@
   <data name="Common.Loading" xml:space="preserve">
     <value>Wird geladen…</value>
   </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
   <data name="Common.TryAgain" xml:space="preserve">
     <value>Erneut versuchen</value>
   </data>
@@ -328,5 +331,83 @@
   </data>
   <data name="AddSeries.AlreadyExists" xml:space="preserve">
     <value>Diese Serie ist bereits Teil der Sammlung.</value>
+  </data>
+  <data name="SeriesType.Manga" xml:space="preserve">
+    <value>Manga</value>
+  </data>
+  <data name="SeriesType.LightNovel" xml:space="preserve">
+    <value>Light Novel</value>
+  </data>
+  <data name="VolumeStatus.NotOwned" xml:space="preserve">
+    <value>Nicht vorhanden</value>
+  </data>
+  <data name="VolumeStatus.Wishlist" xml:space="preserve">
+    <value>Wunschliste</value>
+  </data>
+  <data name="VolumeStatus.Ordered" xml:space="preserve">
+    <value>Bestellt</value>
+  </data>
+  <data name="VolumeStatus.Received" xml:space="preserve">
+    <value>Erhalten</value>
+  </data>
+  <data name="SeriesDetail.OpenAniList" xml:space="preserve">
+    <value>Auf AniList ansehen</value>
+  </data>
+  <data name="SeriesDetail.NotFound" xml:space="preserve">
+    <value>Diese Serie ist nicht Teil der Sammlung.</value>
+  </data>
+  <data name="SeriesDetail.BackToCollection" xml:space="preserve">
+    <value>Zurück zur Sammlung</value>
+  </data>
+  <data name="SeriesDetail.NoEditions" xml:space="preserve">
+    <value>Diese Serie hat noch keine Ausgaben.</value>
+  </data>
+  <data name="SeriesDetail.NoVolumes" xml:space="preserve">
+    <value>Diese Ausgabe hat noch keine Bände.</value>
+  </data>
+  <data name="SeriesDetail.SelectVolumes" xml:space="preserve">
+    <value>Bände auswählen</value>
+  </data>
+  <data name="SeriesDetail.SelectAll" xml:space="preserve">
+    <value>Alle auswählen</value>
+  </data>
+  <data name="SeriesDetail.SelectedCount" xml:space="preserve">
+    <value>{0} ausgewählt</value>
+  </data>
+  <data name="SeriesDetail.SetStatus" xml:space="preserve">
+    <value>Status setzen</value>
+  </data>
+  <data name="SeriesDetail.AddNextVolume" xml:space="preserve">
+    <value>Band {0} hinzufügen</value>
+  </data>
+  <data name="SeriesDetail.AddVolumes" xml:space="preserve">
+    <value>Mehrere Bände hinzufügen</value>
+  </data>
+  <data name="SeriesDetail.VolumesFrom" xml:space="preserve">
+    <value>Von Band</value>
+  </data>
+  <data name="SeriesDetail.VolumesTo" xml:space="preserve">
+    <value>Bis Band</value>
+  </data>
+  <data name="SeriesDetail.AddVolumesHint" xml:space="preserve">
+    <value>Bereits vorhandene Bände werden übersprungen.</value>
+  </data>
+  <data name="SeriesDetail.VolumeRangeInvalid" xml:space="preserve">
+    <value>Gib ganze Zahlen in aufsteigender Reihenfolge ein, höchstens {0} Bände auf einmal.</value>
+  </data>
+  <data name="SeriesDetail.VolumesExist" xml:space="preserve">
+    <value>Alle diese Bände sind bereits vorhanden.</value>
+  </data>
+  <data name="SeriesDetail.Add" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="SeriesDetail.NotSaved" xml:space="preserve">
+    <value>Die Änderung konnte nicht gespeichert werden.</value>
+  </data>
+  <data name="SeriesDetail.Unconfirmed" xml:space="preserve">
+    <value>Es ist nicht sicher, dass alles gespeichert wurde. Versuche es erneut; es wird nichts doppelt ausgeführt.</value>
+  </data>
+  <data name="SeriesDetail.Incomplete" xml:space="preserve">
+    <value>Es konnte nicht alles gespeichert werden, weil der Eintrag inzwischen gelöscht wurde.</value>
   </data>
 </root>

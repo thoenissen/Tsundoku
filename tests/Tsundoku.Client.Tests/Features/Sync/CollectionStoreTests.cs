@@ -122,6 +122,25 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// Editions are ordered by their creation, regardless of the order in which they are received
+    /// </summary>
+    [Fact]
+    public void EditionsAreOrderedByCreation()
+    {
+        var series = SyncTestData.CreateSeries();
+        var editions = Enumerable.Range(1, 5)
+                                 .Select(day => SyncTestData.CreateEdition(series) with
+                                                                                   {
+                                                                                       Id = Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(day))
+                                                                                   })
+                                 .ToList();
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. editions.AsEnumerable().Reverse()]), []);
+
+        Assert.Equal(editions, _store.GetEditions(series.Id));
+    }
+
+    /// <summary>
     /// Volumes are ordered by their number, not by their text
     /// </summary>
     [Fact]

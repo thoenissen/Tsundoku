@@ -1,0 +1,33 @@
+using Microsoft.AspNetCore.Components;
+
+using Tsundoku.Shared.Features.Volumes;
+
+namespace Tsundoku.Client.Features.Volumes;
+
+/// <summary>
+/// Actions for the selected volumes
+/// </summary>
+public partial class VolumeSelectionBar
+{
+    #region Properties
+
+    /// <summary>
+    /// Number of selected volumes
+    /// </summary>
+    [Parameter]
+    public int Count { get; set; }
+
+    /// <summary>
+    /// Raised when the user chooses the new status of the selected volumes
+    /// </summary>
+    [Parameter]
+    public EventCallback<VolumeStatus> OnStatusSelected { get; set; }
+
+    /// <summary>
+    /// Raised when the user ends the selection without a change
+    /// </summary>
+    [Parameter]
+    public EventCallback OnCancelled { get; set; }
+
+    #endregion // Properties
+}

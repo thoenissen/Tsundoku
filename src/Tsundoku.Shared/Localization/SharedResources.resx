@@ -44,6 +44,9 @@
   <data name="Common.Loading" xml:space="preserve">
     <value>Loading…</value>
   </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="Common.TryAgain" xml:space="preserve">
     <value>Try again</value>
   </data>
@@ -328,5 +331,83 @@
   </data>
   <data name="AddSeries.AlreadyExists" xml:space="preserve">
     <value>This series is already part of the collection.</value>
+  </data>
+  <data name="SeriesType.Manga" xml:space="preserve">
+    <value>Manga</value>
+  </data>
+  <data name="SeriesType.LightNovel" xml:space="preserve">
+    <value>Light novel</value>
+  </data>
+  <data name="VolumeStatus.NotOwned" xml:space="preserve">
+    <value>Not owned</value>
+  </data>
+  <data name="VolumeStatus.Wishlist" xml:space="preserve">
+    <value>Wishlist</value>
+  </data>
+  <data name="VolumeStatus.Ordered" xml:space="preserve">
+    <value>Ordered</value>
+  </data>
+  <data name="VolumeStatus.Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="SeriesDetail.OpenAniList" xml:space="preserve">
+    <value>View on AniList</value>
+  </data>
+  <data name="SeriesDetail.NotFound" xml:space="preserve">
+    <value>This series is not part of the collection.</value>
+  </data>
+  <data name="SeriesDetail.BackToCollection" xml:space="preserve">
+    <value>Back to the collection</value>
+  </data>
+  <data name="SeriesDetail.NoEditions" xml:space="preserve">
+    <value>This series has no editions yet.</value>
+  </data>
+  <data name="SeriesDetail.NoVolumes" xml:space="preserve">
+    <value>This edition has no volumes yet.</value>
+  </data>
+  <data name="SeriesDetail.SelectVolumes" xml:space="preserve">
+    <value>Select volumes</value>
+  </data>
+  <data name="SeriesDetail.SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="SeriesDetail.SelectedCount" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="SeriesDetail.SetStatus" xml:space="preserve">
+    <value>Set status</value>
+  </data>
+  <data name="SeriesDetail.AddNextVolume" xml:space="preserve">
+    <value>Add volume {0}</value>
+  </data>
+  <data name="SeriesDetail.AddVolumes" xml:space="preserve">
+    <value>Add several volumes</value>
+  </data>
+  <data name="SeriesDetail.VolumesFrom" xml:space="preserve">
+    <value>From volume</value>
+  </data>
+  <data name="SeriesDetail.VolumesTo" xml:space="preserve">
+    <value>To volume</value>
+  </data>
+  <data name="SeriesDetail.AddVolumesHint" xml:space="preserve">
+    <value>Volumes that already exist are skipped.</value>
+  </data>
+  <data name="SeriesDetail.VolumeRangeInvalid" xml:space="preserve">
+    <value>Enter whole numbers in ascending order, at most {0} volumes at once.</value>
+  </data>
+  <data name="SeriesDetail.VolumesExist" xml:space="preserve">
+    <value>All of these volumes already exist.</value>
+  </data>
+  <data name="SeriesDetail.Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SeriesDetail.NotSaved" xml:space="preserve">
+    <value>The change could not be saved.</value>
+  </data>
+  <data name="SeriesDetail.Unconfirmed" xml:space="preserve">
+    <value>It is not certain that everything was saved. Try again; nothing will be applied twice.</value>
+  </data>
+  <data name="SeriesDetail.Incomplete" xml:space="preserve">
+    <value>Not everything could be saved, because the entry was deleted in the meantime.</value>
   </data>
 </root>

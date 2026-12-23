@@ -38,5 +38,20 @@ public enum IconName
     /// <summary>
     /// Sign-out
     /// </summary>
-    SignOut
+    SignOut,
+
+    /// <summary>
+    /// Volume that is not owned
+    /// </summary>
+    NotOwned,
+
+    /// <summary>
+    /// Volume on the wishlist
+    /// </summary>
+    Wishlist,
+
+    /// <summary>
+    /// Volume that was received
+    /// </summary>
+    Received
 }
