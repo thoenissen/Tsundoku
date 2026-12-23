@@ -8,7 +8,12 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+The maintainer chose option A for all four open questions of `01-planner.md`:
+
+1. Missing volumes: a series has missing volumes when at least one recorded volume is neither received nor ordered (`NotOwned` or `Wishlist`).
+2. Volume counts: per language. With a language selected, the missing filter regards only that language.
+3. List/grid: one adaptive view, a list on phones and a grid of cards on wider screens, without a switch.
+4. Search and filters are kept until the app is reloaded or closed.
 
 ## Decisions
 
@@ -22,4 +27,4 @@ None yet.
 
 ## Next step
 
-Waits for the maintainer's answers to the four open questions in `01-planner.md`.
+Planner folds the answers into `02-planner.md`, then the plan review.
