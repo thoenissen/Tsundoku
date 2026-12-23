@@ -30,4 +30,4 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 
 ## Next step
 
-Implementer implements `02-planner.md` and writes `04-implementer.md`.
+Reviewer reviews the change and writes `05-reviewer.md`.
