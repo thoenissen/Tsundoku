@@ -329,4 +329,40 @@
   <data name="AddSeries.AlreadyExists" xml:space="preserve">
     <value>Diese Serie ist bereits Teil der Sammlung.</value>
   </data>
+  <data name="SeriesType.Manga" xml:space="preserve">
+    <value>Manga</value>
+  </data>
+  <data name="SeriesType.LightNovel" xml:space="preserve">
+    <value>Light Novel</value>
+  </data>
+  <data name="Collection.Search" xml:space="preserve">
+    <value>Titel durchsuchen</value>
+  </data>
+  <data name="Collection.Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Collection.AllTypes" xml:space="preserve">
+    <value>Alle Typen</value>
+  </data>
+  <data name="Collection.Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="Collection.AllLanguages" xml:space="preserve">
+    <value>Alle Sprachen</value>
+  </data>
+  <data name="Collection.MissingOnly" xml:space="preserve">
+    <value>Nur mit fehlenden Bänden</value>
+  </data>
+  <data name="Collection.LanguageVolumes" xml:space="preserve">
+    <value>{0}: {1} von {2} erhalten</value>
+  </data>
+  <data name="Collection.Empty" xml:space="preserve">
+    <value>Die Sammlung enthält noch keine Serien.</value>
+  </data>
+  <data name="Collection.NoMatches" xml:space="preserve">
+    <value>Keine Serie entspricht der Suche und den Filtern.</value>
+  </data>
+  <data name="Collection.LoadFailed" xml:space="preserve">
+    <value>Die Sammlung konnte nicht geladen werden, weil der Server nicht erreichbar ist oder einen Fehler gemeldet hat.</value>
+  </data>
 </root>

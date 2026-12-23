@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Tsundoku.Client;
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.AniList;
+using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Setup;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
@@ -41,6 +42,7 @@ builder.Services.AddScoped<SyncClient>();
 builder.Services.AddScoped<CollectionStore>();
 builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<CommandDispatcher>();
+builder.Services.AddScoped<SeriesFilter>();
 builder.Services.AddSingleton<CultureService>();
 builder.Services.AddSingleton<ConnectivityService>();
 
