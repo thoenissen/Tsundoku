@@ -20,7 +20,7 @@ public sealed class AddSeriesCommandsTests
     {
         var coverId = Guid.CreateVersion7();
         var commands = AddSeriesCommands.Create(AddSeriesTestData.CreateMedia(),
-                                                new AddSeriesInput
+                                                new EditionInput
                                                 {
                                                     Name = "  Edition ",
                                                     Language = EditionLanguage.En,
@@ -159,9 +159,9 @@ public sealed class AddSeriesCommandsTests
     /// Creates a valid input
     /// </summary>
     /// <returns>The input</returns>
-    private static AddSeriesInput CreateInput()
+    private static EditionInput CreateInput()
     {
-        return new AddSeriesInput
+        return new EditionInput
                {
                    Name = "Edition"
                };

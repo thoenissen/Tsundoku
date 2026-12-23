@@ -7,9 +7,7 @@ using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Infrastructure.Localization;
 using Tsundoku.Shared.Features.AniList;
-using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
-using Tsundoku.Shared.Localization;
 
 namespace Tsundoku.Client.Features.Series;
 
@@ -46,7 +44,7 @@ public partial class AddSeriesPage : IDisposable
     /// <summary>
     /// Entered values of the edition
     /// </summary>
-    private AddSeriesInput _input = new();
+    private EditionInput _input = new();
 
     /// <summary>
     /// Whether the errors of the entered values are shown
@@ -214,13 +212,8 @@ public partial class AddSeriesPage : IDisposable
         }
 
         _selected = media;
-        _input = new AddSeriesInput
-                 {
-                     Language = CultureService.CurrentCulture == SupportedCultures.German
-                                    ? EditionLanguage.De
-                                    : EditionLanguage.En,
-                     VolumeCount = media.VolumeCount?.ToString(CultureInfo.InvariantCulture)
-                 };
+        _input = EditionInput.FromCulture(CultureService.CurrentCulture);
+        _input.VolumeCount = media.VolumeCount?.ToString(CultureInfo.InvariantCulture);
         _isValidated = false;
         _coverImageId = Guid.CreateVersion7();
         _problem = AddSeriesProblem.None;

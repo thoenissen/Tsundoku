@@ -269,34 +269,34 @@
   <data name="AddSeries.Edition" xml:space="preserve">
     <value>First edition</value>
   </data>
-  <data name="AddSeries.EditionName" xml:space="preserve">
+  <data name="EditionFields.Name" xml:space="preserve">
     <value>Name</value>
   </data>
-  <data name="AddSeries.EditionNameHint" xml:space="preserve">
+  <data name="EditionFields.NameHint" xml:space="preserve">
     <value>For example "German edition"</value>
   </data>
-  <data name="AddSeries.EditionNameInvalid" xml:space="preserve">
+  <data name="EditionFields.NameInvalid" xml:space="preserve">
     <value>Enter a name with at most {0} characters.</value>
   </data>
-  <data name="AddSeries.Language" xml:space="preserve">
+  <data name="EditionFields.Language" xml:space="preserve">
     <value>Language</value>
   </data>
-  <data name="AddSeries.Publisher" xml:space="preserve">
+  <data name="EditionFields.Publisher" xml:space="preserve">
     <value>Publisher (optional)</value>
   </data>
-  <data name="AddSeries.PublisherInvalid" xml:space="preserve">
+  <data name="EditionFields.PublisherInvalid" xml:space="preserve">
     <value>Enter a publisher with at most {0} characters.</value>
   </data>
-  <data name="AddSeries.SpecialEdition" xml:space="preserve">
+  <data name="EditionFields.SpecialEdition" xml:space="preserve">
     <value>Special edition</value>
   </data>
-  <data name="AddSeries.VolumeCount" xml:space="preserve">
+  <data name="EditionFields.VolumeCount" xml:space="preserve">
     <value>Number of volumes</value>
   </data>
-  <data name="AddSeries.VolumeCountHint" xml:space="preserve">
+  <data name="EditionFields.VolumeCountHint" xml:space="preserve">
     <value>Volumes 1 to this number are created. Leave it empty if it is unknown.</value>
   </data>
-  <data name="AddSeries.VolumeCountInvalid" xml:space="preserve">
+  <data name="EditionFields.VolumeCountInvalid" xml:space="preserve">
     <value>Enter a number between 0 and {0}.</value>
   </data>
   <data name="AddSeries.Create" xml:space="preserve">

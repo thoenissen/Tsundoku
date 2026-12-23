@@ -269,34 +269,34 @@
   <data name="AddSeries.Edition" xml:space="preserve">
     <value>Erste Ausgabe</value>
   </data>
-  <data name="AddSeries.EditionName" xml:space="preserve">
+  <data name="EditionFields.Name" xml:space="preserve">
     <value>Name</value>
   </data>
-  <data name="AddSeries.EditionNameHint" xml:space="preserve">
+  <data name="EditionFields.NameHint" xml:space="preserve">
     <value>Zum Beispiel „Deutsche Ausgabe“</value>
   </data>
-  <data name="AddSeries.EditionNameInvalid" xml:space="preserve">
+  <data name="EditionFields.NameInvalid" xml:space="preserve">
     <value>Gib einen Namen mit höchstens {0} Zeichen ein.</value>
   </data>
-  <data name="AddSeries.Language" xml:space="preserve">
+  <data name="EditionFields.Language" xml:space="preserve">
     <value>Sprache</value>
   </data>
-  <data name="AddSeries.Publisher" xml:space="preserve">
+  <data name="EditionFields.Publisher" xml:space="preserve">
     <value>Verlag (optional)</value>
   </data>
-  <data name="AddSeries.PublisherInvalid" xml:space="preserve">
+  <data name="EditionFields.PublisherInvalid" xml:space="preserve">
     <value>Gib einen Verlag mit höchstens {0} Zeichen ein.</value>
   </data>
-  <data name="AddSeries.SpecialEdition" xml:space="preserve">
+  <data name="EditionFields.SpecialEdition" xml:space="preserve">
     <value>Sonderausgabe</value>
   </data>
-  <data name="AddSeries.VolumeCount" xml:space="preserve">
+  <data name="EditionFields.VolumeCount" xml:space="preserve">
     <value>Anzahl der Bände</value>
   </data>
-  <data name="AddSeries.VolumeCountHint" xml:space="preserve">
+  <data name="EditionFields.VolumeCountHint" xml:space="preserve">
     <value>Es werden die Bände 1 bis zu dieser Zahl angelegt. Lass das Feld leer, wenn sie unbekannt ist.</value>
   </data>
-  <data name="AddSeries.VolumeCountInvalid" xml:space="preserve">
+  <data name="EditionFields.VolumeCountInvalid" xml:space="preserve">
     <value>Gib eine Zahl zwischen 0 und {0} ein.</value>
   </data>
   <data name="AddSeries.Create" xml:space="preserve">

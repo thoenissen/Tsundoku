@@ -1,13 +1,14 @@
 using System.Globalization;
 
 using Tsundoku.Shared.Features.Series;
+using Tsundoku.Shared.Localization;
 
 namespace Tsundoku.Client.Features.Series;
 
 /// <summary>
-/// Values entered to create the first edition of a series with its volumes
+/// Values entered to create an edition with its volumes or to edit one
 /// </summary>
-public sealed class AddSeriesInput
+public sealed class EditionInput
 {
     #region Constants
 
@@ -71,6 +72,21 @@ public sealed class AddSeriesInput
     #endregion // Properties
 
     #region Methods
+
+    /// <summary>
+    /// Creates the input for a new edition, which is assumed to be in the language of the user interface
+    /// </summary>
+    /// <param name="culture">Culture of the user interface</param>
+    /// <returns>The input</returns>
+    public static EditionInput FromCulture(string culture)
+    {
+        return new EditionInput
+               {
+                   Language = culture == SupportedCultures.German
+                                  ? EditionLanguage.De
+                                  : EditionLanguage.En
+               };
+    }
 
     /// <summary>
     /// Converts <see cref="VolumeCount"/> to a number

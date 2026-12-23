@@ -1,7 +1,6 @@
 using Tsundoku.Shared.Features.AniList;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
-using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Features.Series;
 
@@ -29,7 +28,7 @@ public static class AddSeriesCommands
     /// <param name="input">Valid input</param>
     /// <param name="coverImageId">Identifier of the stored cover, or <see langword="null"/> to create the series without a cover</param>
     /// <returns>The commands in the order in which they have to be executed; the first one creates the series</returns>
-    public static IReadOnlyList<SyncCommand> Create(AniListMediaResponse media, AddSeriesInput input, Guid? coverImageId)
+    public static IReadOnlyList<SyncCommand> Create(AniListMediaResponse media, EditionInput input, Guid? coverImageId)
     {
         var series = new CreateSeriesCommand
                      {
@@ -45,27 +44,7 @@ public static class AddSeriesCommands
                          PublicationStatus = media.PublicationStatus
                      };
 
-        var edition = new CreateEditionCommand
-                      {
-                          EntityId = Guid.CreateVersion7(),
-                          BaseVersion = 0,
-                          SeriesId = series.EntityId,
-                          Name = input.Name?.Trim() ?? string.Empty,
-                          Language = input.Language,
-                          Publisher = string.IsNullOrWhiteSpace(input.Publisher) ? null : input.Publisher.Trim(),
-                          IsSpecialEdition = input.IsSpecialEdition
-                      };
-
-        var volumes = Enumerable.Range(1, input.ParseVolumeCount() ?? 0)
-                                .Select(number => new CreateVolumeCommand
-                                                  {
-                                                      EntityId = Guid.CreateVersion7(),
-                                                      BaseVersion = 0,
-                                                      EditionId = edition.EntityId,
-                                                      Number = number
-                                                  });
-
-        return [series, edition, .. volumes];
+        return [series, .. EditionCommands.Create(series.EntityId, input)];
     }
 
     #endregion // Methods
