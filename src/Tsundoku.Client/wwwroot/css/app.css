@@ -211,7 +211,7 @@ code {
 /* Short fields next to each other */
 .form__row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
 }
 
@@ -523,12 +523,14 @@ code {
 
 .selection-bar__statuses {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
 }
 
 .selection-bar__statuses .button {
-    padding: 0.5rem;
+    gap: 0.25rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.875rem;
 }
 
 @media (min-width: 48rem) {
@@ -537,7 +539,7 @@ code {
     }
 
     .selection-bar__statuses {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
