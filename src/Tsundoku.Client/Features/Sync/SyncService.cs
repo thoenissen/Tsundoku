@@ -63,6 +63,7 @@ public sealed class SyncService
     /// <returns><see langword="true"/> if the changes were loaded</returns>
     /// <remarks>
     /// The server may have applied the commands, although it did not answer. The changes and the removal then reach the pages in one step.
+    /// A failure is reported to the store, which tells the pages if the collection has never been loaded.
     /// </remarks>
     public Task<bool> PullAsync(IReadOnlyCollection<PendingCommand> abandoned)
     {
@@ -73,6 +74,7 @@ public sealed class SyncService
                                    if (changes == null)
                                    {
                                        _store.Discard(abandoned);
+                                       _store.ReportLoadFailure();
 
                                        return false;
                                    }

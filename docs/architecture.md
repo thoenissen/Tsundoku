@@ -70,6 +70,8 @@ A series created from a search result gets its cover in two steps:
 
 Pages read the collection only from the `CollectionStore` and change it only through the `CommandDispatcher` (both in `src/Tsundoku.Client/Features/Sync`). A page never gets collection data through an HTTP service of its own. A unit test keeps components from injecting `HttpClient`, `SyncClient` or `SyncService`; only `MainLayout` uses the last one to load the collection after the sign-in.
 
+A page that aggregates the collection reads all editions and all volumes once and groups them (`SeriesOverview` is an example), because every list query of the store reads all entities of its type. `HasLoadFailed` tells pages that the first pull has failed, so they do not show a loading indicator forever.
+
 **Path of a command**
 
 1. A page creates a command (`src/Tsundoku.Shared`, for example `SetVolumeStatusCommand`) with the version of the entity it shows and passes it to the dispatcher. A bulk change is a list of commands.

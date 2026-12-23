@@ -135,7 +135,7 @@ public sealed class MainLayoutTests : ClientTestContext
     }
 
     /// <summary>
-    /// The layout is rendered even if the collection cannot be loaded
+    /// The layout is rendered even if the collection cannot be loaded, and the pages can tell that the load failed
     /// </summary>
     [Fact]
     public void FailedLoadKeepsLayout()
@@ -145,10 +145,13 @@ public sealed class MainLayoutTests : ClientTestContext
 
         var cut = RenderLayout();
 
-        cut.WaitForAssertion(() => Assert.Contains(Server.Requests, request => request.Path == ChangesPath));
+        var store = Services.GetRequiredService<CollectionStore>();
 
+        cut.WaitForAssertion(() => Assert.True(store.HasLoadFailed));
+
+        Assert.Contains(Server.Requests, request => request.Path == ChangesPath);
         Assert.Contains("Page content", cut.Markup, StringComparison.Ordinal);
-        Assert.False(Services.GetRequiredService<CollectionStore>().IsLoaded);
+        Assert.False(store.IsLoaded);
     }
 
     /// <summary>

@@ -13,7 +13,7 @@ namespace Tsundoku.Client.Features.Sync;
 /// pending commands applied on top, so removing a pending command undoes its change.
 /// </para>
 /// <para>
-/// Pages only use the queries and <see cref="Changed"/>. The other methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
+/// Pages only use the queries, <see cref="IsLoaded"/>, <see cref="HasLoadFailed"/> and <see cref="Changed"/>. The other methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
 /// </para>
 /// </remarks>
 public sealed class CollectionStore
@@ -40,7 +40,7 @@ public sealed class CollectionStore
     #region Events
 
     /// <summary>
-    /// Raised after the entities seen by the pages may have changed
+    /// Raised after the entities seen by the pages may have changed or the first load has failed
     /// </summary>
     public event Action? Changed;
 
@@ -52,6 +52,11 @@ public sealed class CollectionStore
     /// Whether the collection has been loaded from the server
     /// </summary>
     public bool IsLoaded { get; private set; }
+
+    /// <summary>
+    /// Whether the last attempt to load the collection for the first time has failed
+    /// </summary>
+    public bool HasLoadFailed { get; private set; }
 
     /// <summary>
     /// Cursor of the last changes received from the server
@@ -97,6 +102,18 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the editions of all series
+    /// </summary>
+    /// <returns>The editions in no particular order</returns>
+    public IReadOnlyList<EditionDto> GetEditions()
+    {
+        return _view.Editions
+                    .Values
+                    .Where(edition => edition.IsDeleted == false)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Gets the editions of a series
     /// </summary>
     /// <param name="seriesId">Identifier of the series</param>
@@ -118,6 +135,18 @@ public sealed class CollectionStore
     public EditionDto? FindEdition(Guid id)
     {
         return Find(_view.Editions, id);
+    }
+
+    /// <summary>
+    /// Gets the volumes of all editions
+    /// </summary>
+    /// <returns>The volumes in no particular order</returns>
+    public IReadOnlyList<VolumeDto> GetVolumes()
+    {
+        return _view.Volumes
+                    .Values
+                    .Where(volume => volume.IsDeleted == false)
+                    .ToList();
     }
 
     /// <summary>
@@ -223,8 +252,24 @@ public sealed class CollectionStore
 
         Cursor = changes.Cursor;
         IsLoaded = true;
+        HasLoadFailed = false;
 
         UpdateView();
+    }
+
+    /// <summary>
+    /// Tells the pages that the collection could not be loaded; without effect once it is loaded, because the pages then keep showing it
+    /// </summary>
+    public void ReportLoadFailure()
+    {
+        if (IsLoaded)
+        {
+            return;
+        }
+
+        HasLoadFailed = true;
+
+        Changed?.Invoke();
     }
 
     /// <summary>

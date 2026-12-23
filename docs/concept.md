@@ -236,6 +236,7 @@ NotOwned → Wishlist → Ordered → Received
 ```
 
 - **Pre-ordered** is not a status but derived: `Status == Ordered` and `ReleaseDate` is in the future.
+- A volume is **missing** if it is neither received nor ordered (`NotOwned` or `Wishlist`). A series has missing volumes if at least one of its recorded volumes is missing.
 - Adding a volume to an order sets it to `Ordered`.
 - Marking a volume as received (scan or manual) sets `Received` and `ReceivedAt`, and sets `DeliveredAt` on its open order item.
 - `ReceivedAt` belongs to the `Received` status: setting `Received` again keeps it, and leaving `Received` clears it.
@@ -327,7 +328,7 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 | Route | Content |
 |---|---|
 | `/` | Dashboard: releases this week, overdue deliveries, unresolved scans, volume suggestions, sync status |
-| `/series` | Collection overview: search, filters (type, language, has missing volumes, has open orders), button that adds a series |
+| `/series` | Collection overview: cover, title and the received and total number of volumes per language; search across all titles, filters (type, language, has missing volumes, has open orders), button that adds a series. With a selected language, the filter for missing volumes only regards this language. Search and filters are kept until the app is reloaded or closed. The series are shown as a list on phones and as a grid on wider screens |
 | `/series/new` | AniList search → first edition → number of volumes. Nothing is stored before the last step, which creates the series with its cover, edition and volumes 1..n (at most 500 at once) together. Selecting a series that already exists opens it. If the cover cannot be loaded, the user can try again or create the series without it |
 | `/series/{id}` | Header with cover, titles, type and AniList link; one section per edition with a volume grid: status (color/icon), per-user read state (avatars). A selection mode selects volumes across editions to set any status at once and to order them. Adds the next volume with one tap or a range of volumes (at most 500 at once, existing numbers are skipped). Adds an edition with its volumes 1 to n (at most 500 at once), edits an edition, and deletes it with all its volumes after a confirmation. Buttons that send a change are locked for a moment after the page was opened or its controls were replaced (for example by opening or closing a form), so that a double tap does not trigger a button that has just appeared |
 | `/volumes/{id}` | Details, ISBN (also via scan), cover, order history, read state override |
