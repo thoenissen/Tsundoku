@@ -35,4 +35,4 @@ Verdict: running
 
 ## Next step
 
-A fresh implementer adapts `SeriesDetailPage` to `CollectionStore.HasLoadFailed` and writes `10-implementer.md`; then a fresh reviewer reviews repair round 2, the merge and this change and writes `11-reviewer.md`.
+A fresh reviewer reviews repair round 2, the merge and `10-implementer.md` and writes `11-reviewer.md`; then the follow-up candidate goes to the maintainer.
