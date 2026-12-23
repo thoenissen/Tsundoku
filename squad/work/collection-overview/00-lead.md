@@ -31,4 +31,4 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 
 ## Next step
 
-Implementer repairs both points of `05-reviewer.md` (round 1) and writes `06-implementer.md`, then a fresh reviewer.
+A fresh reviewer reviews repair round 1 and writes `07-reviewer.md`.
