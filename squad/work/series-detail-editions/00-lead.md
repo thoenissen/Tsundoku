@@ -26,6 +26,7 @@ Verdict: running
 | Repair round 1 takes the blocking finding #2 and the note #1 of the review | #1 is a one-test fix in the same area | `05-reviewer.md` |
 | The red button of the delete confirmation is locked for one second; named in the pull request's review notes | It repairs the blocking finding, and the maintainer could overrule the visible delay | `06-implementer.md` |
 | Repair round 2 takes finding #3 for every place on the series page where a tap swaps controls in place, not only for "Cancel" | Two review rounds found the same class of defect one place at a time | `07-reviewer.md` |
+| The one-second lock also applies after the page is opened, and "Add volume N" itself is not locked after it was used; both are named in the pull request's review notes | A stray tap stores a volume for all users; several deliberate taps must stay possible | `08-implementer.md` |
 
 ## Follow-up candidates
 
@@ -33,4 +34,4 @@ Verdict: running
 
 ## Next step
 
-Repair round 2: a fresh implementer repairs finding #3 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+A fresh reviewer reviews repair round 2 and writes `09-reviewer.md`; then the follow-up candidate goes to the maintainer.
