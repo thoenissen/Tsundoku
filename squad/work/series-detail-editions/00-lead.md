@@ -23,6 +23,7 @@ Verdict: running
 | Issues are read with `gh api repos/thoenissen/tsundoku/issues/<N>` and `/comments` instead of `gh issue view` | Only the REST API is reachable in this session | session |
 | The implementer handles notes 1 to 5 and 7 of the plan review as part of the implementation; no plan revision | They are small, internal and named precisely enough | `03-plan-reviewer.md` |
 | Note 6 (status `Ordered` can be set in bulk without an order) stays as planned and is named in the pull request's review notes | It is the issue's literal scope and the existing command allows it | `03-plan-reviewer.md` |
+| Repair round 1 takes the blocking finding #2 and the note #1 of the review | #1 is a one-test fix in the same area | `05-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -30,4 +31,4 @@ Verdict: running
 
 ## Next step
 
-`04-implementer.md` is done; a fresh reviewer reviews the head and writes `05-reviewer.md`.
+Repair round 1: the implementer repairs findings #1 and #2 of `05-reviewer.md` and writes `06-implementer.md`; then a fresh reviewer writes `07-reviewer.md`.
