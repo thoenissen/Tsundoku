@@ -1,0 +1,5 @@
+<p>@L["SeriesDetail.DeleteEditionQuestion", Edition.Name, VolumeCount]</p>
+<div class="form__actions">
+    <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+    <button type="button" class="button button--danger" disabled="@(_canConfirm == false)" @onclick="ConfirmAsync">@L["SeriesDetail.DeleteEdition"]</button>
+</div>

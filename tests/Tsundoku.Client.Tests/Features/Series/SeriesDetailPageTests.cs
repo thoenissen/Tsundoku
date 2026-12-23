@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Series;
@@ -35,6 +36,16 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     #region Fields
 
     /// <summary>
+    /// Time after which a deletion can be confirmed
+    /// </summary>
+    private static readonly TimeSpan _confirmationDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Provides the time, which only passes when a test advances it
+    /// </summary>
+    private readonly FakeTimeProvider _timeProvider = new();
+
+    /// <summary>
     /// Server storing the collection
     /// </summary>
     private readonly CollectionServerStub _collection;
@@ -63,6 +74,8 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     /// </summary>
     public SeriesDetailPageTests()
     {
+        Services.AddSingleton<TimeProvider>(_timeProvider);
+
         _collection = new CollectionServerStub(Server);
         _first = CreateEdition(_series, "First", 1);
         _second = CreateEdition(_series, "Second", 2);
@@ -484,24 +497,33 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     [Fact]
     public async Task RunningRequestBlocksFurtherCommands()
     {
-        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var answer = new TaskCompletionSource();
 
         _collection.Store(_series, _first);
 
         var cut = await RenderPageAsync();
 
-        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+        Server.RespondAsync(HttpMethod.Post,
+                            CollectionServerStub.CommandsPath,
+                            async _ =>
+                            {
+                                await answer.Task;
+
+                                return _collection.CreateResponse(_collection.SentCommands[^1], _ => null);
+                            });
 
         var firstClick = FindButton(cut, "Add volume 1").ClickAsync();
 
         cut.WaitForAssertion(() => Assert.True(cut.Find("fieldset").HasAttribute("disabled")));
 
         // The volume is already visible, so the button offers the next one.
-        await FindButton(cut, "Add volume 2").ClickAsync();
+        var secondClick = FindButton(cut, "Add volume 2").ClickAsync();
 
-        answer.SetResult(_collection.CreateResponse(_collection.SentCommands[0], _ => null));
+        // A second request would wait for the first one, so both clicks are awaited after the answer.
+        answer.SetResult();
 
         await firstClick;
+        await secondClick;
 
         Assert.Single(_collection.SentCommands);
         Assert.Equal(["1"], GetTiles(cut, _first));
@@ -744,6 +766,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         Assert.Empty(_collection.SentCommands);
 
+        WaitForConfirmation(cut);
         FindButton(FindSection(cut, _first), "Delete edition").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(["Second"], cut.FindAll(".edition h2").Select(element => element.TextContent)));
@@ -754,6 +777,46 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Equal(["1"], GetTiles(cut, _second));
         Assert.Empty(Services.GetRequiredService<CollectionStore>().GetVolumes(_first.Id));
         FindButton(cut, "Add edition");
+    }
+
+    /// <summary>
+    /// The button that confirms the deletion can appear under the finger that opened the confirmation, so a double tap must not delete
+    /// the edition
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotDeleteEdition()
+    {
+        _collection.Store(_series, _first);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete edition");
+        ClickButton(cut, "Delete edition");
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.True(FindButton(cut, "Delete edition").HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+
+        _timeProvider.Advance(_confirmationDelay - TimeSpan.FromMilliseconds(1));
+
+        ClickButton(cut, "Delete edition");
+
+        Assert.Empty(_collection.SentCommands);
+
+        // The delay starts anew each time the confirmation is opened.
+        ClickButton(cut, "Cancel");
+        ClickButton(cut, "Delete edition");
+
+        _timeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.True(FindButton(cut, "Delete edition").HasAttribute("disabled"));
+
+        WaitForConfirmation(cut);
+        ClickButton(cut, "Delete edition");
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".edition")));
+        Assert.IsType<DeleteEditionCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
     }
 
     /// <summary>
@@ -982,6 +1045,17 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     private static void AssertProblem(IRenderedComponent<SeriesDetailPage> cut, string expected)
     {
         cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find("#series-detail-problem").TextContent));
+    }
+
+    /// <summary>
+    /// Lets the time pass after which the deletion of an edition can be confirmed
+    /// </summary>
+    /// <param name="cut">Rendered page showing the confirmation</param>
+    private void WaitForConfirmation(IRenderedComponent<SeriesDetailPage> cut)
+    {
+        _timeProvider.Advance(_confirmationDelay);
+
+        cut.WaitForAssertion(() => Assert.False(FindButton(cut, "Delete edition").HasAttribute("disabled")));
     }
 
     /// <summary>
