@@ -149,6 +149,38 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A failed load is reported with a button that reloads the application, until a later pull succeeds
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LoadFailureOffersReload()
+    {
+        _collection.Store(_series, _first);
+
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
+
+        var cut = Render<SeriesDetailPage>(parameters => parameters.Add(page => page.Id, _series.Id));
+
+        Assert.False(await Services.GetRequiredService<SyncService>().PullAsync());
+
+        cut.WaitForAssertion(() => Assert.StartsWith("The collection could not be loaded", cut.Find("[role='alert']").TextContent, StringComparison.Ordinal));
+
+        Assert.Equal("Series", cut.Find("h1").TextContent);
+        Assert.Empty(cut.FindComponents<LoadingIndicator>());
+
+        ClickButton(cut, "Try again");
+
+        Assert.True(Navigation.History.First().Options.ForceLoad);
+
+        _collection.StubChanges();
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".edition")));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+    }
+
+    /// <summary>
     /// A series that does not exist or is deleted is reported
     /// </summary>
     /// <param name="isStored">Whether the server stores the series as deleted</param>
@@ -1027,6 +1059,60 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         await FindButton(cut, "Add volume 1").ClickAsync();
 
         Assert.Single(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A series created before the collection could be loaded is known while the failed load is reported. The editions replace the
+    /// report in place, so a tap on "Try again" must not add a volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task TapOnReloadDoesNotAddVolumeWhenCollectionArrives()
+    {
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
+
+        await Services.GetRequiredService<CommandDispatcher>()
+                      .DispatchAsync([
+                                         new CreateSeriesCommand
+                                         {
+                                             EntityId = _series.Id,
+                                             BaseVersion = 0,
+                                             AniListMediaId = _series.AniListMediaId,
+                                             Type = _series.Type,
+                                             TitleRomaji = _series.TitleRomaji
+                                         },
+                                         new CreateEditionCommand
+                                         {
+                                             EntityId = _first.Id,
+                                             BaseVersion = 0,
+                                             SeriesId = _series.Id,
+                                             Name = _first.Name,
+                                             Language = _first.Language
+                                         }
+                                     ]);
+
+        var cut = Render<SeriesDetailPage>(parameters => parameters.Add(page => page.Id, _series.Id));
+
+        await WaitForUnlockAsync(cut);
+
+        Assert.NotNull(FindButton(cut, "Try again"));
+
+        _collection.StubChanges();
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".edition")));
+
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        // Only the creation of the series has been sent.
+        Assert.Single(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+
+        await FindButton(cut, "Add volume 1").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
     }
 
     /// <summary>

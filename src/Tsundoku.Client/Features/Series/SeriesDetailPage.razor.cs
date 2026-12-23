@@ -116,6 +116,12 @@ public partial class SeriesDetailPage : IDisposable
     public required TimeProvider TimeProvider { get; set; }
 
     /// <summary>
+    /// Loads the application again
+    /// </summary>
+    [Inject]
+    public required NavigationManager Navigation { get; set; }
+
+    /// <summary>
     /// Series, or <see langword="null"/> if it is not part of the collection
     /// </summary>
     private SeriesDto? Series => Store.FindSeries(Id);
@@ -212,7 +218,7 @@ public partial class SeriesDetailPage : IDisposable
     /// </remarks>
     private object GetControls()
     {
-        return (Id, Series != null, GetOpenEditor(), _editorEditionId, _isSelecting, _problem);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, _isSelecting, _problem);
     }
 
     /// <summary>
@@ -381,6 +387,14 @@ public partial class SeriesDetailPage : IDisposable
         {
             _problem = SeriesDetailProblem.Incomplete;
         }
+    }
+
+    /// <summary>
+    /// Loads the application again, which repeats the failed load of the collection
+    /// </summary>
+    private void Reload()
+    {
+        Navigation.Refresh(true);
     }
 
     /// <summary>

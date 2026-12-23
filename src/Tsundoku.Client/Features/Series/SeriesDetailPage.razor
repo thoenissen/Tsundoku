@@ -6,7 +6,18 @@
 @if (Store.IsLoaded == false)
 {
     <h1>@L["Pages.Series"]</h1>
-    <LoadingIndicator />
+
+    if (Store.HasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["Collection.LoadFailed"]</p>
+            <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+        </section>
+    }
+    else
+    {
+        <LoadingIndicator />
+    }
 }
 else if (Series == null)
 {
