@@ -39,7 +39,7 @@ public sealed class SeriesFilterTests
     }
 
     /// <summary>
-    /// The text is found in every title regardless of case, diacritics and the kind of kana, and every word has to be found
+    /// The text is found in every title regardless of case, diacritics, width and the kind of kana, and every word has to be found
     /// </summary>
     /// <param name="text">Search text</param>
     /// <param name="isMatch">Whether the series is expected to match</param>
@@ -51,6 +51,7 @@ public sealed class SeriesFilterTests
     [InlineData("sousōu", true)]
     [InlineData("pokemon", true)]
     [InlineData("ふりーれん", true)]
+    [InlineData("ＦＲＩＥＲＥＮ", true)]
     [InlineData("frieren beyond", true)]
     [InlineData("  end   frieren ", true)]
     [InlineData("sousou journey", true)]

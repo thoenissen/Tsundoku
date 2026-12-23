@@ -159,7 +159,7 @@ public sealed class SeriesOverviewTests
     [Fact]
     public void SeriesAreSortedByTitle()
     {
-        var titles = new[] { "b", "A", "c" };
+        var titles = new[] { "B", "a", "c" };
         var series = titles.Select((title, index) => SyncTestData.CreateSeries(index + 1) with
                                                                                           {
                                                                                               TitleRomaji = title
@@ -168,7 +168,7 @@ public sealed class SeriesOverviewTests
 
         _store.ApplyChanges(SyncTestData.CreateChanges(1, series), []);
 
-        Assert.Equal(["A", "b", "c"], SeriesOverview.Create(_store).Select(entry => entry.Series.TitleRomaji));
+        Assert.Equal(["a", "B", "c"], SeriesOverview.Create(_store).Select(entry => entry.Series.TitleRomaji));
     }
 
     /// <summary>
