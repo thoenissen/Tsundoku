@@ -27,4 +27,4 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`, then the plan review.
+Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
