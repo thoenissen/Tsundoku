@@ -11,7 +11,9 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+- #21, how are several volumes selected: option A, a "Select volumes" button switches to a selection mode.
+- #21, how are several volumes added: option A, a from/to range prefilled with the next number, existing numbers are skipped; "Add volume N" stays.
+- #23, where are the edition forms: option A, in place on the series page.
 
 ## Decisions
 
@@ -26,4 +28,4 @@ None yet.
 
 ## Next step
 
-Waits for the maintainer's answers to the three open questions of `01-planner.md` (volume selection, adding several volumes, place of the edition forms); then the planner folds them into a new plan handover.
+Planner folds the answers into `02-planner.md`; then a fresh plan reviewer writes `03-plan-reviewer.md`.
