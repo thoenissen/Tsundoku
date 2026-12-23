@@ -35,4 +35,4 @@ Verdict: running
 
 ## Next step
 
-A fresh reviewer reviews repair round 2, the merge and `10-implementer.md` and writes `11-reviewer.md`; then the follow-up candidate goes to the maintainer.
+The review passed (`11-reviewer.md`, head 4ac681c). Waits for the maintainer's decision on the follow-up candidate; then publish (section 7 of `squad/lead.md`).
