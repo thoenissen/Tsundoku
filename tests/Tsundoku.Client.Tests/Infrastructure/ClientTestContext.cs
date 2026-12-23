@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.AniList;
+using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Setup;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
@@ -46,6 +47,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<CollectionStore>();
         Services.AddScoped<SyncService>();
         Services.AddScoped<CommandDispatcher>();
+        Services.AddScoped<SeriesFilter>();
         Services.AddSingleton<CultureService>();
         Services.AddSingleton<ConnectivityService>();
     }

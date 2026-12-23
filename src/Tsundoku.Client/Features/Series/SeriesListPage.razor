@@ -1,5 +1,96 @@
 @page "/series"
+@using Tsundoku.Shared.Features.Series
 
-<PlaceholderPage Title="@L["Navigation.Collection"]" />
+<PageTitle>@L["Common.PageTitle", L["Navigation.Collection"]]</PageTitle>
 
-<a class="button button--primary" href="series/new">@L["Pages.AddSeries"]</a>
+<h1>@L["Navigation.Collection"]</h1>
+
+<p><a class="button button--primary" href="series/new">@L["Pages.AddSeries"]</a></p>
+
+@if (Store.IsLoaded == false)
+{
+    if (Store.HasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["Collection.LoadFailed"]</p>
+            <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+        </section>
+    }
+    else
+    {
+        <LoadingIndicator />
+    }
+}
+else if (_entries.Count == 0)
+{
+    <p>@L["Collection.Empty"]</p>
+}
+else
+{
+    <div class="series-filter" role="search">
+        <div class="form__field">
+            <label for="collection-search">@L["Collection.Search"]</label>
+            <input id="collection-search" type="search" autocomplete="off" @bind="Filter.Text" @bind:event="oninput" />
+        </div>
+        <div class="form__field">
+            <label for="collection-type">@L["Collection.Type"]</label>
+            <select id="collection-type" @bind="Filter.Type">
+                <option value="">@L["Collection.AllTypes"]</option>
+                @foreach (var type in Enum.GetValues<SeriesType>())
+                {
+                    <option value="@type">@L[$"SeriesType.{type}"]</option>
+                }
+            </select>
+        </div>
+        <div class="form__field">
+            <label for="collection-language">@L["Collection.Language"]</label>
+            <select id="collection-language" @bind="Filter.Language">
+                <option value="">@L["Collection.AllLanguages"]</option>
+                @foreach (var language in Enum.GetValues<EditionLanguage>())
+                {
+                    <option value="@language">@L[$"EditionLanguage.{language}"]</option>
+                }
+            </select>
+        </div>
+        <label class="form__checkbox">
+            <input id="collection-missing" type="checkbox" @bind="Filter.HasMissingVolumes" />
+            <span>@L["Collection.MissingOnly"]</span>
+        </label>
+    </div>
+
+    var matches = _entries.Where(Filter.Matches).ToList();
+
+    if (matches.Count == 0)
+    {
+        <p role="status">@L["Collection.NoMatches"]</p>
+    }
+    else
+    {
+        <ul class="series-list">
+            @foreach (var entry in matches)
+            {
+                <li @key="entry.Series.Id">
+                    <a class="series-list__item" href="series/@entry.Series.Id">
+                        <span class="media-summary">
+                            @if (entry.Series.CoverImageId == null)
+                            {
+                                <span class="media-summary__cover"></span>
+                            }
+                            else
+                            {
+                                <img class="media-summary__cover" src="/api/covers/@entry.Series.CoverImageId" alt="" width="64" height="96" loading="lazy" />
+                            }
+                            <span class="media-summary__text">
+                                <span class="media-summary__title">@entry.Series.TitleRomaji</span>
+                                @foreach (var volumes in entry.Languages)
+                                {
+                                    <span class="media-summary__detail">@L["Collection.LanguageVolumes", L[$"EditionLanguage.{volumes.Language}"], volumes.Received, volumes.Total]</span>
+                                }
+                            </span>
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}

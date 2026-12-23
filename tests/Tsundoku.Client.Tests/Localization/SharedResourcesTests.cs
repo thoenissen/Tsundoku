@@ -101,6 +101,20 @@ public sealed partial class SharedResourcesTests
     }
 
     /// <summary>
+    /// Every type of a series has a text, which is resolved by the name of the type
+    /// </summary>
+    [Fact]
+    public void EverySeriesTypeHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<SeriesType>()
+                          .Select(type => $"SeriesType.{type}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
     /// Every supported culture has a name in the language selection
     /// </summary>
     [Fact]

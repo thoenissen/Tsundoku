@@ -329,4 +329,40 @@
   <data name="AddSeries.AlreadyExists" xml:space="preserve">
     <value>This series is already part of the collection.</value>
   </data>
+  <data name="SeriesType.Manga" xml:space="preserve">
+    <value>Manga</value>
+  </data>
+  <data name="SeriesType.LightNovel" xml:space="preserve">
+    <value>Light novel</value>
+  </data>
+  <data name="Collection.Search" xml:space="preserve">
+    <value>Search titles</value>
+  </data>
+  <data name="Collection.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Collection.AllTypes" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="Collection.Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Collection.AllLanguages" xml:space="preserve">
+    <value>All languages</value>
+  </data>
+  <data name="Collection.MissingOnly" xml:space="preserve">
+    <value>Only with missing volumes</value>
+  </data>
+  <data name="Collection.LanguageVolumes" xml:space="preserve">
+    <value>{0}: {1} of {2} received</value>
+  </data>
+  <data name="Collection.Empty" xml:space="preserve">
+    <value>The collection does not contain any series yet.</value>
+  </data>
+  <data name="Collection.NoMatches" xml:space="preserve">
+    <value>No series matches the search and the filters.</value>
+  </data>
+  <data name="Collection.LoadFailed" xml:space="preserve">
+    <value>The collection could not be loaded because the server cannot be reached or reported an error.</value>
+  </data>
 </root>
