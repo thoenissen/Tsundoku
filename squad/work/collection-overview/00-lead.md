@@ -20,6 +20,9 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 | Decision | Reason | Source |
 |---|---|---|
 | Work on `claude/modest-bell-v2loaa` | Branch designated by the session | Session |
+| Keep `HasLoadFailed` and the `Collection.LoadFailed` text in scope | Without them the page shows the loading indicator forever when the first pull fails | `02-planner.md`, `03-plan-reviewer.md` note 3 |
+| Check the layout at 768 px as well as 360 px and 1280 px | At 768 px the content area is only 464 px wide and still has one column | `03-plan-reviewer.md` note 1 |
+| No plan revision; the implementer follows the notes of the plan review | The notes are small and do not change the design | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +30,4 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 
 ## Next step
 
-Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
+Implementer implements `02-planner.md` and writes `04-implementer.md`.
