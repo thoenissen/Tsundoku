@@ -36,6 +36,32 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// A failed load is reported to the pages until changes arrive, and ignored once the collection is loaded
+    /// </summary>
+    [Fact]
+    public void LoadFailureIsReportedUntilChangesArrive()
+    {
+        var observed = new List<bool>();
+
+        _store.Changed += () => observed.Add(_store.HasLoadFailed);
+
+        Assert.False(_store.HasLoadFailed);
+
+        _store.ReportLoadFailure();
+
+        Assert.True(_store.HasLoadFailed);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+
+        Assert.False(_store.HasLoadFailed);
+
+        _store.ReportLoadFailure();
+
+        Assert.False(_store.HasLoadFailed);
+        Assert.Equal([true, false], observed);
+    }
+
+    /// <summary>
     /// Changes add new entities, replace known ones and move the cursor
     /// </summary>
     [Fact]
@@ -53,6 +79,8 @@ public sealed class CollectionStoreTests
         Assert.Equal([edition], _store.GetEditions(series.Id));
         Assert.Empty(_store.GetEditions(otherSeries.Id));
         Assert.Equal([volume], _store.GetVolumes(edition.Id));
+        Assert.Equal([edition], _store.GetEditions());
+        Assert.Equal([volume], _store.GetVolumes());
 
         var changedSeries = series with
                                    {
@@ -97,6 +125,8 @@ public sealed class CollectionStoreTests
         Assert.Empty(_store.GetSeries());
         Assert.Empty(_store.GetEditions(series.Id));
         Assert.Empty(_store.GetVolumes(edition.Id));
+        Assert.Empty(_store.GetEditions());
+        Assert.Empty(_store.GetVolumes());
         Assert.Null(_store.FindSeries(series.Id));
         Assert.Null(_store.FindEdition(edition.Id));
         Assert.Null(_store.FindVolume(volume.Id));
