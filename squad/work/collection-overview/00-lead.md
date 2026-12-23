@@ -27,8 +27,8 @@ The maintainer chose option A for all four open questions of `01-planner.md`:
 
 ## Follow-up candidates
 
-- No order issue (#24 to #27) covers the "has open orders" filter of the overview. Source: `01-planner.md`. Undecided.
+- No order issue (#24 to #27) covers the "has open orders" filter of the overview. Source: `01-planner.md`. Decided by the maintainer: issue #81.
 
 ## Next step
 
-The review passed (`07-reviewer.md`). Waits for the maintainer to decide the follow-up candidate, then publish.
+Publish: delete this directory and open the pull request.
