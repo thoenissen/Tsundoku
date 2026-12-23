@@ -25,6 +25,7 @@ Verdict: running
 | Note 6 (status `Ordered` can be set in bulk without an order) stays as planned and is named in the pull request's review notes | It is the issue's literal scope and the existing command allows it | `03-plan-reviewer.md` |
 | Repair round 1 takes the blocking finding #2 and the note #1 of the review | #1 is a one-test fix in the same area | `05-reviewer.md` |
 | The red button of the delete confirmation is locked for one second; named in the pull request's review notes | It repairs the blocking finding, and the maintainer could overrule the visible delay | `06-implementer.md` |
+| Repair round 2 takes finding #3 for every place on the series page where a tap swaps controls in place, not only for "Cancel" | Two review rounds found the same class of defect one place at a time | `07-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -32,4 +33,4 @@ Verdict: running
 
 ## Next step
 
-A fresh reviewer reviews repair round 1 and writes `07-reviewer.md`; then the follow-up candidate goes to the maintainer.
+Repair round 2: a fresh implementer repairs finding #3 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
