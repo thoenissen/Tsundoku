@@ -1,5 +1,5 @@
 Role: implementer
-Commit: f5476b300ae5d79b4a5a04d08a01fd0b4b8b574e
+Commit: f5476b31f200d7696da223525f6a0744b47b0cb1
 Verdict: done
 
 `Features` stands for `src/Tsundoku.Client/Features`. The prompt carried no solution, cause or hoped-for verdict.
