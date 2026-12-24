@@ -34,4 +34,4 @@ Verdict: running
 
 ## Next step
 
-A fresh implementer repairs findings 7 to 10 and writes `10-implementer.md` (repair round 1 of 3), then a fresh reviewer writes `11-reviewer.md`.
+A fresh reviewer reviews the repair and writes `11-reviewer.md`.
