@@ -13,14 +13,19 @@ The maintainer accepted every recommendation of `01-planner.md`:
 - Q4 = A: an already received volume cannot be ordered; the command is rejected.
 - Q5 = A: the open item added first counts as delivered; the others stay open.
 
+The maintainer accepted both recommendations of `03-plan-reviewer.md`:
+- Cancellation 1 = A: cancelling only resets a volume that is still `Ordered`; a volume set to `NotOwned` by hand stays `NotOwned`.
+- Cancellation 2 = A: a delivered item cannot be cancelled; the command is rejected.
+
 ## Decisions
 | Decision | Reason | Source |
 |---|---|---|
 | Work on branch `claude/inspiring-maxwell-0bjiza` | Designated by the session | session |
+| Findings 1 to 5 of `03-plan-reviewer.md` are all routed, including the notes | The notes prevent flaky tests and duplicated limits at little cost | lead |
 
 ## Follow-up candidates
 - Delete an order entered by mistake (`01-planner.md`): undecided.
 - Deletion questions do not mention order items, applies with Q2 = A (`01-planner.md`): undecided.
 
 ## Next step
-The plan review asks for a revision (first of two). Waits for the maintainer's answers to the two `Maintainer questions` of `03-plan-reviewer.md`; then the planner writes `04-planner.md` addressing all findings.
+Fresh planner writes `04-planner.md` (first revision); then a fresh plan reviewer writes `05-plan-reviewer.md`.
