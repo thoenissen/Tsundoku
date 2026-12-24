@@ -26,4 +26,4 @@ Verdict: running
 
 ## Next step
 
-Repair round 1: the implementer writes `06-implementer.md`, then a fresh reviewer writes `07-reviewer.md`.
+The review passes (`07-reviewer.md`). Waiting for the maintainer's decision on the follow-up candidate (issue, mention in the pull request, or drop). Then delete `squad/work/edit-delete-series-cover/` and open the pull request.
