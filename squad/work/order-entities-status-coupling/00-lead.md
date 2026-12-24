@@ -6,7 +6,12 @@ Verdict: running
 - #24 "Order and OrderItem entities with status coupling". Depends on #15 (closed) and #18 (closed). No comments.
 
 ## Maintainer answers
-None yet.
+The maintainer accepted every recommendation of `01-planner.md`:
+- Q1 = A: link, price and expected delivery date can be empty; shop and order date are required.
+- Q2 = A: deleting a volume (alone or with its edition or series) deletes its order items; the order stays.
+- Q3 = B: only `Received` back to `Ordered` reopens the item that receipt completed; other manual status changes leave items alone.
+- Q4 = A: an already received volume cannot be ordered; the command is rejected.
+- Q5 = A: the open item added first counts as delivered; the others stay open.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -18,4 +23,4 @@ None yet.
 - Deletion questions do not mention order items, only with Q2 = A (`01-planner.md`): undecided.
 
 ## Next step
-Waits for the maintainer's answers to Q1-Q5 of `01-planner.md`; then the planner folds them into `02-planner.md`, then the plan review.
+Planner folds the answers into `02-planner.md`; then the plan review (`03-plan-reviewer.md`).
