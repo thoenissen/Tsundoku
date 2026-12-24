@@ -326,6 +326,35 @@ public sealed class AddSeriesPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A deleted series is no longer part of the collection, so it can be added again as a new one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletedSeriesCanBeAddedAgain()
+    {
+        var deleted = AddStoredSeries() with
+                                        {
+                                            IsDeleted = true
+                                        };
+
+        _collection.Store(deleted);
+
+        Assert.True(await Services.GetRequiredService<SyncService>().PullAsync());
+
+        var cut = RenderForm();
+
+        Create(cut);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(Navigation.History));
+
+        var command = Assert.IsType<CreateSeriesCommand>(Assert.Single(SentCommands)[0]);
+
+        Assert.Equal(AddSeriesTestData.AniListMediaId, command.AniListMediaId);
+        Assert.NotEqual(deleted.Id, command.EntityId);
+        AssertOpened(command.EntityId);
+    }
+
+    /// <summary>
     /// If another user has added the series in the meantime, it is opened
     /// </summary>
     [Fact]

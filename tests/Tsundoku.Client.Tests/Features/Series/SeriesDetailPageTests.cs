@@ -874,6 +874,8 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     [InlineData("Edit edition")]
     [InlineData("Delete edition")]
     [InlineData("Add edition")]
+    [InlineData("Edit series")]
+    [InlineData("Delete series")]
     public async Task DoubleTapOnCancelDoesNotAddVolume(string button)
     {
         _collection.Store(_series, _first);
@@ -1240,6 +1242,352 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The values of a series can be changed, but not its cover, editions and volumes
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesIsEdited()
+    {
+        var coverId = Guid.CreateVersion7();
+
+        _collection.Store(_series with
+                                  {
+                                      Version = 3,
+                                      Type = SeriesType.LightNovel,
+                                      TitleRomaji = "Romaji",
+                                      TitleEnglish = "English",
+                                      TitleNative = "Native",
+                                      CoverImageId = coverId,
+                                      AniListVolumeCount = 12,
+                                      PublicationStatus = PublicationStatus.Hiatus
+                                  },
+                          _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+
+        Assert.NotNull(cut.Find("form").Closest("section.card")?.QuerySelector(".media-summary"));
+        Assert.Equal(["LightNovel", "Romaji", "English", "Native", "12", "Hiatus"],
+                     new[] { "type", "title-romaji", "title-english", "title-native", "volume-count", "publication-status" }.Select(field => cut.Find($"#series-form-{field}").GetAttribute("value")));
+
+        cut.Find("#series-form-type").Change("Manga");
+        cut.Find("#series-form-title-romaji").Change(" New romaji ");
+        cut.Find("#series-form-title-english").Change("  ");
+        cut.Find("#series-form-title-native").Change("New native");
+        cut.Find("#series-form-volume-count").Change(string.Empty);
+        cut.Find("#series-form-publication-status").Change(string.Empty);
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        var command = GetSentCommand<UpdateSeriesCommand>();
+
+        Assert.Equal((_series.Id, 3L), (command.EntityId, command.BaseVersion));
+        Assert.Equal((SeriesType.Manga, "New romaji", null, "New native", null, null),
+                     (command.Type, command.TitleRomaji, command.TitleEnglish, command.TitleNative, command.AniListVolumeCount, command.PublicationStatus));
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Equal("New romaji", cut.Find("h1").TextContent);
+        Assert.Equal(["New native", "Manga"], cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
+        Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
+        Assert.Equal(["1"], GetTiles(cut, _first));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// If another user changes the series while its form is open, the entered values stay and the update is based on the version the
+    /// user has seen, so that the server recognizes the conflict
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesEditIsBasedOnVersionShown()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find("#series-form-title-english").Change("Entered");
+
+        _collection.Store(_series with
+                                  {
+                                      Version = 2,
+                                      TitleRomaji = "Other user"
+                                  });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("Other user", cut.Find("h1").TextContent));
+        Assert.Equal("Series", cut.Find("#series-form-title-romaji").GetAttribute("value"));
+        Assert.Equal("Entered", cut.Find("#series-form-title-english").GetAttribute("value"));
+
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        var command = GetSentCommand<UpdateSeriesCommand>();
+
+        Assert.Equal((1L, "Series", "Entered"), (command.BaseVersion, command.TitleRomaji, command.TitleEnglish));
+    }
+
+    /// <summary>
+    /// Invalid values of the series are reported at their field, and nothing is sent
+    /// </summary>
+    /// <param name="field">Field</param>
+    /// <param name="value">Entered value</param>
+    /// <param name="repetitions">Number of repetitions of the value</param>
+    /// <param name="expected">Expected error</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("title-romaji", " ", 1, "Enter a title with at most 500 characters.")]
+    [InlineData("title-romaji", "a", 501, "Enter a title with at most 500 characters.")]
+    [InlineData("title-english", "a", 501, "The title must have at most 500 characters.")]
+    [InlineData("title-native", "a", 501, "The title must have at most 500 characters.")]
+    [InlineData("volume-count", "-1", 1, "Enter a whole number of 0 or more, or leave the field empty.")]
+    [InlineData("volume-count", "x", 1, "Enter a whole number of 0 or more, or leave the field empty.")]
+    public async Task InvalidSeriesIsNotSent(string field, string value, int repetitions, string expected)
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find($"#series-form-{field}").Change(string.Concat(Enumerable.Repeat(value, repetitions)));
+        await WaitForUnlockAsync(cut);
+
+        Assert.Empty(cut.FindAll("[role=alert]"));
+
+        await cut.Find("form").SubmitAsync();
+
+        var error = Assert.Single(cut.FindAll("[role=alert]"));
+
+        Assert.Equal(expected, error.TextContent);
+        Assert.NotNull(error.Closest(".form__field")?.QuerySelector($"#series-form-{field}"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A series is deleted with its editions and volumes only after a confirmation, which then opens the collection
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesIsDeletedAfterConfirmation()
+    {
+        _collection.Store(_series with
+                                  {
+                                      Version = 5
+                                  },
+                          _first,
+                          _second);
+        AddVolumes(_first, 1, 2);
+        AddVolumes(_second, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+
+        Assert.Contains("Delete \"Series\" with all its editions (2) and volumes (3)? This cannot be undone.", cut.Find("fieldset").TextContent, StringComparison.Ordinal);
+
+        ClickButton(cut, "Cancel");
+
+        Assert.DoesNotContain("This cannot be undone.", cut.Markup, StringComparison.Ordinal);
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.Empty(Navigation.History);
+
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        var command = GetSentCommand<DeleteSeriesCommand>();
+
+        Assert.Equal((_series.Id, 5L), (command.EntityId, command.BaseVersion));
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// The series is hidden before the server has confirmed its deletion, which must not be reported as a missing series
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RunningDeletionShowsLoadingIndicator()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+
+        var click = FindButton(cut, "Delete series").ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<LoadingIndicator>()));
+        Assert.DoesNotContain("This series is not part of the collection.", cut.Markup, StringComparison.Ordinal);
+
+        answer.SetResult(_collection.CreateResponse(_collection.SentCommands[^1], _ => null));
+
+        await click;
+
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// If the answer to a deletion is lost, but the collection already shows it, there is nothing to repeat
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOpensCollection()
+    {
+        _collection.Store(_series, _first);
+        _collection.LoseAnswers();
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        GetSentCommand<DeleteSeriesCommand>();
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// If a deletion did not reach the server, the series still exists, so the page stays until the repeated deletion succeeds
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOfStoredSeriesIsRepeated()
+    {
+        _collection.Store(_series, _first);
+
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.Single(cut.FindAll(".edition"));
+        Assert.Empty(Navigation.History);
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.IsType<DeleteSeriesCommand>(Assert.Single(_collection.SentCommands[0]));
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// A change of the series the server did not answer blocks others until the same command was sent again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredSeriesEditIsRepeated()
+    {
+        _collection.Store(_series, _first);
+
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find("#series-form-title-romaji").Change("Changed");
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.IsType<UpdateSeriesCommand>(Assert.Single(_collection.SentCommands[0]));
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Equal("Changed", cut.Find("h1").TextContent);
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// The button that confirms the deletion can appear under the finger that opened the confirmation, so a double tap must not delete
+    /// the series
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotDeleteSeries()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Delete series").ClickAsync();
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.True(FindButton(cut, "Delete series").HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// The button that saves can appear under the finger that opened the form of the series, so a double tap must not save
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnEditSeriesDoesNotSave()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+
+        Assert.True(FindButton(cut, "Save").HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// While a form of the series is open, neither the page nor its editions offer other actions
+    /// </summary>
+    /// <param name="button">Button that opens the form</param>
+    /// <param name="expected">Expected buttons</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Edit series", new[] { "Cancel", "Save" })]
+    [InlineData("Delete series", new[] { "Cancel", "Delete series" })]
+    public async Task FormOfSeriesHidesOtherActions(string button, string[] expected)
+    {
+        _collection.Store(_series, _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, button);
+
+        Assert.Equal(expected, cut.FindAll("button").Select(element => element.TextContent.Trim()));
+
+        ClickButton(cut, "Cancel");
+
+        FindButton(cut, button);
+        FindButton(cut, "Select volumes");
+        FindButton(cut, "Edit edition");
+    }
+
+    /// <summary>
     /// Creates an edition whose position among the editions is fixed
     /// </summary>
     /// <param name="series">Series the edition belongs to</param>
@@ -1342,6 +1690,25 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     private static void AssertProblem(IRenderedComponent<SeriesDetailPage> cut, string expected)
     {
         cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find("#series-detail-problem").TextContent));
+    }
+
+    /// <summary>
+    /// Asserts that the only navigation opened the collection
+    /// </summary>
+    private void AssertCollectionOpened()
+    {
+        Assert.Equal("series", Assert.Single(Navigation.History).Uri);
+    }
+
+    /// <summary>
+    /// Gets the only sent command
+    /// </summary>
+    /// <typeparam name="TCommand">Expected type of the command</typeparam>
+    /// <returns>The command</returns>
+    private TCommand GetSentCommand<TCommand>()
+        where TCommand : SyncCommand
+    {
+        return Assert.IsType<TCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
     }
 
     /// <summary>

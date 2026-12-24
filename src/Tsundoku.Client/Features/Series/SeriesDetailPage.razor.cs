@@ -8,7 +8,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Series;
 
 /// <summary>
-/// Shows the editions of a series with their volumes and changes them
+/// Shows a series and its editions with their volumes, changes them and deletes the series
 /// </summary>
 /// <remarks>
 /// The components of the page only raise events. The page sends all commands, so that it never sends new ones while others are unanswered.
@@ -202,6 +202,39 @@ public partial class SeriesDetailPage
                                           .ToList());
     }
 
+    /// <summary>
+    /// Opens the collection if the series was deleted, also if the answer was lost but the collection already shows the deletion
+    /// </summary>
+    /// <param name="commands">Commands of the change</param>
+    /// <returns><see langword="true"/> if the collection was opened, so there is nothing more to show</returns>
+    private bool LeaveAfterDeletion(IReadOnlyList<SyncCommand> commands)
+    {
+        if (Series != null
+            || commands.OfType<DeleteSeriesCommand>().Any() == false)
+        {
+            return false;
+        }
+
+        Navigation.NavigateTo("series");
+
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the answer of the server
+    /// </summary>
+    /// <param name="results">Results of the commands</param>
+    private void ShowResults(IReadOnlyList<SyncCommandResult> results)
+    {
+        CloseEditor();
+        EndSelection();
+
+        if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+        {
+            _problem = SeriesDetailProblem.Incomplete;
+        }
+    }
+
     #endregion // Methods
 
     #region ComponentBase
@@ -242,18 +275,18 @@ public partial class SeriesDetailPage
 
             case SubmissionOutcome.Unanswered:
                 {
-                    _problem = SeriesDetailProblem.Unconfirmed;
+                    if (LeaveAfterDeletion(commands) == false)
+                    {
+                        _problem = SeriesDetailProblem.Unconfirmed;
+                    }
                 }
                 break;
 
             case SubmissionOutcome.Answered:
                 {
-                    CloseEditor();
-                    EndSelection();
-
-                    if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+                    if (LeaveAfterDeletion(commands) == false)
                     {
-                        _problem = SeriesDetailProblem.Incomplete;
+                        ShowResults(results);
                     }
                 }
                 break;
