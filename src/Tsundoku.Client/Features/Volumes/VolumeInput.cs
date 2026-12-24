@@ -92,7 +92,7 @@ public sealed class VolumeInput
     /// <returns>The number, or <see langword="null"/> if the text is no number of 0 or more</returns>
     public decimal? ParseNumber()
     {
-        return ParseDecimal(Number);
+        return VolumeText.ParseNumber(Number);
     }
 
     /// <summary>
@@ -126,32 +126,9 @@ public sealed class VolumeInput
     /// Converts <see cref="ListPrice"/>
     /// </summary>
     /// <returns>The amount, or <see langword="null"/> if the text is blank or no allowed amount</returns>
-    /// <remarks>
-    /// The entered decimals are counted, including zeros, so that a thousands separator is reported: <c>1.000</c> would otherwise be
-    /// stored as 1.
-    /// </remarks>
     public decimal? ParseListPrice()
     {
-        return ParseDecimal(ListPrice) is { Scale: <= VolumeLimits.ListPriceScale } amount
-               && amount <= VolumeLimits.MaxListPrice
-                   ? amount
-                   : null;
-    }
-
-    /// <summary>
-    /// Converts a text to a number
-    /// </summary>
-    /// <param name="text">Text</param>
-    /// <returns>The number, or <see langword="null"/> if the text is no number of 0 or more</returns>
-    /// <remarks>
-    /// Comma and point are decimal separators in every language, and group separators are not accepted. The rules of the German culture
-    /// would silently read <c>2.5</c> as 25.
-    /// </remarks>
-    private static decimal? ParseDecimal(string? text)
-    {
-        return decimal.TryParse(text?.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
-                   ? number
-                   : null;
+        return VolumeText.ParsePrice(ListPrice);
     }
 
     #endregion // Methods
