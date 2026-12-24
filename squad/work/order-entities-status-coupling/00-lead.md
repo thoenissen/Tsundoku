@@ -22,10 +22,11 @@ The maintainer accepted both recommendations of `03-plan-reviewer.md`:
 |---|---|---|
 | Work on branch `claude/inspiring-maxwell-0bjiza` | Designated by the session | session |
 | Findings 1 to 5 of `03-plan-reviewer.md` are all routed, including the notes | The notes prevent flaky tests and duplicated limits at little cost | lead |
+| Notes 6, 7 and 8 of `05-plan-reviewer.md` go to the implementer without a further plan revision | They refine tests and wording and do not change the approach | lead |
 
 ## Follow-up candidates
 - Delete an order entered by mistake (`01-planner.md`): undecided.
 - Deletion questions do not mention order items, applies with Q2 = A (`01-planner.md`): undecided.
 
 ## Next step
-Fresh planner writes `04-planner.md` (first revision); then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The plan is approved. Implementer implements `04-planner.md` with notes 6 to 8 of `05-plan-reviewer.md` and writes `06-implementer.md`; then the review.
