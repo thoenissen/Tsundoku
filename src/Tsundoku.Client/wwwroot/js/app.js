@@ -88,6 +88,45 @@
         }
     };
 
+    tsundoku.covers = {
+        // Scales an image down until both edges have at most the given length and returns it as JPEG, or null if the data cannot be read as an image.
+        async scaleDown(data, contentType, maxLength) {
+            const url = URL.createObjectURL(new Blob([data], { type: contentType }));
+
+            try {
+                const image = new Image();
+
+                image.src = url;
+
+                try {
+                    await image.decode();
+                } catch {
+                    return null;
+                }
+
+                const ratio = Math.min(1, maxLength / image.naturalWidth, maxLength / image.naturalHeight);
+                const canvas = document.createElement('canvas');
+
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+
+                const context = canvas.getContext('2d');
+
+                // JPEG has no transparency; without a background, transparent areas would become black.
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.imageSmoothingQuality = 'high';
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+
+                return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        }
+    };
+
     // Service worker registration and update notification
     let waitingWorker = null;
     let subscriber = null;

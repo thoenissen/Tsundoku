@@ -525,7 +525,7 @@
     <value>Cover entfernen</value>
   </data>
   <data name="VolumeDetail.CoverHint" xml:space="preserve">
-    <value>JPEG, PNG oder WebP, höchstens {0} MB.</value>
+    <value>JPEG, PNG oder WebP. Bilder über {0} MB werden verkleinert.</value>
   </data>
   <data name="VolumeDetail.CoverRefused" xml:space="preserve">
     <value>Diese Datei kann nicht als Cover verwendet werden. Wähle ein JPEG-, PNG- oder WebP-Bild mit höchstens {0} MB.</value>
