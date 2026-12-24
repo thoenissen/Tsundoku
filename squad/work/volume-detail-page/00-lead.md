@@ -11,7 +11,8 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+1. Can the cover of a volume be removed? Yes, as recommended in `01-planner.md`.
+2. When is a chosen cover saved? Immediately after the file is chosen, as recommended in `01-planner.md`.
 
 ## Decisions
 
@@ -28,4 +29,4 @@ None yet.
 
 ## Next step
 
-Waits for the maintainer's answers to the two open questions in `01-planner.md` (can a cover be removed; when is a chosen cover saved). Then the plan reviewer runs.
+Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
