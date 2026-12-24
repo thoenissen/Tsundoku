@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -24,6 +25,16 @@ public sealed class SyncChangesResponse
     /// Changed volumes
     /// </summary>
     public required IReadOnlyList<VolumeDto> Volumes { get; init; }
+
+    /// <summary>
+    /// Changed orders
+    /// </summary>
+    public required IReadOnlyList<OrderDto> Orders { get; init; }
+
+    /// <summary>
+    /// Changed order items
+    /// </summary>
+    public required IReadOnlyList<OrderItemDto> OrderItems { get; init; }
 
     /// <summary>
     /// Cursor of the next request, which then returns only later changes

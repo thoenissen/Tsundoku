@@ -1,4 +1,5 @@
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -483,12 +484,23 @@ public sealed class CommandProjectionTests
     public void CommandsForUnavailableEntitiesHaveNoEffect()
     {
         var changes = SyncTestData.CreateCommandsOfEveryType()
-                                  .Where(command => command is not (CreateSeriesCommand or CreateEditionCommand or CreateVolumeCommand))
+                                  .Where(command => command is not (CreateSeriesCommand or CreateEditionCommand or CreateVolumeCommand or CreateOrderCommand or AddOrderItemCommand))
                                   .ToList();
+
+        var order = SyncTestData.CreateOrder();
+        var item = SyncTestData.CreateOrderItem(order.Id, _volume.Id);
+
+        _state.Orders.Add(order.Id, order);
+        _state.OrderItems.Add(item.Id, item);
 
         Assert.All(changes, AssertNoEffect);
 
         Apply(CreateDeleteSeriesCommand());
+
+        _state.Orders[order.Id] = order with
+                                        {
+                                            IsDeleted = true
+                                        };
 
         foreach (var command in changes)
         {
@@ -503,6 +515,14 @@ public sealed class CommandProjectionTests
             AssertNoEffect(command with
                                    {
                                        EntityId = _volume.Id
+                                   });
+            AssertNoEffect(command with
+                                   {
+                                       EntityId = order.Id
+                                   });
+            AssertNoEffect(command with
+                                   {
+                                       EntityId = item.Id
                                    });
         }
     }
@@ -570,6 +590,8 @@ public sealed class CommandProjectionTests
         Assert.Equal(before.Series, _state.Series);
         Assert.Equal(before.Editions, _state.Editions);
         Assert.Equal(before.Volumes, _state.Volumes);
+        Assert.Equal(before.Orders, _state.Orders);
+        Assert.Equal(before.OrderItems, _state.OrderItems);
     }
 
     #endregion // Methods

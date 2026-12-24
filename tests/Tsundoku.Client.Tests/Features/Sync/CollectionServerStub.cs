@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -106,6 +107,18 @@ public sealed class CollectionServerStub
                     }
                     break;
 
+                case OrderDto order:
+                    {
+                        _stored.Orders[order.Id] = order;
+                    }
+                    break;
+
+                case OrderItemDto item:
+                    {
+                        _stored.OrderItems[item.Id] = item;
+                    }
+                    break;
+
                 default:
                     {
                         throw new NotSupportedException($"The entity type '{entity.GetType().Name}' is not supported.");
@@ -151,7 +164,14 @@ public sealed class CollectionServerStub
                         ChangesPath,
                         _ => new HttpResponseMessage(HttpStatusCode.OK)
                              {
-                                 Content = JsonContent.Create(SyncTestData.CreateChanges(1, [.. _stored.Series.Values, .. _stored.Editions.Values, .. _stored.Volumes.Values]))
+                                 Content = JsonContent.Create(SyncTestData.CreateChanges(1,
+                                                                                         [
+                                                                                             .. _stored.Series.Values,
+                                                                                             .. _stored.Editions.Values,
+                                                                                             .. _stored.Volumes.Values,
+                                                                                             .. _stored.Orders.Values,
+                                                                                             .. _stored.OrderItems.Values
+                                                                                         ]))
                              });
     }
 

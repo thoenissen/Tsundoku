@@ -1,4 +1,5 @@
 using Tsundoku.Data.Entities;
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -77,6 +78,46 @@ public static class SyncDtoMapper
                    CoverImageId = volume.CoverImageId,
                    Status = volume.Status,
                    ReceivedAt = volume.ReceivedAt
+               };
+    }
+
+    /// <summary>
+    /// Maps an order
+    /// </summary>
+    /// <param name="order">Order</param>
+    /// <returns>The DTO</returns>
+    public static OrderDto ToDto(Order order)
+    {
+        return new OrderDto
+               {
+                   Id = order.Id,
+                   Version = order.Version,
+                   IsDeleted = order.IsDeleted,
+                   Shop = order.Shop,
+                   OrderDate = order.OrderDate,
+                   Url = order.Url,
+                   OrderNumber = order.OrderNumber
+               };
+    }
+
+    /// <summary>
+    /// Maps an order item
+    /// </summary>
+    /// <param name="item">Order item</param>
+    /// <returns>The DTO</returns>
+    public static OrderItemDto ToDto(OrderItem item)
+    {
+        return new OrderItemDto
+               {
+                   Id = item.Id,
+                   Version = item.Version,
+                   IsDeleted = item.IsDeleted,
+                   OrderId = item.OrderId,
+                   VolumeId = item.VolumeId,
+                   Price = item.Price,
+                   ExpectedDeliveryDate = item.ExpectedDeliveryDate,
+                   IsCancelled = item.IsCancelled,
+                   DeliveredAt = item.DeliveredAt
                };
     }
 

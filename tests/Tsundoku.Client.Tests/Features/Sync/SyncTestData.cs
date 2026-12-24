@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -75,6 +76,39 @@ public static class SyncTestData
     }
 
     /// <summary>
+    /// Creates an order
+    /// </summary>
+    /// <returns>The order</returns>
+    public static OrderDto CreateOrder()
+    {
+        return new OrderDto
+               {
+                   Id = Guid.CreateVersion7(),
+                   Version = 1,
+                   Shop = "Shop",
+                   OrderDate = new DateOnly(2026, 12, 1)
+               };
+    }
+
+    /// <summary>
+    /// Creates an open order item
+    /// </summary>
+    /// <param name="orderId">Identifier of the order the item belongs to</param>
+    /// <param name="volumeId">Identifier of the ordered volume</param>
+    /// <param name="id">Identifier of the item, or <see langword="null"/> to generate one</param>
+    /// <returns>The item</returns>
+    public static OrderItemDto CreateOrderItem(Guid orderId, Guid volumeId, Guid? id = null)
+    {
+        return new OrderItemDto
+               {
+                   Id = id ?? Guid.CreateVersion7(),
+                   Version = 1,
+                   OrderId = orderId,
+                   VolumeId = volumeId
+               };
+    }
+
+    /// <summary>
     /// Creates a response of the change feed
     /// </summary>
     /// <param name="cursor">New cursor</param>
@@ -87,6 +121,8 @@ public static class SyncTestData
                    Series = entities.OfType<SeriesDto>().ToList(),
                    Editions = entities.OfType<EditionDto>().ToList(),
                    Volumes = entities.OfType<VolumeDto>().ToList(),
+                   Orders = entities.OfType<OrderDto>().ToList(),
+                   OrderItems = entities.OfType<OrderItemDto>().ToList(),
                    Cursor = cursor
                };
     }
@@ -108,10 +144,69 @@ public static class SyncTestData
     }
 
     /// <summary>
+    /// Creates the values of an item that is created together with its order
+    /// </summary>
+    /// <param name="volumeId">Identifier of the ordered volume</param>
+    /// <param name="id">Identifier of the item, or <see langword="null"/> to generate one</param>
+    /// <returns>The values</returns>
+    public static CreateOrderItem CreateNewItem(Guid volumeId, Guid? id = null)
+    {
+        return new CreateOrderItem
+               {
+                   Id = id ?? Guid.CreateVersion7(),
+                   VolumeId = volumeId
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that creates an order
+    /// </summary>
+    /// <param name="items">Items of the order</param>
+    /// <returns>The command</returns>
+    public static CreateOrderCommand CreateOrderCommand(params CreateOrderItem[] items)
+    {
+        return new CreateOrderCommand
+               {
+                   EntityId = Guid.CreateVersion7(),
+                   BaseVersion = 0,
+                   Shop = "Shop",
+                   OrderDate = new DateOnly(2026, 12, 1),
+                   Items = items
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that adds a volume to an order
+    /// </summary>
+    /// <param name="orderId">Identifier of the order</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <param name="id">Identifier of the item, or <see langword="null"/> to generate one</param>
+    /// <returns>The command</returns>
+    public static AddOrderItemCommand CreateAddItemCommand(Guid orderId, Guid volumeId, Guid? id = null)
+    {
+        return new AddOrderItemCommand
+               {
+                   EntityId = id ?? Guid.CreateVersion7(),
+                   BaseVersion = 0,
+                   OrderId = orderId,
+                   VolumeId = volumeId
+               };
+    }
+
+    /// <summary>
     /// Creates a valid command of every type with a value in every field
     /// </summary>
     /// <returns>The commands</returns>
     public static IReadOnlyList<SyncCommand> CreateCommandsOfEveryType()
+    {
+        return [.. CreateCollectionCommands(), .. CreateOrderCommands()];
+    }
+
+    /// <summary>
+    /// Creates a valid command of every type that changes a series, an edition or a single volume
+    /// </summary>
+    /// <returns>The commands</returns>
+    private static IReadOnlyList<SyncCommand> CreateCollectionCommands()
     {
         return [
                    new CreateSeriesCommand
@@ -210,6 +305,76 @@ public static class SyncTestData
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 9,
                        CoverImageId = Guid.CreateVersion7()
+                   },
+                   new MarkVolumeReceivedCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 11
+                   }
+               ];
+    }
+
+    /// <summary>
+    /// Creates a valid command of every type that changes an order or its items
+    /// </summary>
+    /// <returns>The commands</returns>
+    private static IReadOnlyList<SyncCommand> CreateOrderCommands()
+    {
+        return [
+                   new CreateOrderCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 0,
+                       Shop = "Shop",
+                       OrderDate = new DateOnly(2026, 12, 1),
+                       Url = "https://example.com/orders/1",
+                       OrderNumber = "A-1",
+                       Items = [
+                                   new CreateOrderItem
+                                   {
+                                       Id = Guid.CreateVersion7(),
+                                       VolumeId = Guid.CreateVersion7(),
+                                       Price = 12.99m,
+                                       ExpectedDeliveryDate = new DateOnly(2026, 12, 15)
+                                   },
+                                   new CreateOrderItem
+                                   {
+                                       Id = Guid.CreateVersion7(),
+                                       VolumeId = Guid.CreateVersion7(),
+                                       Price = 7.5m,
+                                       ExpectedDeliveryDate = new DateOnly(2027, 1, 15)
+                                   }
+                               ]
+                   },
+                   new UpdateOrderCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 12,
+                       Shop = "Changed shop",
+                       OrderDate = new DateOnly(2026, 12, 2),
+                       Url = "https://example.com/orders/2",
+                       OrderNumber = "A-2"
+                   },
+                   new AddOrderItemCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 0,
+                       OrderId = Guid.CreateVersion7(),
+                       VolumeId = Guid.CreateVersion7(),
+                       Price = 12.99m,
+                       ExpectedDeliveryDate = new DateOnly(2026, 12, 15)
+                   },
+                   new UpdateOrderItemCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 13,
+                       Price = 9.99m,
+                       ExpectedDeliveryDate = new DateOnly(2026, 12, 20)
+                   },
+                   new CancelOrderItemCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 14
                    }
                ];
     }

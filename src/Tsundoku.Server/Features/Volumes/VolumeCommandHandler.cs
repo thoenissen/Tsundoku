@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
+using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -24,6 +25,11 @@ public sealed class VolumeCommandHandler
     private readonly TsundokuDbContext _context;
 
     /// <summary>
+    /// Adapts the order items of the volumes
+    /// </summary>
+    private readonly OrderItemUpdater _orderItemUpdater;
+
+    /// <summary>
     /// Provides the point in time at which a volume is received
     /// </summary>
     private readonly TimeProvider _timeProvider;
@@ -36,10 +42,12 @@ public sealed class VolumeCommandHandler
     /// Initializes a new instance of the <see cref="VolumeCommandHandler"/> class
     /// </summary>
     /// <param name="context">Database context</param>
+    /// <param name="orderItemUpdater">Adapts the order items of the volumes</param>
     /// <param name="timeProvider">Provides the point in time at which a volume is received</param>
-    public VolumeCommandHandler(TsundokuDbContext context, TimeProvider timeProvider)
+    public VolumeCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater, TimeProvider timeProvider)
     {
         _context = context;
+        _orderItemUpdater = orderItemUpdater;
         _timeProvider = timeProvider;
     }
 
@@ -117,7 +125,7 @@ public sealed class VolumeCommandHandler
     }
 
     /// <summary>
-    /// Deletes a volume
+    /// Deletes a volume with its order items
     /// </summary>
     /// <param name="command">Command</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
@@ -136,6 +144,8 @@ public sealed class VolumeCommandHandler
             return SyncCommandOutcome.Applied();
         }
 
+        await _orderItemUpdater.RemoveItemsAsync([volume.Id], cancellationToken);
+
         _context.Volumes.Remove(volume);
 
         return SyncCommandOutcome.Changed(command, volume);
@@ -147,19 +157,20 @@ public sealed class VolumeCommandHandler
     /// <param name="command">Command</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>The outcome</returns>
-    public async Task<SyncCommandOutcome> SetStatusAsync(SetVolumeStatusCommand command, CancellationToken cancellationToken)
+    public Task<SyncCommandOutcome> SetStatusAsync(SetVolumeStatusCommand command, CancellationToken cancellationToken)
     {
-        var volume = await _context.Volumes.FindIncludingDeletedAsync(command.EntityId, cancellationToken);
+        return ChangeStatusAsync(command, command.Status, cancellationToken);
+    }
 
-        if (volume == null || volume.IsDeleted)
-        {
-            return SyncCommandOutcome.Unavailable(volume);
-        }
-
-        volume.ReceivedAt = VolumeReceipt.GetReceivedAt(volume.Status, volume.ReceivedAt, command.Status, _timeProvider.GetUtcNow());
-        volume.Status = command.Status;
-
-        return SyncCommandOutcome.Changed(command, volume);
+    /// <summary>
+    /// Marks a volume as received
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The outcome</returns>
+    public Task<SyncCommandOutcome> MarkReceivedAsync(MarkVolumeReceivedCommand command, CancellationToken cancellationToken)
+    {
+        return ChangeStatusAsync(command, VolumeStatus.Received, cancellationToken);
     }
 
     /// <summary>
@@ -184,6 +195,41 @@ public sealed class VolumeCommandHandler
         }
 
         volume.CoverImageId = command.CoverImageId;
+
+        return SyncCommandOutcome.Changed(command, volume);
+    }
+
+    /// <summary>
+    /// Changes the status of a volume. A receipt delivers the open order item that was added first, and changing the volume back to
+    /// ordered reopens this item
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <param name="status">New status</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The outcome</returns>
+    private async Task<SyncCommandOutcome> ChangeStatusAsync(SyncCommand command, VolumeStatus status, CancellationToken cancellationToken)
+    {
+        var volume = await _context.Volumes.FindIncludingDeletedAsync(command.EntityId, cancellationToken);
+
+        if (volume == null || volume.IsDeleted)
+        {
+            return SyncCommandOutcome.Unavailable(volume);
+        }
+
+        // Receipt and delivery need the same point in time, because it identifies the item to reopen.
+        var now = _timeProvider.GetUtcNow();
+
+        if (volume.Status != VolumeStatus.Received && status == VolumeStatus.Received)
+        {
+            await _orderItemUpdater.DeliverOpenItemAsync(volume.Id, now, cancellationToken);
+        }
+        else if (volume.Status == VolumeStatus.Received && status == VolumeStatus.Ordered && volume.ReceivedAt is { } receivedAt)
+        {
+            await _orderItemUpdater.ReopenItemAsync(volume.Id, receivedAt, cancellationToken);
+        }
+
+        volume.ReceivedAt = VolumeReceipt.GetReceivedAt(volume.Status, volume.ReceivedAt, status, now);
+        volume.Status = status;
 
         return SyncCommandOutcome.Changed(command, volume);
     }

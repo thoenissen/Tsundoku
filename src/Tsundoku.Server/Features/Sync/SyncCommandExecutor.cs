@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Data.Versioning;
+using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Volumes;
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -43,6 +45,11 @@ public sealed class SyncCommandExecutor
     private readonly VolumeCommandHandler _volumeHandler;
 
     /// <summary>
+    /// Executes the commands of orders
+    /// </summary>
+    private readonly OrderCommandHandler _orderHandler;
+
+    /// <summary>
     /// Provides the point in time at which a command is applied
     /// </summary>
     private readonly TimeProvider _timeProvider;
@@ -68,6 +75,7 @@ public sealed class SyncCommandExecutor
     /// <param name="seriesHandler">Executes the commands of series</param>
     /// <param name="editionHandler">Executes the commands of editions</param>
     /// <param name="volumeHandler">Executes the commands of volumes</param>
+    /// <param name="orderHandler">Executes the commands of orders</param>
     /// <param name="timeProvider">Provides the point in time at which a command is applied</param>
     /// <param name="auditUserProvider">Provides the user written to the log</param>
     /// <param name="logger">Logger of the executor</param>
@@ -75,6 +83,7 @@ public sealed class SyncCommandExecutor
                                SeriesCommandHandler seriesHandler,
                                EditionCommandHandler editionHandler,
                                VolumeCommandHandler volumeHandler,
+                               OrderCommandHandler orderHandler,
                                TimeProvider timeProvider,
                                IAuditUserProvider auditUserProvider,
                                ILogger<SyncCommandExecutor> logger)
@@ -83,6 +92,7 @@ public sealed class SyncCommandExecutor
         _seriesHandler = seriesHandler;
         _editionHandler = editionHandler;
         _volumeHandler = volumeHandler;
+        _orderHandler = orderHandler;
         _timeProvider = timeProvider;
         _auditUserProvider = auditUserProvider;
         _logger = logger;
@@ -206,6 +216,12 @@ public sealed class SyncCommandExecutor
                    DeleteVolumeCommand delete => _volumeHandler.DeleteAsync(delete, cancellationToken),
                    SetVolumeStatusCommand status => _volumeHandler.SetStatusAsync(status, cancellationToken),
                    SetVolumeCoverCommand cover => _volumeHandler.SetCoverAsync(cover, cancellationToken),
+                   MarkVolumeReceivedCommand received => _volumeHandler.MarkReceivedAsync(received, cancellationToken),
+                   CreateOrderCommand create => _orderHandler.CreateAsync(create, cancellationToken),
+                   UpdateOrderCommand update => _orderHandler.UpdateAsync(update, cancellationToken),
+                   AddOrderItemCommand add => _orderHandler.AddItemAsync(add, cancellationToken),
+                   UpdateOrderItemCommand update => _orderHandler.UpdateItemAsync(update, cancellationToken),
+                   CancelOrderItemCommand cancel => _orderHandler.CancelItemAsync(cancel, cancellationToken),
                    _ => throw new NotSupportedException($"The command type '{command.GetType().Name}' is not supported.")
                };
     }
@@ -229,7 +245,7 @@ public sealed class SyncCommandExecutor
         }
         else if (outcome.Error == SyncCommandError.Deleted)
         {
-            _logger.LogWarning("The command {CommandType} ({CommandId}) of the user {UserId} for the entity {EntityId} was refused, because the entity or its parent is deleted. It is based on version {BaseVersion}, the deleted version is {CurrentVersion}.",
+            _logger.LogWarning("The command {CommandType} ({CommandId}) of the user {UserId} for the entity {EntityId} was refused, because the entity, its parent or a volume to order is deleted. It is based on version {BaseVersion}, the deleted version is {CurrentVersion}.",
                                command.GetType().Name,
                                command.CommandId,
                                _auditUserProvider.GetCurrentUserId(),

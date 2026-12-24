@@ -78,10 +78,12 @@ public sealed class ChangeFeedServiceTests : IClassFixture<PostgreSqlFixture>
         Assert.Single(first.Series.Concat(second.Series));
         Assert.Single(first.Editions.Concat(second.Editions));
         Assert.Single(first.Volumes.Concat(second.Volumes));
+        Assert.Single(first.Orders.Concat(second.Orders));
+        Assert.Single(first.OrderItems.Concat(second.OrderItems));
     }
 
     /// <summary>
-    /// Adds a series with an edition and a volume in one transaction
+    /// Adds a series with an edition, a volume and an order in one transaction
     /// </summary>
     /// <param name="connectionString">Connection string of the database</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
@@ -106,14 +108,30 @@ public sealed class ChangeFeedServiceTests : IClassFixture<PostgreSqlFixture>
                               Language = EditionLanguage.De
                           };
 
+            var volume = new Volume
+                         {
+                             Id = Guid.CreateVersion7(),
+                             EditionId = edition.Id,
+                             Number = 1
+                         };
+
+            var order = new Order
+                        {
+                            Id = Guid.CreateVersion7(),
+                            Shop = "Shop",
+                            OrderDate = new DateOnly(2026, 12, 1)
+                        };
+
             context.Series.Add(series);
             context.Editions.Add(edition);
-            context.Volumes.Add(new Volume
-                                {
-                                    Id = Guid.CreateVersion7(),
-                                    EditionId = edition.Id,
-                                    Number = 1
-                                });
+            context.Volumes.Add(volume);
+            context.Orders.Add(order);
+            context.OrderItems.Add(new OrderItem
+                                   {
+                                       Id = Guid.CreateVersion7(),
+                                       OrderId = order.Id,
+                                       VolumeId = volume.Id
+                                   });
 
             await context.SaveChangesAsync(cancellationToken);
         }

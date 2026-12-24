@@ -158,7 +158,8 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                     SyncCommandFactory.UpdateEdition(edition.EntityId, 1),
                                     SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
                                     SyncCommandFactory.SetStatus(volume.EntityId, 1, VolumeStatus.Received),
-                                    SyncCommandFactory.SetCover(volume.EntityId, 1, null)
+                                    SyncCommandFactory.SetCover(volume.EntityId, 1, null),
+                                    SyncCommandFactory.MarkVolumeReceived(volume.EntityId, 1)
                                 ];
 
         var results = await SendAsync(changes);
@@ -251,7 +252,11 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                       SyncCommandFactory.UpdateVolume(id, 1),
                                       SyncCommandFactory.DeleteVolume(id),
                                       SyncCommandFactory.SetStatus(id, 1, VolumeStatus.Ordered),
-                                      SyncCommandFactory.SetCover(id, 1, null));
+                                      SyncCommandFactory.SetCover(id, 1, null),
+                                      SyncCommandFactory.MarkVolumeReceived(id, 1),
+                                      SyncCommandFactory.UpdateOrder(id, 1),
+                                      SyncCommandFactory.UpdateOrderItem(id, 1),
+                                      SyncCommandFactory.CancelOrderItem(id, 1));
 
         Assert.All(results, result => AssertRejected(SyncCommandError.NotFound, result));
     }
@@ -557,6 +562,9 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         var series = SyncCommandFactory.CreateSeries();
         var edition = SyncCommandFactory.CreateEdition(series.EntityId);
         var volume = SyncCommandFactory.CreateVolume(edition.EntityId);
+        var firstItem = SyncCommandFactory.OrderItem(volume.EntityId);
+        var order = SyncCommandFactory.CreateOrder(firstItem);
+        var secondItem = SyncCommandFactory.AddOrderItem(order.EntityId, volume.EntityId);
 
         var coverId = await UploadCoverAsync();
 
@@ -568,9 +576,15 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                      SyncCommandFactory.UpdateEdition(edition.EntityId, 1),
                                      volume,
                                      SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
-                                     SyncCommandFactory.SetStatus(volume.EntityId, 2, VolumeStatus.Ordered),
+                                     SyncCommandFactory.SetStatus(volume.EntityId, 2, VolumeStatus.Wishlist),
                                      SyncCommandFactory.SetCover(volume.EntityId, 3, coverId),
-                                     SyncCommandFactory.DeleteVolume(volume.EntityId, 4),
+                                     order,
+                                     SyncCommandFactory.UpdateOrder(order.EntityId, 1),
+                                     secondItem,
+                                     SyncCommandFactory.UpdateOrderItem(firstItem.Id, 1, 9.99m),
+                                     SyncCommandFactory.CancelOrderItem(secondItem.EntityId, 1),
+                                     SyncCommandFactory.MarkVolumeReceived(volume.EntityId, 5),
+                                     SyncCommandFactory.DeleteVolume(volume.EntityId, 6),
                                      SyncCommandFactory.DeleteEdition(edition.EntityId, 2),
                                      SyncCommandFactory.DeleteSeries(series.EntityId, 3)
                                  ];

@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -44,7 +45,11 @@ public static class SyncCommandValidator
                    VolumeDataCommand data => AreVolumeValuesValid(data),
                    SetVolumeStatusCommand status => Enum.IsDefined(status.Status),
                    SetVolumeCoverCommand cover => cover.CoverImageId != Guid.Empty,
-                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand => true,
+                   CreateOrderCommand create => AreOrderValuesValid(create) && AreItemsValid(create.Items),
+                   OrderDataCommand data => AreOrderValuesValid(data),
+                   AddOrderItemCommand add => add.OrderId != Guid.Empty && add.VolumeId != Guid.Empty && IsPriceValid(add.Price),
+                   OrderItemDataCommand data => IsPriceValid(data.Price),
+                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or MarkVolumeReceivedCommand or CancelOrderItemCommand => true,
                    _ => false
                };
     }
@@ -86,7 +91,34 @@ public static class SyncCommandValidator
         return command.Number >= 0
                && IsOptionalTextValid(command.Label, VolumeLimits.LabelLength)
                && IsIsbnValid(command.Isbn)
-               && IsListPriceValid(command.ListPrice);
+               && IsPriceValid(command.ListPrice);
+    }
+
+    /// <summary>
+    /// Checks the editable values of an order
+    /// </summary>
+    /// <param name="command">Command carrying the values</param>
+    /// <returns><see langword="true"/> if the values are valid</returns>
+    private static bool AreOrderValuesValid(OrderDataCommand command)
+    {
+        return IsRequiredTextValid(command.Shop, OrderLimits.ShopLength)
+               && IsUrlValid(command.Url)
+               && IsOptionalTextValid(command.OrderNumber, OrderLimits.OrderNumberLength);
+    }
+
+    /// <summary>
+    /// Checks the items of a new order
+    /// </summary>
+    /// <param name="items">Items</param>
+    /// <returns><see langword="true"/> if there is at least one item and all of them are valid and have different identifiers</returns>
+    /// <remarks>
+    /// The deserializer accepts null for the list and its entries, although both are declared as not nullable.
+    /// </remarks>
+    private static bool AreItemsValid(IReadOnlyList<CreateOrderItem?>? items)
+    {
+        return items is { Count: > 0 }
+               && items.All(item => item != null && item.Id != Guid.Empty && item.VolumeId != Guid.Empty && IsPriceValid(item.Price))
+               && items.DistinctBy(item => item?.Id).Count() == items.Count;
     }
 
     /// <summary>
@@ -129,15 +161,31 @@ public static class SyncCommandValidator
     }
 
     /// <summary>
-    /// Checks a list price
+    /// Checks the address of an order
     /// </summary>
-    /// <param name="listPrice">List price</param>
-    /// <returns><see langword="true"/> if the price is missing or can be stored without rounding</returns>
-    private static bool IsListPriceValid(decimal? listPrice)
+    /// <param name="url">Address</param>
+    /// <returns><see langword="true"/> if the address is missing or an absolute <c>http</c> or <c>https</c> address</returns>
+    /// <remarks>
+    /// The address is displayed as a link, so a scheme that runs a script must never be stored.
+    /// </remarks>
+    private static bool IsUrlValid(string? url)
     {
-        return listPrice == null
-               || (listPrice.Value is >= 0 and <= VolumeLimits.MaxListPrice
-                   && decimal.Round(listPrice.Value, VolumeLimits.ListPriceScale) == listPrice.Value);
+        return url == null
+               || (IsOptionalTextValid(url, OrderLimits.UrlLength)
+                   && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                   && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
+    }
+
+    /// <summary>
+    /// Checks the list price of a volume or the price of an order item
+    /// </summary>
+    /// <param name="price">Price</param>
+    /// <returns><see langword="true"/> if the price is missing or can be stored without rounding</returns>
+    private static bool IsPriceValid(decimal? price)
+    {
+        return price == null
+               || (price.Value is >= 0 and <= VolumeLimits.MaxListPrice
+                   && decimal.Round(price.Value, VolumeLimits.ListPriceScale) == price.Value);
     }
 
     #endregion // Methods

@@ -14,12 +14,12 @@ public enum SyncCommandError
     Invalid,
 
     /// <summary>
-    /// The entity or its parent does not exist
+    /// The entity, its parent or a volume to order does not exist
     /// </summary>
     NotFound,
 
     /// <summary>
-    /// The entity or its parent is deleted
+    /// The entity, its parent or a volume to order is deleted
     /// </summary>
     Deleted,
 
@@ -41,5 +41,15 @@ public enum SyncCommandError
     /// <summary>
     /// The cover image the command refers to is not stored or deleted
     /// </summary>
-    CoverNotFound
+    CoverNotFound,
+
+    /// <summary>
+    /// The volume to order is already received
+    /// </summary>
+    VolumeReceived,
+
+    /// <summary>
+    /// The order item to cancel is already delivered
+    /// </summary>
+    OrderItemDelivered
 }

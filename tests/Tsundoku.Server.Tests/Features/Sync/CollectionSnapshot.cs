@@ -1,0 +1,50 @@
+using Tsundoku.Client.Features.Sync;
+using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Volumes;
+
+namespace Tsundoku.Server.Tests.Features.Sync;
+
+/// <summary>
+/// Copy of the volumes and orders a store shows at one point in time
+/// </summary>
+public sealed class CollectionSnapshot
+{
+    #region Constructor
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CollectionSnapshot"/> class
+    /// </summary>
+    /// <param name="store">Store to copy from</param>
+    public CollectionSnapshot(CollectionStore store)
+    {
+        Volumes = store.GetVolumes()
+                       .OrderBy(volume => volume.Id)
+                       .ToList();
+        Orders = store.GetOrders()
+                      .OrderBy(order => order.Id)
+                      .ToList();
+        OrderItems = Orders.SelectMany(order => store.GetOrderItems(order.Id))
+                           .ToList();
+    }
+
+    #endregion // Constructor
+
+    #region Properties
+
+    /// <summary>
+    /// Volumes ordered by their creation
+    /// </summary>
+    public IReadOnlyList<VolumeDto> Volumes { get; }
+
+    /// <summary>
+    /// Orders ordered by their creation
+    /// </summary>
+    public IReadOnlyList<OrderDto> Orders { get; }
+
+    /// <summary>
+    /// Order items ordered by their order and their creation
+    /// </summary>
+    public IReadOnlyList<OrderItemDto> OrderItems { get; }
+
+    #endregion // Properties
+}

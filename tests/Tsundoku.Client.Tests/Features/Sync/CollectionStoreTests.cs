@@ -71,8 +71,11 @@ public sealed class CollectionStoreTests
         var otherSeries = SyncTestData.CreateSeries(2);
         var edition = SyncTestData.CreateEdition(series);
         var volume = SyncTestData.CreateVolume(edition);
+        var order = SyncTestData.CreateOrder();
+        var otherOrder = SyncTestData.CreateOrder();
+        var item = SyncTestData.CreateOrderItem(order.Id, volume.Id);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(4, series, otherSeries, edition, volume), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(4, series, otherSeries, edition, volume, order, otherOrder, item), []);
 
         Assert.Equal(4, _store.Cursor);
         Assert.Equal([series, otherSeries], _store.GetSeries().OrderBy(entry => entry.AniListMediaId));
@@ -81,6 +84,9 @@ public sealed class CollectionStoreTests
         Assert.Equal([volume], _store.GetVolumes(edition.Id));
         Assert.Equal([edition], _store.GetEditions());
         Assert.Equal([volume], _store.GetVolumes());
+        Assert.Equal(new[] { order, otherOrder }.OrderBy(entry => entry.Id), _store.GetOrders().OrderBy(entry => entry.Id));
+        Assert.Equal([item], _store.GetOrderItems(order.Id));
+        Assert.Empty(_store.GetOrderItems(otherOrder.Id));
 
         var changedSeries = series with
                                    {
@@ -88,12 +94,27 @@ public sealed class CollectionStoreTests
                                        TitleRomaji = "Changed"
                                    };
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(5, changedSeries), []);
+        var changedOrder = order with
+                                 {
+                                     Version = 2,
+                                     Shop = "Changed"
+                                 };
+
+        var changedItem = item with
+                               {
+                                   Version = 2,
+                                   Price = 9.99m
+                               };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, changedSeries, changedOrder, changedItem), []);
 
         Assert.Equal(5, _store.Cursor);
         Assert.Equal(changedSeries, _store.FindSeries(series.Id));
         Assert.Equal(edition, _store.FindEdition(edition.Id));
         Assert.Equal(volume, _store.FindVolume(volume.Id));
+        Assert.Equal(changedOrder, _store.FindOrder(order.Id));
+        Assert.Equal(otherOrder, _store.FindOrder(otherOrder.Id));
+        Assert.Equal([changedItem], _store.GetOrderItems(order.Id));
     }
 
     /// <summary>
@@ -105,8 +126,10 @@ public sealed class CollectionStoreTests
         var series = SyncTestData.CreateSeries();
         var edition = SyncTestData.CreateEdition(series);
         var volume = SyncTestData.CreateVolume(edition);
+        var order = SyncTestData.CreateOrder();
+        var item = SyncTestData.CreateOrderItem(order.Id, volume.Id);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(3, series, edition, volume), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(3, series, edition, volume, order, item), []);
         _store.ApplyChanges(SyncTestData.CreateChanges(6,
                                                        series with
                                                               {
@@ -119,7 +142,15 @@ public sealed class CollectionStoreTests
                                                        volume with
                                                               {
                                                                   IsDeleted = true
-                                                              }),
+                                                              },
+                                                       order with
+                                                             {
+                                                                 IsDeleted = true
+                                                             },
+                                                       item with
+                                                            {
+                                                                IsDeleted = true
+                                                            }),
                             []);
 
         Assert.Empty(_store.GetSeries());
@@ -130,6 +161,9 @@ public sealed class CollectionStoreTests
         Assert.Null(_store.FindSeries(series.Id));
         Assert.Null(_store.FindEdition(edition.Id));
         Assert.Null(_store.FindVolume(volume.Id));
+        Assert.Empty(_store.GetOrders());
+        Assert.Empty(_store.GetOrderItems(order.Id));
+        Assert.Null(_store.FindOrder(order.Id));
     }
 
     /// <summary>
@@ -168,6 +202,22 @@ public sealed class CollectionStoreTests
         _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. editions.AsEnumerable().Reverse()]), []);
 
         Assert.Equal(editions, _store.GetEditions(series.Id));
+    }
+
+    /// <summary>
+    /// Order items are ordered by their creation, regardless of the order in which they are received
+    /// </summary>
+    [Fact]
+    public void OrderItemsAreOrderedByCreation()
+    {
+        var order = SyncTestData.CreateOrder();
+        var items = Enumerable.Range(1, 5)
+                              .Select(day => SyncTestData.CreateOrderItem(order.Id, Guid.CreateVersion7(), Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(day))))
+                              .ToList();
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. items.AsEnumerable().Reverse()]), []);
+
+        Assert.Equal(items, _store.GetOrderItems(order.Id));
     }
 
     /// <summary>
