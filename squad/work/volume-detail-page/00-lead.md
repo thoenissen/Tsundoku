@@ -34,4 +34,4 @@ Verdict: running
 
 ## Next step
 
-A fresh reviewer reviews the repair and writes `11-reviewer.md`.
+The review passed (`11-reviewer.md`, `ccf1a13`). Waits for the maintainer's decision on the follow-up candidate; then delete `squad/work/volume-detail-page/` and open the pull request.
