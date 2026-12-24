@@ -17,10 +17,11 @@ Verdict: running
 |---|---|---|
 | Work on `claude/blissful-bardeen-i44l7k` | The session designates this branch | `squad/lead.md` section 1 |
 | Use `gh api` (REST) instead of `gh issue`/`gh pr` | GraphQL and porcelain commands are refused in this session | Session environment |
+| First plan revision covers the blocking finding 1 and the notes 2 to 6 | The notes are small and concrete, and the plan is revised anyway | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 - User interface for adding a volume to an existing order (`01-planner.md`, #25): undecided.
 - Date of receipt on the volume page uses the browser's time zone (`01-planner.md`, #27): undecided.
 
 ## Next step
-The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+First revision: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
