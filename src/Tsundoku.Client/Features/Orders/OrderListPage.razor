@@ -1,3 +1,68 @@
 @page "/orders"
 
-<PlaceholderPage Title="@L["Navigation.Orders"]" />
+<PageTitle>@L["Common.PageTitle", L["Navigation.Orders"]]</PageTitle>
+
+<h1>@L["Navigation.Orders"]</h1>
+
+@if (Store.IsLoaded == false)
+{
+    if (Store.HasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["Collection.LoadFailed"]</p>
+            <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+        </section>
+    }
+    else
+    {
+        <LoadingIndicator />
+    }
+}
+else if (_entries.Count == 0)
+{
+    <p>@L["Orders.Empty"]</p>
+}
+else
+{
+    <div class="order-filter" role="search">
+        <div class="form__field">
+            <label for="orders-state">@L["Orders.State"]</label>
+            <select id="orders-state" @bind="Filter.State">
+                <option value="">@L["Orders.AllStates"]</option>
+                @foreach (var state in Enum.GetValues<OrderState>())
+                {
+                    <option value="@state">@L[$"OrderState.{state}"]</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    var matches = _entries.Where(Filter.Matches).ToList();
+
+    if (matches.Count == 0)
+    {
+        <p role="status">@L["Orders.NoMatches"]</p>
+    }
+    else
+    {
+        <ul class="order-list">
+            @foreach (var entry in matches)
+            {
+                <li @key="entry.Order.Id">
+                    <a class="order-list__item" href="orders/@entry.Order.Id">
+                        <span class="media-summary__text">
+                            <span class="media-summary__title">@entry.Order.Shop</span>
+                            <span class="media-summary__detail">@ValueText.FormatDate(entry.Order.OrderDate)</span>
+                            <span class="media-summary__detail">@L["Orders.Total", OrderText.FormatTotal(entry, L)]</span>
+                            <span class="media-summary__detail">@L["Orders.Delivered", entry.DeliveredCount, entry.ItemCount]</span>
+                            @if (entry.CancelledCount > 0)
+                            {
+                                <span class="media-summary__detail">@L["Orders.Cancelled", entry.CancelledCount]</span>
+                            }
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}

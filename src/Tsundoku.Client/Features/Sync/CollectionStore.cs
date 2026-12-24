@@ -14,7 +14,7 @@ namespace Tsundoku.Client.Features.Sync;
 /// pending commands applied on top, so removing a pending command undoes its change.
 /// </para>
 /// <para>
-/// Pages only use the queries, <see cref="IsLoaded"/>, <see cref="HasLoadFailed"/> and <see cref="Changed"/>. The other methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
+/// Pages only use the queries, <see cref="IsLoaded"/>, <see cref="HasLoadFailed"/> and <see cref="Changed"/>, and <see cref="CollectionCalendar"/> uses <see cref="TimeZone"/>. The other methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
 /// </para>
 /// </remarks>
 public sealed class CollectionStore
@@ -63,6 +63,11 @@ public sealed class CollectionStore
     /// Cursor of the last changes received from the server
     /// </summary>
     public long Cursor { get; private set; }
+
+    /// <summary>
+    /// IANA identifier of the time zone configured on the server, or <see langword="null"/> until the collection is loaded
+    /// </summary>
+    public string? TimeZone { get; private set; }
 
     #endregion // Properties
 
@@ -224,6 +229,20 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the order items of a volume
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns>The items ordered by their creation</returns>
+    public IReadOnlyList<OrderItemDto> GetOrderItemsOfVolume(Guid volumeId)
+    {
+        return _view.OrderItems
+                    .Values
+                    .Where(item => item.IsDeleted == false && item.VolumeId == volumeId)
+                    .OrderBy(item => item.Id)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Adds dispatched commands, whose changes are visible at once
     /// </summary>
     /// <param name="commands">Commands</param>
@@ -282,7 +301,7 @@ public sealed class CollectionStore
     }
 
     /// <summary>
-    /// Adds the changes of a pull to the confirmed entities
+    /// Adds the changes of a pull to the confirmed entities and takes over the configured time zone
     /// </summary>
     /// <param name="changes">Changes returned by the server</param>
     /// <param name="abandoned">Pending commands without a result, which are removed in the same step</param>
@@ -302,6 +321,7 @@ public sealed class CollectionStore
         RemovePending(abandoned);
 
         Cursor = changes.Cursor;
+        TimeZone = changes.TimeZone;
         IsLoaded = true;
         HasLoadFailed = false;
 

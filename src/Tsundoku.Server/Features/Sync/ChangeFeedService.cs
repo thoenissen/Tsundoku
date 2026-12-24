@@ -1,9 +1,11 @@
 using System.Data;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
+using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Shared.Features.Sync;
 
 namespace Tsundoku.Server.Features.Sync;
@@ -13,7 +15,8 @@ namespace Tsundoku.Server.Features.Sync;
 /// </summary>
 /// <remarks>
 /// The feed contains series, editions, volumes, orders and order items. Users and cover images are synchronized entities as well, but they are not
-/// part of the feed: the first carry the subject of the identity provider, the second the image data.
+/// part of the feed: the first carry the subject of the identity provider, the second the image data. Every response also carries the configured
+/// time zone, which is the only setting returned to clients.
 /// </remarks>
 public sealed class ChangeFeedService
 {
@@ -24,6 +27,11 @@ public sealed class ChangeFeedService
     /// </summary>
     private readonly TsundokuDbContext _context;
 
+    /// <summary>
+    /// General settings containing the time zone
+    /// </summary>
+    private readonly IOptionsMonitor<GeneralOptions> _generalOptions;
+
     #endregion // Fields
 
     #region Constructor
@@ -32,9 +40,11 @@ public sealed class ChangeFeedService
     /// Initializes a new instance of the <see cref="ChangeFeedService"/> class
     /// </summary>
     /// <param name="context">Database context</param>
-    public ChangeFeedService(TsundokuDbContext context)
+    /// <param name="generalOptions">General settings containing the time zone</param>
+    public ChangeFeedService(TsundokuDbContext context, IOptionsMonitor<GeneralOptions> generalOptions)
     {
         _context = context;
+        _generalOptions = generalOptions;
     }
 
     #endregion // Constructor
@@ -46,7 +56,7 @@ public sealed class ChangeFeedService
     /// </summary>
     /// <param name="since">Cursor returned by the last call, or <c>0</c> to get the whole collection</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>The changed entities and the new cursor</returns>
+    /// <returns>The changed entities, the new cursor and the configured time zone</returns>
     /// <remarks>
     /// All queries read the same snapshot. Otherwise a series and its volume committed between two queries could return only the
     /// volume, and the new cursor would skip the series.
@@ -76,7 +86,8 @@ public sealed class ChangeFeedService
                        Volumes = volumes.ConvertAll(SyncDtoMapper.ToDto),
                        Orders = orders.ConvertAll(SyncDtoMapper.ToDto),
                        OrderItems = orderItems.ConvertAll(SyncDtoMapper.ToDto),
-                       Cursor = cursor
+                       Cursor = cursor,
+                       TimeZone = _generalOptions.CurrentValue.TimeZone
                    };
         }
     }

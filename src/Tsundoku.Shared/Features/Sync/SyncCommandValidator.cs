@@ -164,16 +164,11 @@ public static class SyncCommandValidator
     /// Checks the address of an order
     /// </summary>
     /// <param name="url">Address</param>
-    /// <returns><see langword="true"/> if the address is missing or an absolute <c>http</c> or <c>https</c> address</returns>
-    /// <remarks>
-    /// The address is displayed as a link, so a scheme that runs a script must never be stored.
-    /// </remarks>
+    /// <returns><see langword="true"/> if the address is missing or valid according to <see cref="OrderUrl"/></returns>
     private static bool IsUrlValid(string? url)
     {
         return url == null
-               || (IsOptionalTextValid(url, OrderLimits.UrlLength)
-                   && Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                   && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
+               || OrderUrl.IsValid(url);
     }
 
     /// <summary>

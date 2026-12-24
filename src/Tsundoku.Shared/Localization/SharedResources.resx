@@ -368,6 +368,9 @@
   <data name="VolumeStatus.Received" xml:space="preserve">
     <value>Received</value>
   </data>
+  <data name="VolumeStatus.PreOrdered" xml:space="preserve">
+    <value>Pre-ordered</value>
+  </data>
   <data name="SeriesDetail.OpenAniList" xml:space="preserve">
     <value>View on AniList</value>
   </data>
@@ -539,6 +542,9 @@
   <data name="VolumeDetail.CoverNotUploaded" xml:space="preserve">
     <value>The cover could not be uploaded. Please choose the image again.</value>
   </data>
+  <data name="VolumeDetail.OrderHistory" xml:space="preserve">
+    <value>Order history</value>
+  </data>
   <data name="VolumeFields.Number" xml:space="preserve">
     <value>Number</value>
   </data>
@@ -601,5 +607,104 @@
   </data>
   <data name="Collection.LoadFailed" xml:space="preserve">
     <value>The collection could not be loaded because the server cannot be reached or reported an error.</value>
+  </data>
+  <data name="OrderState.Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="OrderState.Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="Orders.State" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Orders.AllStates" xml:space="preserve">
+    <value>All orders</value>
+  </data>
+  <data name="Orders.Empty" xml:space="preserve">
+    <value>There are no orders yet.</value>
+  </data>
+  <data name="Orders.NoMatches" xml:space="preserve">
+    <value>No order matches the filter.</value>
+  </data>
+  <data name="Orders.Delivered" xml:space="preserve">
+    <value>{0} of {1} delivered</value>
+  </data>
+  <data name="Orders.Cancelled" xml:space="preserve">
+    <value>{0} cancelled</value>
+  </data>
+  <data name="Orders.Total" xml:space="preserve">
+    <value>Total: {0}</value>
+  </data>
+  <data name="Orders.IncompleteTotal" xml:space="preserve">
+    <value>{0} (prices missing)</value>
+  </data>
+  <data name="OrderFields.Shop" xml:space="preserve">
+    <value>Shop</value>
+  </data>
+  <data name="OrderFields.ShopInvalid" xml:space="preserve">
+    <value>Enter a shop with at most {0} characters.</value>
+  </data>
+  <data name="OrderFields.OrderDate" xml:space="preserve">
+    <value>Order date</value>
+  </data>
+  <data name="OrderFields.OrderDateInvalid" xml:space="preserve">
+    <value>Enter the order date.</value>
+  </data>
+  <data name="OrderFields.Url" xml:space="preserve">
+    <value>Link to the order</value>
+  </data>
+  <data name="OrderFields.UrlInvalid" xml:space="preserve">
+    <value>Enter an address that starts with http:// or https://.</value>
+  </data>
+  <data name="OrderFields.OrderNumber" xml:space="preserve">
+    <value>Order number</value>
+  </data>
+  <data name="OrderFields.OrderNumberInvalid" xml:space="preserve">
+    <value>Enter an order number with at most {0} characters.</value>
+  </data>
+  <data name="OrderFields.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="OrderFields.Items" xml:space="preserve">
+    <value>Items</value>
+  </data>
+  <data name="OrderItemFields.Price" xml:space="preserve">
+    <value>Price (€)</value>
+  </data>
+  <data name="OrderItemFields.ExpectedDeliveryDate" xml:space="preserve">
+    <value>Expected delivery</value>
+  </data>
+  <data name="OrderItemState.Delivered" xml:space="preserve">
+    <value>Delivered</value>
+  </data>
+  <data name="OrderItemState.Cancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="OrderDetail.NotFound" xml:space="preserve">
+    <value>This order does not exist.</value>
+  </data>
+  <data name="OrderDetail.BackToOrders" xml:space="preserve">
+    <value>Back to the orders</value>
+  </data>
+  <data name="OrderDetail.OpenShop" xml:space="preserve">
+    <value>Open order at the shop</value>
+  </data>
+  <data name="OrderDetail.NoItems" xml:space="preserve">
+    <value>This order has no items.</value>
+  </data>
+  <data name="OrderDetail.Edit" xml:space="preserve">
+    <value>Edit order</value>
+  </data>
+  <data name="OrderDetail.EditItem" xml:space="preserve">
+    <value>Edit item</value>
+  </data>
+  <data name="OrderDetail.CancelItem" xml:space="preserve">
+    <value>Cancel item</value>
+  </data>
+  <data name="OrderDetail.KeepItem" xml:space="preserve">
+    <value>Keep item</value>
+  </data>
+  <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
+    <value>Cancel "{0}"? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order.</value>
   </data>
 </root>

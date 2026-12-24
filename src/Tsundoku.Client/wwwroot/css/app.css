@@ -338,7 +338,8 @@ code {
 }
 
 .search-results__item,
-.series-list__item {
+.series-list__item,
+.order-list__item {
     display: block;
     width: 100%;
     padding: 0.75rem;
@@ -352,7 +353,8 @@ code {
 }
 
 .search-results__item:hover,
-.series-list__item:hover {
+.series-list__item:hover,
+.order-list__item:hover {
     background: var(--color-surface-muted);
 }
 
@@ -361,8 +363,9 @@ code {
     cursor: default;
 }
 
-/* Collection: a list on phones, a grid of cards on wider screens */
-.series-filter {
+/* Collection and orders: a list on phones, a grid of cards on wider screens */
+.series-filter,
+.order-filter {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: end;
@@ -370,7 +373,8 @@ code {
     margin: 1rem 0;
 }
 
-.series-list {
+.series-list,
+.order-list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
@@ -379,17 +383,20 @@ code {
     list-style: none;
 }
 
-.series-list__item {
+.series-list__item,
+.order-list__item {
     height: 100%;
     text-decoration: none;
 }
 
 @media (min-width: 48rem) {
-    .series-filter {
+    .series-filter,
+    .order-filter {
         grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     }
 
-    .series-list {
+    .series-list,
+    .order-list {
         grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
         gap: 1rem;
     }
@@ -546,7 +553,8 @@ code {
 }
 
 /* Single volume */
-.volume-title {
+.volume-title,
+.order-title {
     overflow-wrap: anywhere;
 }
 
@@ -563,6 +571,10 @@ code {
     margin: 1rem 0 0;
 }
 
+.card > .volume-values:first-child {
+    margin-top: 0;
+}
+
 .volume-values dt {
     color: var(--color-text-muted);
     font-size: 0.875rem;
@@ -571,6 +583,19 @@ code {
 .volume-values dd {
     margin: 0;
     overflow-wrap: anywhere;
+}
+
+/* Orders */
+.order-shop-link {
+    margin: 1rem 0 0;
+}
+
+.order-item > .volume-values {
+    margin-bottom: 1rem;
+}
+
+.order-history {
+    margin: 1.5rem 0 1rem;
 }
 
 /* Bar that stays visible above the bottom navigation while the page is scrolled */

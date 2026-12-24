@@ -1,0 +1,41 @@
+@using Tsundoku.Shared.Features.Orders
+
+<form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="form__field">
+        <label for="order-form-shop">@L["OrderFields.Shop"]</label>
+        <input id="order-form-shop" type="text" autocomplete="off" required maxlength="@OrderLimits.ShopLength" @bind="_input.Shop" />
+        @if (_isValidated && _input.IsShopValid == false)
+        {
+            <p class="form__error" role="alert">@L["OrderFields.ShopInvalid", OrderLimits.ShopLength]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="order-form-order-date">@L["OrderFields.OrderDate"]</label>
+        <input id="order-form-order-date" type="date" required max="9999-12-31" @bind="_input.OrderDate" />
+        @if (_isValidated && _input.IsOrderDateValid == false)
+        {
+            <p class="form__error" role="alert">@L["OrderFields.OrderDateInvalid"]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="order-form-url">@L["OrderFields.Url"]</label>
+        @* A field of the type "url" would report an address without scheme in the language of the browser, and a maximum length would silently cut off a pasted address. *@
+        <input id="order-form-url" type="text" inputmode="url" autocomplete="off" @bind="_input.Url" />
+        @if (_isValidated && _input.IsUrlValid == false)
+        {
+            <p class="form__error" role="alert">@L["OrderFields.UrlInvalid"]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="order-form-order-number">@L["OrderFields.OrderNumber"]</label>
+        <input id="order-form-order-number" type="text" autocomplete="off" maxlength="@OrderLimits.OrderNumberLength" @bind="_input.OrderNumber" />
+        @if (_isValidated && _input.IsOrderNumberValid == false)
+        {
+            <p class="form__error" role="alert">@L["OrderFields.OrderNumberInvalid", OrderLimits.OrderNumberLength]</p>
+        }
+    </div>
+    <div class="form__actions">
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["Common.Save"]</button>
+    </div>
+</form>

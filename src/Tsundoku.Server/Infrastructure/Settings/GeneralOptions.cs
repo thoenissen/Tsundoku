@@ -27,7 +27,7 @@ public sealed class GeneralOptions
     public string? PublicBaseUrl { get; set; }
 
     /// <summary>
-    /// IANA identifier of the time zone used for schedules
+    /// IANA identifier of the time zone used for schedules and for the current date of the collection, which decides from which day on an ordered volume is no longer pre-ordered
     /// </summary>
     public string TimeZone { get; set; } = DefaultTimeZone;
 

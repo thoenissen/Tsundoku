@@ -368,6 +368,9 @@
   <data name="VolumeStatus.Received" xml:space="preserve">
     <value>Erhalten</value>
   </data>
+  <data name="VolumeStatus.PreOrdered" xml:space="preserve">
+    <value>Vorbestellt</value>
+  </data>
   <data name="SeriesDetail.OpenAniList" xml:space="preserve">
     <value>Auf AniList ansehen</value>
   </data>
@@ -539,6 +542,9 @@
   <data name="VolumeDetail.CoverNotUploaded" xml:space="preserve">
     <value>Das Cover konnte nicht hochgeladen werden. Bitte wähle das Bild erneut aus.</value>
   </data>
+  <data name="VolumeDetail.OrderHistory" xml:space="preserve">
+    <value>Bestellverlauf</value>
+  </data>
   <data name="VolumeFields.Number" xml:space="preserve">
     <value>Nummer</value>
   </data>
@@ -601,5 +607,104 @@
   </data>
   <data name="Collection.LoadFailed" xml:space="preserve">
     <value>Die Sammlung konnte nicht geladen werden, weil der Server nicht erreichbar ist oder einen Fehler gemeldet hat.</value>
+  </data>
+  <data name="OrderState.Open" xml:space="preserve">
+    <value>Offen</value>
+  </data>
+  <data name="OrderState.Completed" xml:space="preserve">
+    <value>Abgeschlossen</value>
+  </data>
+  <data name="Orders.State" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Orders.AllStates" xml:space="preserve">
+    <value>Alle Bestellungen</value>
+  </data>
+  <data name="Orders.Empty" xml:space="preserve">
+    <value>Es gibt noch keine Bestellungen.</value>
+  </data>
+  <data name="Orders.NoMatches" xml:space="preserve">
+    <value>Keine Bestellung entspricht dem Filter.</value>
+  </data>
+  <data name="Orders.Delivered" xml:space="preserve">
+    <value>{0} von {1} geliefert</value>
+  </data>
+  <data name="Orders.Cancelled" xml:space="preserve">
+    <value>{0} storniert</value>
+  </data>
+  <data name="Orders.Total" xml:space="preserve">
+    <value>Gesamt: {0}</value>
+  </data>
+  <data name="Orders.IncompleteTotal" xml:space="preserve">
+    <value>{0} (Preise fehlen)</value>
+  </data>
+  <data name="OrderFields.Shop" xml:space="preserve">
+    <value>Shop</value>
+  </data>
+  <data name="OrderFields.ShopInvalid" xml:space="preserve">
+    <value>Gib einen Shop mit höchstens {0} Zeichen ein.</value>
+  </data>
+  <data name="OrderFields.OrderDate" xml:space="preserve">
+    <value>Bestelldatum</value>
+  </data>
+  <data name="OrderFields.OrderDateInvalid" xml:space="preserve">
+    <value>Gib das Bestelldatum ein.</value>
+  </data>
+  <data name="OrderFields.Url" xml:space="preserve">
+    <value>Link zur Bestellung</value>
+  </data>
+  <data name="OrderFields.UrlInvalid" xml:space="preserve">
+    <value>Gib eine Adresse ein, die mit http:// oder https:// beginnt.</value>
+  </data>
+  <data name="OrderFields.OrderNumber" xml:space="preserve">
+    <value>Bestellnummer</value>
+  </data>
+  <data name="OrderFields.OrderNumberInvalid" xml:space="preserve">
+    <value>Gib eine Bestellnummer mit höchstens {0} Zeichen ein.</value>
+  </data>
+  <data name="OrderFields.Total" xml:space="preserve">
+    <value>Gesamt</value>
+  </data>
+  <data name="OrderFields.Items" xml:space="preserve">
+    <value>Positionen</value>
+  </data>
+  <data name="OrderItemFields.Price" xml:space="preserve">
+    <value>Preis (€)</value>
+  </data>
+  <data name="OrderItemFields.ExpectedDeliveryDate" xml:space="preserve">
+    <value>Voraussichtliche Lieferung</value>
+  </data>
+  <data name="OrderItemState.Delivered" xml:space="preserve">
+    <value>Geliefert</value>
+  </data>
+  <data name="OrderItemState.Cancelled" xml:space="preserve">
+    <value>Storniert</value>
+  </data>
+  <data name="OrderDetail.NotFound" xml:space="preserve">
+    <value>Diese Bestellung existiert nicht.</value>
+  </data>
+  <data name="OrderDetail.BackToOrders" xml:space="preserve">
+    <value>Zurück zu den Bestellungen</value>
+  </data>
+  <data name="OrderDetail.OpenShop" xml:space="preserve">
+    <value>Bestellung im Shop öffnen</value>
+  </data>
+  <data name="OrderDetail.NoItems" xml:space="preserve">
+    <value>Diese Bestellung hat keine Positionen.</value>
+  </data>
+  <data name="OrderDetail.Edit" xml:space="preserve">
+    <value>Bestellung bearbeiten</value>
+  </data>
+  <data name="OrderDetail.EditItem" xml:space="preserve">
+    <value>Position bearbeiten</value>
+  </data>
+  <data name="OrderDetail.CancelItem" xml:space="preserve">
+    <value>Position stornieren</value>
+  </data>
+  <data name="OrderDetail.KeepItem" xml:space="preserve">
+    <value>Position behalten</value>
+  </data>
+  <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
+    <value>„{0}“ stornieren? Das kann nicht rückgängig gemacht werden. Ein bestellter Band kommt zurück auf die Wunschliste, außer er ist in einer anderen Bestellung noch offen.</value>
   </data>
 </root>

@@ -62,6 +62,24 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// The configured time zone is taken over from every response, also from one without entities, and is known when the pages are notified
+    /// </summary>
+    [Fact]
+    public void TimeZoneIsTakenOver()
+    {
+        var observed = new List<string?>();
+
+        _store.Changed += () => observed.Add(_store.TimeZone);
+
+        Assert.Null(_store.TimeZone);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, SyncTestData.CreateSeries()), []);
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("Asia/Tokyo", 1), []);
+
+        Assert.Equal([SyncTestData.TimeZone, "Asia/Tokyo"], observed);
+    }
+
+    /// <summary>
     /// Changes add new entities, replace known ones and move the cursor
     /// </summary>
     [Fact]
@@ -220,6 +238,27 @@ public sealed class CollectionStoreTests
         _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. items.AsEnumerable().Reverse()]), []);
 
         Assert.Equal(items, _store.GetOrderItems(order.Id));
+    }
+
+    /// <summary>
+    /// The order items of a volume are found in all orders and ordered by their creation, without deleted ones
+    /// </summary>
+    [Fact]
+    public void OrderItemsOfVolumeAreFound()
+    {
+        var volumeId = Guid.CreateVersion7();
+        var items = Enumerable.Range(1, 3)
+                              .Select(day => SyncTestData.CreateOrderItem(SyncTestData.CreateOrder().Id, volumeId, Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(day))))
+                              .ToList();
+        var deleted = SyncTestData.CreateOrderItem(items[0].OrderId, volumeId) with
+                                                                               {
+                                                                                   IsDeleted = true
+                                                                               };
+        var other = SyncTestData.CreateOrderItem(items[0].OrderId, Guid.CreateVersion7());
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [deleted, other, .. items.AsEnumerable().Reverse()]), []);
+
+        Assert.Equal(items, _store.GetOrderItemsOfVolume(volumeId));
     }
 
     /// <summary>

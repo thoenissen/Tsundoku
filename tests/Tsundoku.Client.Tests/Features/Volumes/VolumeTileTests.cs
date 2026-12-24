@@ -1,7 +1,10 @@
 using System.Globalization;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
@@ -58,6 +61,51 @@ public sealed class VolumeTileTests : ClientTestContext
 
         Assert.All(icons, icon => Assert.False(string.IsNullOrWhiteSpace(icon)));
         Assert.Equal(icons.Count, icons.Distinct().Count());
+    }
+
+    /// <summary>
+    /// A pre-ordered volume has its own text and icon, but the color of its status
+    /// </summary>
+    /// <param name="isSelecting">Whether the tile selects the volume</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreOrderedVolumeHasOwnTextAndIcon(bool isSelecting)
+    {
+        UseTime(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        var icons = Enum.GetValues<VolumeStatus>()
+                        .Select(status => RenderTile(CreateVolume(12) with
+                                                                      {
+                                                                          Status = status
+                                                                      }))
+                        .Select(tile => tile.Find("svg").InnerHtml)
+                        .ToList();
+        var tile = Render<VolumeTile>(parameters => parameters.Add(component => component.Volume, CreatePreOrderedVolume())
+                                                              .Add(component => component.IsSelecting, isSelecting));
+        var element = tile.Find(".volume-tile");
+
+        Assert.Equal("Pre-ordered", tile.Find(".visually-hidden").TextContent);
+        Assert.Equal("12 – Pre-ordered", element.GetAttribute("title"));
+        Assert.Contains("volume-tile--ordered", element.ClassList);
+        Assert.False(string.IsNullOrWhiteSpace(tile.Find("svg").InnerHtml));
+        Assert.DoesNotContain(tile.Find("svg").InnerHtml, icons);
+    }
+
+    /// <summary>
+    /// The same volume is ordered instead of pre-ordered as soon as its release date begins in the configured time zone
+    /// </summary>
+    [Fact]
+    public void PreOrderEndsOnReleaseDate()
+    {
+        var timeProvider = UseTime(new DateTimeOffset(2026, 12, 24, 22, 59, 59, TimeSpan.Zero));
+        var volume = CreatePreOrderedVolume();
+
+        Assert.Equal("Pre-ordered", RenderTile(volume).Find(".visually-hidden").TextContent);
+
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("Ordered", RenderTile(volume).Find(".visually-hidden").TextContent);
     }
 
     /// <summary>
@@ -150,6 +198,34 @@ public sealed class VolumeTileTests : ClientTestContext
     private static VolumeDto CreateVolume(decimal number)
     {
         return SyncTestData.CreateVolume(SyncTestData.CreateEdition(SyncTestData.CreateSeries()), number);
+    }
+
+    /// <summary>
+    /// Creates an ordered volume that is released on December 25, 2026
+    /// </summary>
+    /// <returns>The volume</returns>
+    private static VolumeDto CreatePreOrderedVolume()
+    {
+        return CreateVolume(12) with
+                                {
+                                    Status = VolumeStatus.Ordered,
+                                    ReleaseDate = new DateOnly(2026, 12, 25)
+                                };
+    }
+
+    /// <summary>
+    /// Sets the time and loads the configured time zone
+    /// </summary>
+    /// <param name="now">Current time</param>
+    /// <returns>Provider of the time, which only passes when a test advances it</returns>
+    private FakeTimeProvider UseTime(DateTimeOffset now)
+    {
+        var timeProvider = new FakeTimeProvider(now);
+
+        Services.AddSingleton<TimeProvider>(timeProvider);
+        Services.GetRequiredService<CollectionStore>().ApplyChanges(SyncTestData.CreateChanges(1), []);
+
+        return timeProvider;
     }
 
     /// <summary>

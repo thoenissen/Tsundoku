@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Microsoft.AspNetCore.Components;
 
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Features.Volumes;
@@ -39,14 +40,27 @@ public partial class VolumeTile
     public EventCallback OnToggled { get; set; }
 
     /// <summary>
+    /// Decides whether the volume is pre-ordered
+    /// </summary>
+    [Inject]
+    public required CollectionCalendar Calendar { get; set; }
+
+    /// <summary>
+    /// Whether the volume is pre-ordered
+    /// </summary>
+    private bool IsPreOrdered => Calendar.IsPreOrdered(Volume);
+
+    /// <summary>
     /// Label of the volume, or its number without trailing zeros
     /// </summary>
     private string Text => VolumeText.GetLabelOrNumber(Volume, CultureInfo.CurrentCulture);
 
     /// <summary>
-    /// Localized status
+    /// Localized status, or the text of a pre-ordered volume
     /// </summary>
-    private string StatusText => L[$"VolumeStatus.{Volume.Status}"];
+    private string StatusText => IsPreOrdered
+                                     ? L["VolumeStatus.PreOrdered"]
+                                     : L[$"VolumeStatus.{Volume.Status}"];
 
     /// <summary>
     /// Tooltip, which also shows a label that does not fit into the tile
@@ -54,7 +68,7 @@ public partial class VolumeTile
     private string Title => $"{Text} – {StatusText}";
 
     /// <summary>
-    /// CSS classes, of which the last one carries the color of the status
+    /// CSS classes, of which the last one carries the color of the status, also if the volume is pre-ordered
     /// </summary>
     private string CssClass => Volume.Status switch
                                {

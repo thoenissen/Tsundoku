@@ -1,0 +1,55 @@
+@using Tsundoku.Shared.Features.Orders
+
+<div class="media-summary">
+    @if (Volume?.CoverImageId == null)
+    {
+        <span class="media-summary__cover"></span>
+    }
+    else
+    {
+        <img class="media-summary__cover" src="api/covers/@Volume.CoverImageId" alt="" width="64" height="96" loading="lazy" />
+    }
+    <div class="media-summary__text">
+        @if (Volume == null)
+        {
+            <span class="media-summary__title">@Title</span>
+        }
+        else
+        {
+            <a class="media-summary__title" href="volumes/@Volume.Id">@Title</a>
+        }
+        @if (Edition != null)
+        {
+            <span class="media-summary__detail">@Edition.Name</span>
+        }
+        <OrderItemStatus Item="Item" Volume="Volume" />
+    </div>
+</div>
+<dl class="volume-values">
+    <div>
+        <dt>@L["OrderItemFields.Price"]</dt>
+        <dd>@ValueText.FormatPrice(Item.Price)</dd>
+    </div>
+    <div>
+        <dt>@L["OrderItemFields.ExpectedDeliveryDate"]</dt>
+        <dd>@ValueText.FormatDate(Item.ExpectedDeliveryDate)</dd>
+    </div>
+</dl>
+@if (Editor == OrderDetailEditor.EditItem)
+{
+    <OrderItemForm Item="Item" IsLocked="IsLocked" OnSubmitted="OnSubmitted" OnCancelled="OnEditorClosed" />
+}
+else if (Editor == OrderDetailEditor.CancelItem)
+{
+    <CancelOrderItemConfirmation Title="@Title" IsLocked="IsLocked" OnConfirmed="CancelAsync" OnDismissed="OnEditorClosed" />
+}
+else if (HasActions)
+{
+    <div class="edition__actions">
+        <button type="button" class="button" @onclick="() => OnEditorOpened.InvokeAsync(OrderDetailEditor.EditItem)">@L["OrderDetail.EditItem"]</button>
+        @if (OrderItemRules.IsOpen(Item.IsCancelled, Item.DeliveredAt))
+        {
+            <button type="button" class="button" @onclick="() => OnEditorOpened.InvokeAsync(OrderDetailEditor.CancelItem)">@L["OrderDetail.CancelItem"]</button>
+        }
+    </div>
+}

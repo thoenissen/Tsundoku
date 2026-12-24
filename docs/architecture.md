@@ -72,7 +72,7 @@ An existing series only knows its media ID, from which the file name of the cove
 
 Pages read the collection only from the `CollectionStore` and change it only through the `CommandDispatcher` (both in `src/Tsundoku.Client/Features/Sync`). A page never gets collection data through an HTTP service of its own. A unit test keeps components from injecting `HttpClient`, `SyncClient` or `SyncService`; only `MainLayout` uses the last one to load the collection after the sign-in.
 
-A page that aggregates the collection reads all editions and all volumes once and groups them (`SeriesOverview` is an example), because every list query of the store reads all entities of its type. `HasLoadFailed` tells pages that the first pull has failed, so they do not show a loading indicator forever.
+A page that aggregates the collection reads all entities of every type it needs once and groups them (`SeriesOverview` and `OrderOverview` are examples), because every list query of the store reads all entities of its type. `HasLoadFailed` tells pages that the first pull has failed, so they do not show a loading indicator forever.
 
 **Path of a command**
 
@@ -92,7 +92,7 @@ The server commits every command on its own, so a batch such as a series with it
 - It stores the cover before the command that refers to it. The server rejects a command with an unknown or deleted cover with `CoverNotFound`.
 - It dispatches the same instances again only if the server did not answer. Rejected commands are not recorded and would be rejected again, so after an answer a new attempt creates new commands.
 
-`CollectionPage`, the base class of `SeriesDetailPage` and `VolumeDetailPage`, keeps unanswered commands in the same way, because the server does not check whether a volume number already exists: new commands would add the volumes twice. The components of a page only raise events, so the page can block every other change until the unanswered commands are confirmed. In the same place it locks commands for a moment after the controls of the page were replaced, so that a double tap does not trigger a button that has just appeared under the finger. A new state that decides which controls are shown belongs into `GetControls` of the page.
+`CollectionPage`, the base class of `SeriesDetailPage`, `VolumeDetailPage` and `OrderDetailPage`, keeps unanswered commands in the same way, because the server does not check whether a volume number already exists: new commands would add the volumes twice. The components of a page only raise events, so the page can block every other change until the unanswered commands are confirmed. In the same place it locks commands for a moment after the controls of the page were replaced, so that a double tap does not trigger a button that has just appeared under the finger. A new state that decides which controls are shown belongs into `GetControls` of the page.
 
 Leaving a page or showing another entity suppresses the outcome of a change, never the change itself. This also applies to commands that need a preparation, such as the upload of a cover: `PrepareAndSubmitAsync` sends them even if the user has left the page in the meantime. It does not regard the lock described above, so a page that starts it with a tap checks `IsLocked` itself.
 
@@ -104,7 +104,9 @@ Orders and the status of their volumes depend on each other (see [7.1 of the con
 
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The store takes them over as confirmed entities, keeps the new cursor and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting returned to clients. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+
+`CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 
 A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
 

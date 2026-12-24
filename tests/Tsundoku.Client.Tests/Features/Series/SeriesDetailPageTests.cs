@@ -332,6 +332,33 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The grid distinguishes a volume that is not released yet from other ordered ones
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task PreOrderedVolumeIsMarked()
+    {
+        _timeProvider.SetUtcNow(new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero));
+
+        var released = SyncTestData.CreateVolume(_first) with
+                                                         {
+                                                             Status = VolumeStatus.Ordered,
+                                                             ReleaseDate = new DateOnly(2026, 12, 14)
+                                                         };
+        var unreleased = SyncTestData.CreateVolume(_first, 2) with
+                                                              {
+                                                                  Status = VolumeStatus.Ordered,
+                                                                  ReleaseDate = new DateOnly(2026, 12, 15)
+                                                              };
+
+        _collection.Store(_series, _first, released, unreleased);
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal(["1 – Ordered", "2 – Pre-ordered"], cut.FindAll(".volume-tile").Select(tile => tile.GetAttribute("title")));
+    }
+
+    /// <summary>
     /// One tap changes the status of all selected volumes, across editions and in one request
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
