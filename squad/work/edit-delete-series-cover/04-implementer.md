@@ -29,7 +29,7 @@ Verdict: #78: done; #83: done
 
 ### Tests
 
-- Client: `CommandProjectionTests.SeriesCoverIsAssignedReplacedAndRemoved`; `SyncCommandSerializationTests.CoverMustBeMentioned` (now a theory over both commands); `SyncCommandValidatorTests` and `SyncTestData` extended; `AniListSearchClientTests`: `CoverOfMediaIsStored`, `MissingCoverOfMediaIsUnavailable`, `FailedLookupIsReported`, `UnansweredLookupIsReported`; `SeriesDetailPageTests`: all 13 cover tests named in the plan, plus "Change cover" as a case of `DoubleTapOnCancelDoesNotAddVolume` (note 3) and `FormOfSeriesHidesOtherActions`.
+- Client: `CommandProjectionTests.SeriesCoverIsAssignedReplacedAndRemoved`; `SyncCommandSerializationTests.CoverMustBeMentioned` (now a theory over both commands); `SyncCommandValidatorTests` and `SyncTestData` extended; `AniListSearchClientTests`: `CoverOfMediaIsStored`, `MissingCoverOfMediaIsUnavailable`, `FailedLookupIsReported`, `UnansweredLookupIsReported`; `SeriesDetailPageTests`: all 15 cover tests named in the plan, plus "Change cover" as a case of `DoubleTapOnCancelDoesNotAddVolume` (note 3) and `FormOfSeriesHidesOtherActions`.
 - Server: `AniListEndpointsTests`: `MediaIsReturned`, `UnknownMediaIsNotFound`, and the rate limit and failure tests as theories over both endpoints.
 - Server, integration, **not run here**: `SyncCommandApiTests.SeriesCoverIsAssignedReplacedAndRemoved`, `UnknownCoverOfExistingSeriesIsRejected`, and the command added to `EveryCommandTypeIsHandled`, `ChangeOfDeletedEntityIsRejectedAndLogged`, `ChangeOfUnknownEntityIsRejected`.
 - With the `IsLocked` check temporarily removed from `UseAniListCoverAsync`, `DoubleTapDoesNotLoadAniListCover` failed and all other client tests passed; the check was restored.
