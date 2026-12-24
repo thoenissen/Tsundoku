@@ -1,5 +1,7 @@
 @page "/series/{Id:guid}"
+@using Tsundoku.Client.Features.Sync
 @using Tsundoku.Client.Features.Volumes
+@inherits CollectionPage
 
 <PageTitle>@L["Common.PageTitle", Series?.TitleRomaji ?? L["Pages.Series"].Value]</PageTitle>
 
