@@ -20,10 +20,11 @@ Verdict: running
 | First plan revision covers the blocking finding 1 and the notes 2 to 6 | The notes are small and concrete, and the plan is revised anyway | `03-plan-reviewer.md` |
 | `origin/main` with #94 is merged before the implementation; the existing `CollectionStore.GetOrderItems()` is reused, and only `GetOrderItemsOfVolume` is added | #94 already added the method with the planned signature | `05-plan-reviewer.md`, finding 7 |
 | The documentation comments of `ChangeFeedService` and `SyncChangesResponse` are updated to cover the time zone | They become incomplete with the change | `05-plan-reviewer.md`, finding 8 |
+| The implementer's small deviations are accepted, including "– (prices missing)" for an order without any known price | They stay within the maintainer's answer to Q2 and the issue | `06-implementer.md` |
 
 ## Follow-up candidates
 - User interface for adding a volume to an existing order (`01-planner.md`, #25): undecided.
 - Date of receipt on the volume page uses the browser's time zone (`01-planner.md`, #27): undecided.
 
 ## Next step
-The plan `04-planner.md` is approved. The implementer writes `06-implementer.md`; then the reviewer writes `07-reviewer.md`.
+The implementation is done. A fresh reviewer writes `07-reviewer.md`.
