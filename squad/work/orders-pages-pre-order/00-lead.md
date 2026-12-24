@@ -7,9 +7,10 @@ Verdict: running
 - #27 Pre-order derivation and display. Depends on #24 (closed). No maintainer comments.
 
 ## Maintainer answers
-Asked, waiting for an answer:
-- Q1 to Q3 of `01-planner.md` (#25).
-- Q4 (#27): may the change feed return the configured time zone to the client? Raised by the lead, because it deviates from concept 6.2.
+- Q1 (#25), may price and expected delivery date of an item be edited on the order page: yes, with a small form per item (option a).
+- Q2 (#25), what the total price contains: the known prices of the items that are not cancelled, with a note when prices are missing (option a).
+- Q3 (#25), what the list shows when opened: open orders; all and completed can be selected (option a).
+- Q4 (#27), may the change feed return the configured time zone to the client, although concept 6.2 says `SystemSetting` is never synchronized: yes, only the value of the time zone; concept 6.2 is updated in the same pull request (option a).
 
 ## Decisions
 | Decision | Reason | Source |
@@ -22,4 +23,4 @@ Asked, waiting for an answer:
 - Date of receipt on the volume page uses the browser's time zone (`01-planner.md`, #27): undecided.
 
 ## Next step
-Waits for the maintainer's answers to Q1 to Q4; then the planner folds them into `02-planner.md`, and the plan reviewer runs.
+The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
