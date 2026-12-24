@@ -23,4 +23,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer to answer the two open questions of `01-planner.md` (language scope of the filter, checkbox label); then the planner folds them into a new handover and the plan reviewer runs.
