@@ -22,6 +22,7 @@ Verdict: running
 | Read issues with `gh api repos/thoenissen/tsundoku/issues/<N>` and `/comments` | GraphQL-based `gh issue view` is refused in this environment | Lead |
 | Separate `SetVolumeCoverCommand` instead of a cover on `UpdateVolumeCommand` | An update replaces every value it carries; same reasoning as #78 | `01-planner.md` |
 | Extract `CollectionPage` from `SeriesDetailPage`, `SeriesDetailPageTests` unmodified | Avoids duplicating the retry and lock logic | `01-planner.md` |
+| Route the blocking finding and both notes of `03-plan-reviewer.md` to the planner (revision 1 of 2) | The finding follows from maintainer answer 2; the notes concern whether the tests prove what they claim | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ Verdict: running
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+A fresh planner writes `04-planner.md` (revision 1 of 2), then a fresh plan reviewer writes `05-plan-reviewer.md`.
