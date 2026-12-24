@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
@@ -1673,7 +1674,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         var cut = await RenderCoverFormAsync();
 
         Assert.Equal("Upload cover", cut.Find(".file-button").TextContent.Trim());
-        Assert.Equal("JPEG, PNG or WebP, at most 5 MB.", cut.Find("#series-detail-cover-hint").TextContent);
+        Assert.Equal("JPEG, PNG or WebP. Images above 5 MB are scaled down.", cut.Find("#series-detail-cover-hint").TextContent);
         Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Remove cover");
 
         ChooseCover(cut);
@@ -1686,6 +1687,32 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Equal("image/jpeg", upload.ContentType);
         Assert.StartsWith(CoversPath, upload.Path, StringComparison.Ordinal);
         Assert.Equal((_series.Id, 4L, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        AssertCoverSaved(cut, command.CoverImageId);
+    }
+
+    /// <summary>
+    /// A photo above the limit of the server is stored as the browser has scaled it down, then assigned like every other cover
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LargePhotoIsStoredScaledDown()
+    {
+        JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction, _ => true).SetResult(_image);
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        ChooseCover(cut, new byte[CoverLimits.MaxImageSize + 1], "image/png");
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("img")));
+
+        var upload = Assert.Single(CoverRequests);
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal("image/jpeg", upload.ContentType);
+        Assert.Equal((_series.Id, 1L, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
         AssertCoverSaved(cut, command.CoverImageId);
     }
 
@@ -1751,7 +1778,8 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A file that cannot be a cover is reported and not assigned; an obvious one is not even sent. The form stays open for another try
+    /// A file that cannot be a cover is reported and not assigned; an obvious one, or a large one the browser cannot read as an image, is not even sent.
+    /// The form stays open for another try
     /// </summary>
     /// <param name="size">Size of the file</param>
     /// <param name="expectedUploads">Expected number of requests</param>
@@ -1762,6 +1790,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     public async Task RefusedCoverIsNotAssigned(int size, int expectedUploads)
     {
         Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType));
+        JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction, _ => true).SetResult(null);
         _collection.Store(_series);
 
         var cut = await RenderCoverFormAsync();
@@ -1996,6 +2025,45 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A large photo is also scaled down, stored and assigned if the user leaves the page while the browser scales it down
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LargePhotoChosenBeforeLeavingIsAssigned()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scaling = JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction,
+                                               _ =>
+                                               {
+                                                   requested.TrySetResult();
+
+                                                   return true;
+                                               });
+
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+        var change = StartCoverChange(cut, true, new byte[CoverLimits.MaxImageSize + 1]);
+
+        await requested.Task.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+        await DisposeComponentsAsync();
+
+        Assert.Empty(CoverRequests);
+
+        scaling.SetResult(_image);
+
+        await change;
+
+        var upload = Assert.Single(CoverRequests);
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal((_series.Id, 1L, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindSeries(_series.Id)?.CoverImageId);
+    }
+
+    /// <summary>
     /// A chosen cover is assigned to the series for which it was chosen, and the series shown by then is not disturbed
     /// </summary>
     /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
@@ -2162,10 +2230,11 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     /// </summary>
     /// <param name="cut">Rendered page showing the form of the cover</param>
     /// <param name="content">Content of the file, or <see langword="null"/> for an image</param>
-    private static void ChooseCover(IRenderedComponent<SeriesDetailPage> cut, byte[]? content = null)
+    /// <param name="contentType">Content type reported by the browser</param>
+    private static void ChooseCover(IRenderedComponent<SeriesDetailPage> cut, byte[]? content = null, string contentType = "image/jpeg")
     {
         cut.FindComponent<InputFile>()
-           .UploadFiles(InputFileContent.CreateFromBinary(content ?? _image, "cover.jpg", contentType: "image/jpeg"));
+           .UploadFiles(InputFileContent.CreateFromBinary(content ?? _image, "cover.jpg", contentType: contentType));
     }
 
     /// <summary>
@@ -2173,12 +2242,13 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     /// </summary>
     /// <param name="cut">Rendered page showing the form of the cover</param>
     /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
+    /// <param name="content">Content of the uploaded file, or <see langword="null"/> for an image</param>
     /// <returns>A <see cref="Task"/> that ends when the page has finished the change</returns>
-    private static Task StartCoverChange(IRenderedComponent<SeriesDetailPage> cut, bool isUpload)
+    private static Task StartCoverChange(IRenderedComponent<SeriesDetailPage> cut, bool isUpload, byte[]? content = null)
     {
         // Choosing a file blocks until the page has handled the event completely.
         return isUpload
-                   ? Task.Run(() => ChooseCover(cut), Xunit.TestContext.Current.CancellationToken)
+                   ? Task.Run(() => ChooseCover(cut, content), Xunit.TestContext.Current.CancellationToken)
                    : FindButton(cut, UseAniListCoverText).ClickAsync();
     }
 
