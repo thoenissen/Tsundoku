@@ -75,6 +75,11 @@ public sealed class SyncCommandValidatorTests
                                                   {
                                                       EditionId = Guid.Empty
                                                   });
+        AssertValidity(false,
+                       Get<SetVolumeCoverCommand>() with
+                                                    {
+                                                        CoverImageId = Guid.Empty
+                                                    });
     }
 
     /// <summary>
@@ -138,6 +143,11 @@ public sealed class SyncCommandValidatorTests
                                                       ReleaseDate = null,
                                                       ListPrice = null
                                                   });
+        AssertValidity(true,
+                       Get<SetVolumeCoverCommand>() with
+                                                    {
+                                                        CoverImageId = null
+                                                    });
     }
 
     /// <summary>
@@ -274,7 +284,7 @@ public sealed class SyncCommandValidatorTests
     }
 
     /// <summary>
-    /// An ISBN consists of exactly 13 ASCII digits
+    /// An ISBN consists of exactly 13 ASCII digits with a known prefix and a matching check digit
     /// </summary>
     /// <param name="isbn">ISBN</param>
     [Theory]
@@ -284,6 +294,8 @@ public sealed class SyncCommandValidatorTests
     [InlineData("978-355179001")]
     [InlineData("978355179001X")]
     [InlineData("978355179001\u0669")]
+    [InlineData("9783551790018")]
+    [InlineData("4006381333931")]
     public void MalformedIsbnIsInvalid(string isbn)
     {
         AssertValidity(false,

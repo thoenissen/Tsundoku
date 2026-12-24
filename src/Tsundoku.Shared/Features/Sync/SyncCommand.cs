@@ -22,6 +22,7 @@ namespace Tsundoku.Shared.Features.Sync;
 [JsonDerivedType(typeof(UpdateVolumeCommand), "UpdateVolume")]
 [JsonDerivedType(typeof(DeleteVolumeCommand), "DeleteVolume")]
 [JsonDerivedType(typeof(SetVolumeStatusCommand), "SetVolumeStatus")]
+[JsonDerivedType(typeof(SetVolumeCoverCommand), "SetVolumeCover")]
 public abstract record SyncCommand
 {
     #region Properties

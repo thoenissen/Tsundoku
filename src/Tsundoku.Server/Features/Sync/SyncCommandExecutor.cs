@@ -204,6 +204,7 @@ public sealed class SyncCommandExecutor
                    UpdateVolumeCommand update => _volumeHandler.UpdateAsync(update, cancellationToken),
                    DeleteVolumeCommand delete => _volumeHandler.DeleteAsync(delete, cancellationToken),
                    SetVolumeStatusCommand status => _volumeHandler.SetStatusAsync(status, cancellationToken),
+                   SetVolumeCoverCommand cover => _volumeHandler.SetCoverAsync(cover, cancellationToken),
                    _ => throw new NotSupportedException($"The command type '{command.GetType().Name}' is not supported.")
                };
     }

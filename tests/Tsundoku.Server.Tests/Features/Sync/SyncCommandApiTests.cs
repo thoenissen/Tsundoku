@@ -156,7 +156,8 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                     SyncCommandFactory.UpdateSeries(series.EntityId, 1),
                                     SyncCommandFactory.UpdateEdition(edition.EntityId, 1),
                                     SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
-                                    SyncCommandFactory.SetStatus(volume.EntityId, 1, VolumeStatus.Received)
+                                    SyncCommandFactory.SetStatus(volume.EntityId, 1, VolumeStatus.Received),
+                                    SyncCommandFactory.SetCover(volume.EntityId, 1, null)
                                 ];
 
         var results = await SendAsync(changes);
@@ -247,7 +248,8 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                       SyncCommandFactory.DeleteEdition(id),
                                       SyncCommandFactory.UpdateVolume(id, 1),
                                       SyncCommandFactory.DeleteVolume(id),
-                                      SyncCommandFactory.SetStatus(id, 1, VolumeStatus.Ordered));
+                                      SyncCommandFactory.SetStatus(id, 1, VolumeStatus.Ordered),
+                                      SyncCommandFactory.SetCover(id, 1, null));
 
         Assert.All(results, result => AssertRejected(SyncCommandError.NotFound, result));
     }
@@ -383,12 +385,77 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// A volume keeps its cover if the new one is unknown or deleted. The request does not end as a server error, and the other commands
+    /// are applied
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnknownCoverOfVolumeIsRejected()
+    {
+        var volume = SyncCommandFactory.CreateVolume(await CreateEditionAsync());
+        var coverId = await UploadCoverAsync();
+        var deletedCoverId = await UploadCoverAsync();
+
+        await ApplyAsync(volume, SyncCommandFactory.SetCover(volume.EntityId, 1, coverId));
+
+        await UseContextAsync(async context =>
+                              {
+                                  context.CoverImages.Remove(await context.CoverImages.SingleAsync(image => image.Id == deletedCoverId, TestContext.Current.CancellationToken));
+
+                                  return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                              });
+
+        var results = await SendAsync(SyncCommandFactory.SetCover(volume.EntityId, 2, Guid.CreateVersion7()),
+                                      SyncCommandFactory.SetCover(volume.EntityId, 2, deletedCoverId),
+                                      SyncCommandFactory.SetStatus(volume.EntityId, 2, VolumeStatus.Ordered));
+
+        AssertRejected(SyncCommandError.CoverNotFound, results[0]);
+        AssertRejected(SyncCommandError.CoverNotFound, results[1]);
+
+        Assert.Equal(SyncCommandStatus.Applied, results[2].Status);
+
+        var stored = await GetVolumeAsync(volume.EntityId);
+
+        Assert.Equal((3, coverId, VolumeStatus.Ordered), (stored.Version, stored.CoverImageId, stored.Status));
+    }
+
+    /// <summary>
+    /// The cover of a volume is assigned, replaced and removed, and the change feed returns every step
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumeCoverIsAssignedReplacedAndRemoved()
+    {
+        var volume = SyncCommandFactory.CreateVolume(await CreateEditionAsync(), 2, Isbn);
+
+        await ApplyAsync(volume);
+
+        var created = await GetVolumeAsync(volume.EntityId);
+        var version = created.Version;
+
+        foreach (var coverId in new Guid?[] { await UploadCoverAsync(), await UploadCoverAsync(), null })
+        {
+            await ApplyAsync(SyncCommandFactory.SetCover(volume.EntityId, version, coverId));
+
+            version++;
+
+            Assert.Equal(created with
+                                 {
+                                     Version = version,
+                                     CoverImageId = coverId
+                                 },
+                         await GetVolumeAsync(volume.EntityId));
+        }
+    }
+
+    /// <summary>
     /// Invalid values are rejected instead of ending as a server error
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
     public async Task InvalidCommandIsRejected()
     {
+        var edition = await CreateEditionAsync();
         var results = await SendAsync(SyncCommandFactory.CreateSeries() with
                                                                         {
                                                                             TitleRomaji = new string('a', SeriesLimits.TitleLength + 1)
@@ -396,10 +463,16 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                       SyncCommandFactory.CreateSeries() with
                                                                         {
                                                                             TitleRomaji = "a\0b"
-                                                                        });
+                                                                        },
+                                      SyncCommandFactory.CreateVolume(edition, isbn: "9783551790018"));
 
         Assert.All(results, result => AssertRejected(SyncCommandError.Invalid, result));
-        Assert.Empty((await GetChangesAsync()).Series);
+
+        var changes = await GetChangesAsync();
+
+        Assert.Equal(edition, Assert.Single(changes.Editions).Id);
+        Assert.Single(changes.Series);
+        Assert.Empty(changes.Volumes);
     }
 
     /// <summary>
@@ -413,6 +486,8 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         var edition = SyncCommandFactory.CreateEdition(series.EntityId);
         var volume = SyncCommandFactory.CreateVolume(edition.EntityId);
 
+        var coverId = await UploadCoverAsync();
+
         SyncCommand[] commands = [
                                      series,
                                      SyncCommandFactory.UpdateSeries(series.EntityId, 1),
@@ -421,7 +496,8 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                      volume,
                                      SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
                                      SyncCommandFactory.SetStatus(volume.EntityId, 2, VolumeStatus.Ordered),
-                                     SyncCommandFactory.DeleteVolume(volume.EntityId, 3),
+                                     SyncCommandFactory.SetCover(volume.EntityId, 3, coverId),
+                                     SyncCommandFactory.DeleteVolume(volume.EntityId, 4),
                                      SyncCommandFactory.DeleteEdition(edition.EntityId, 2),
                                      SyncCommandFactory.DeleteSeries(series.EntityId, 2)
                                  ];

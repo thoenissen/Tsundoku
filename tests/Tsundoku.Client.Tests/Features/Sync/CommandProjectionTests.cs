@@ -314,6 +314,38 @@ public sealed class CommandProjectionTests
     }
 
     /// <summary>
+    /// The cover of a volume is assigned, replaced and removed without changing its other values
+    /// </summary>
+    [Fact]
+    public void CoverIsAssignedReplacedAndRemoved()
+    {
+        var version = _volume.Version;
+
+        foreach (var coverImageId in new Guid?[] { Guid.CreateVersion7(), Guid.CreateVersion7(), null })
+        {
+            var command = new SetVolumeCoverCommand
+                          {
+                              EntityId = _volume.Id,
+                              BaseVersion = version,
+                              CoverImageId = coverImageId
+                          };
+
+            Apply(command);
+
+            version++;
+
+            Assert.Equal(_volume with
+                                 {
+                                     Version = version,
+                                     CoverImageId = coverImageId
+                                 },
+                         _state.Volumes[_volume.Id]);
+
+            AssertNoEffect(command);
+        }
+    }
+
+    /// <summary>
     /// A command that keeps all values does not raise the version
     /// </summary>
     [Fact]

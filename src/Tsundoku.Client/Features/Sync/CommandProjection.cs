@@ -61,6 +61,24 @@ public static class CommandProjection
                 }
                 break;
 
+            default:
+                {
+                    ApplyToVolume(state, command, dispatchedAt);
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Applies a command of a volume
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    /// <param name="dispatchedAt">Point in time at which the command was dispatched</param>
+    private static void ApplyToVolume(CollectionState state, SyncCommand command, DateTimeOffset dispatchedAt)
+    {
+        switch (command)
+        {
             case CreateVolumeCommand create:
                 {
                     CreateVolume(state, create);
@@ -85,6 +103,18 @@ public static class CommandProjection
             case SetVolumeStatusCommand status:
                 {
                     Change(state.Volumes, status.EntityId, volume => SetStatus(volume, status.Status, dispatchedAt));
+                }
+                break;
+
+            case SetVolumeCoverCommand cover:
+                {
+                    // The client cannot check whether the image is stored. If it is not, the server rejects the command, which undoes the change.
+                    Change(state.Volumes,
+                           cover.EntityId,
+                           volume => volume with
+                                            {
+                                                CoverImageId = cover.CoverImageId
+                                            });
                 }
                 break;
 

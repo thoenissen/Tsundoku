@@ -163,6 +163,32 @@ public sealed class VolumeCommandHandler
     }
 
     /// <summary>
+    /// Assigns, replaces or removes the cover of a volume
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The outcome</returns>
+    public async Task<SyncCommandOutcome> SetCoverAsync(SetVolumeCoverCommand command, CancellationToken cancellationToken)
+    {
+        var volume = await _context.Volumes.FindIncludingDeletedAsync(command.EntityId, cancellationToken);
+
+        if (volume == null || volume.IsDeleted)
+        {
+            return SyncCommandOutcome.Unavailable(volume);
+        }
+
+        if (command.CoverImageId != null
+            && await _context.CoverImages.AnyAsync(image => image.Id == command.CoverImageId, cancellationToken) == false)
+        {
+            return SyncCommandOutcome.Rejected(SyncCommandError.CoverNotFound);
+        }
+
+        volume.CoverImageId = command.CoverImageId;
+
+        return SyncCommandOutcome.Changed(command, volume);
+    }
+
+    /// <summary>
     /// Checks whether another volume that is not deleted has the ISBN of a command
     /// </summary>
     /// <param name="command">Command carrying the ISBN</param>

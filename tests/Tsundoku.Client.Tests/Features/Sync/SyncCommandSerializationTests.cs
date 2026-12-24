@@ -49,6 +49,21 @@ public sealed class SyncCommandSerializationTests
     }
 
     /// <summary>
+    /// A cover is only removed on purpose: a command that does not mention it is malformed
+    /// </summary>
+    [Fact]
+    public void CoverMustBeMentioned()
+    {
+        var identifiers = $"\"commandId\":\"{Guid.CreateVersion7()}\",\"entityId\":\"{Guid.CreateVersion7()}\",\"baseVersion\":1";
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SyncCommand>($"{{\"$type\":\"SetVolumeCover\",{identifiers}}}", JsonSerializerOptions.Web));
+
+        var command = JsonSerializer.Deserialize<SyncCommand>($"{{\"$type\":\"SetVolumeCover\",{identifiers},\"coverImageId\":null}}", JsonSerializerOptions.Web);
+
+        Assert.Null(Assert.IsType<SetVolumeCoverCommand>(command).CoverImageId);
+    }
+
+    /// <summary>
     /// The enums of entities, commands and results travel as names
     /// </summary>
     [Fact]
