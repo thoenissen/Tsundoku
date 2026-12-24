@@ -1,0 +1,27 @@
+Role: lead
+Commit: 2daf40b7c54858c8678db99e4de2ac4062e74d5c
+Verdict: running
+
+## Issues
+
+- #78 Change the cover of an existing series. Depends on #19 (closed) and #21 (closed). No comments.
+- #83 Edit and delete a series in the app. Depends on #21 (closed) and #23 (closed). No comments.
+
+## Maintainer answers
+
+None yet.
+
+## Decisions
+
+| Decision | Reason | Source |
+|---|---|---|
+| Work on branch `claude/gifted-pasteur-23fxa3` | The session designates it | Lead |
+| #83 excludes the cover because #78 covers it; the run delivers both in one pull request | Both issues are named in the prompt | #78, #83 |
+
+## Follow-up candidates
+
+None yet.
+
+## Next step
+
+Planner writes `01-planner.md`.
