@@ -32,4 +32,4 @@ Verdict: running
 
 ## Next step
 
-The planner writes `06-planner.md` (revision 2 of 2), then a fresh plan reviewer writes `07-plan-reviewer.md`. If that still does not approve, ask the maintainer.
+The implementer implements `06-planner.md` (approved in `07-plan-reviewer.md`) and writes `08-implementer.md`, then the reviewer runs.
