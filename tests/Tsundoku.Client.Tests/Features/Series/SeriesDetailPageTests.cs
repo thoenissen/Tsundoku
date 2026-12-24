@@ -1929,6 +1929,43 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The button that removes the cover can appear under the finger while the form is open, because another user has assigned a cover, so
+    /// a tap at that moment must not remove it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task TapDoesNotRemoveCoverAssignedInMeantime()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Remove cover");
+
+        var coverId = Guid.CreateVersion7();
+
+        _collection.Store(_series with
+                                  {
+                                      Version = 2,
+                                      CoverImageId = coverId
+                                  });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.True(FindButton(cut, "Remove cover").HasAttribute("disabled")));
+
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
+
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        Assert.Equal((2L, null), (GetSentCommand<SetSeriesCoverCommand>().BaseVersion, GetSentCommand<SetSeriesCoverCommand>().CoverImageId));
+    }
+
+    /// <summary>
     /// A chosen cover is also assigned if the user leaves the page before it is stored
     /// </summary>
     /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
