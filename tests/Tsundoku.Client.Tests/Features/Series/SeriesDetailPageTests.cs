@@ -156,7 +156,7 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     #region Methods
 
     /// <summary>
-    /// The header shows the cover, every title once, the type and a link to AniList
+    /// The header shows the cover, every title once, the type, the volume count, the publication status and a link to AniList
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -170,17 +170,44 @@ public sealed class SeriesDetailPageTests : ClientTestContext
                                       TitleRomaji = "Romaji",
                                       TitleEnglish = "Romaji",
                                       TitleNative = "Native",
-                                      CoverImageId = coverId
+                                      CoverImageId = coverId,
+                                      AniListVolumeCount = 12,
+                                      PublicationStatus = PublicationStatus.Hiatus
                                   });
 
         var cut = await RenderPageAsync();
 
         Assert.Equal("Romaji", cut.Find("h1").TextContent);
         Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
-        Assert.Equal(["Native", "Light novel"], cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
+        Assert.Equal(["Native", "Light novel", "Volumes according to AniList: 12", "Publication status: On hiatus"],
+                     cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
         Assert.Equal("https://anilist.co/manga/30002", cut.Find(".media-summary a").GetAttribute("href"));
         Assert.Equal("noopener noreferrer", cut.Find(".media-summary a").GetAttribute("rel"));
         Assert.Contains("This series has no editions yet.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The header leaves out a volume count or publication status that is not known, while a volume count of 0 is known
+    /// </summary>
+    /// <param name="volumeCount">Volume count according to AniList</param>
+    /// <param name="status">Publication status</param>
+    /// <param name="expected">Expected lines of the header</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(null, null, new[] { "Manga" })]
+    [InlineData(0, null, new[] { "Manga", "Volumes according to AniList: 0" })]
+    [InlineData(null, PublicationStatus.Finished, new[] { "Manga", "Publication status: Completed" })]
+    public async Task HeaderLeavesOutUnknownValues(int? volumeCount, PublicationStatus? status, string[] expected)
+    {
+        _collection.Store(_series with
+                                  {
+                                      AniListVolumeCount = volumeCount,
+                                      PublicationStatus = status
+                                  });
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal(expected, cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
     }
 
     /// <summary>
@@ -1339,6 +1366,8 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         ClickButton(cut, "Edit series");
 
+        Assert.Equal(["English", "Native", "Light novel", "Volumes according to AniList: 12", "Publication status: On hiatus"],
+                     cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
         Assert.NotNull(cut.Find("form").Closest("section.card")?.QuerySelector(".media-summary"));
         Assert.Equal(["LightNovel", "Romaji", "English", "Native", "12", "Hiatus"],
                      new[] { "type", "title-romaji", "title-english", "title-native", "volume-count", "publication-status" }.Select(field => cut.Find($"#series-form-{field}").GetAttribute("value")));
@@ -1363,6 +1392,31 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
         Assert.Equal(["1"], GetTiles(cut, _first));
         Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// The header shows a changed volume count and publication status as soon as the form is saved
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangedDetailsAreShownInHeader()
+    {
+        _collection.Store(_series with
+                                  {
+                                      AniListVolumeCount = 12,
+                                      PublicationStatus = PublicationStatus.Hiatus
+                                  });
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find("#series-form-volume-count").Change("14");
+        cut.Find("#series-form-publication-status").Change("Finished");
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(["Manga", "Volumes according to AniList: 14", "Publication status: Completed"],
+                     cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
     }
 
     /// <summary>
