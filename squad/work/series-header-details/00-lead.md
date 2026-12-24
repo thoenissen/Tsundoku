@@ -6,7 +6,7 @@ Verdict: running
 - #88: Show volume count and publication status on the series page. Depends on #83 (closed). No comments.
 
 ## Maintainer answers
-_None yet._
+- Wording of the two header values (`01-planner.md`): option A, both values carry a label.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -17,4 +17,4 @@ _None yet._
 _None yet._
 
 ## Next step
-Wait for the maintainer's answer to the open question of `01-planner.md` (wording of the two header values). Answer A: spawn the plan reviewer on `01-planner.md`; otherwise the planner revises first.
+Planner folds the answer into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
