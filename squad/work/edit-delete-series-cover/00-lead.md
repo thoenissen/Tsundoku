@@ -22,8 +22,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Show the volume count and publication status of a series in the header of `/series/{id}` (`01-planner.md`, #83): undecided.
+- Show the volume count and publication status of a series in the header of `/series/{id}` (`01-planner.md`, #83): issue #88.
 
 ## Next step
 
-The review passes (`07-reviewer.md`). Waiting for the maintainer's decision on the follow-up candidate (issue, mention in the pull request, or drop). Then delete `squad/work/edit-delete-series-cover/` and open the pull request.
+`origin/main` moved to 08da28c (#87) after the review passed. Merge it, then review the merged state again before the pull request is opened.
