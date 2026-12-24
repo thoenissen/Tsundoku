@@ -20,4 +20,4 @@ Verdict: running
 None yet.
 
 ## Next step
-Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+Plan approved in `03-plan-reviewer.md`. Implementer implements `02-planner.md` and writes `04-implementer.md`; then the reviewer writes `05-reviewer.md`.
