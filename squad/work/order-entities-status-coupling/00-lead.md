@@ -29,4 +29,4 @@ The maintainer accepted both recommendations of `03-plan-reviewer.md`:
 - Deletion questions do not mention order items, applies with Q2 = A (`01-planner.md`): undecided.
 
 ## Next step
-The plan is approved. Implementer implements `04-planner.md` with notes 6 to 8 of `05-plan-reviewer.md` and writes `06-implementer.md`; then the review.
+The implementation is done (`06-implementer.md`). Reviewer writes `07-reviewer.md`.
