@@ -425,6 +425,78 @@
   <data name="SeriesDetail.Incomplete" xml:space="preserve">
     <value>Es konnte nicht alles gespeichert werden, weil der Eintrag inzwischen gelöscht wurde.</value>
   </data>
+  <data name="VolumeDetail.Title" xml:space="preserve">
+    <value>Band {0}</value>
+  </data>
+  <data name="VolumeDetail.NotFound" xml:space="preserve">
+    <value>Dieser Band ist nicht Teil der Sammlung.</value>
+  </data>
+  <data name="VolumeDetail.ReceivedOn" xml:space="preserve">
+    <value>Erhalten am {0}</value>
+  </data>
+  <data name="VolumeDetail.Edit" xml:space="preserve">
+    <value>Band bearbeiten</value>
+  </data>
+  <data name="VolumeDetail.Delete" xml:space="preserve">
+    <value>Band löschen</value>
+  </data>
+  <data name="VolumeDetail.DeleteQuestion" xml:space="preserve">
+    <value>„{0}“ löschen? Das kann nicht rückgängig gemacht werden.</value>
+  </data>
+  <data name="VolumeDetail.DuplicateIsbn" xml:space="preserve">
+    <value>Ein anderer Band hat bereits diese ISBN.</value>
+  </data>
+  <data name="VolumeDetail.Cover" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="VolumeDetail.UploadCover" xml:space="preserve">
+    <value>Cover hochladen</value>
+  </data>
+  <data name="VolumeDetail.ReplaceCover" xml:space="preserve">
+    <value>Cover ersetzen</value>
+  </data>
+  <data name="VolumeDetail.RemoveCover" xml:space="preserve">
+    <value>Cover entfernen</value>
+  </data>
+  <data name="VolumeDetail.CoverHint" xml:space="preserve">
+    <value>JPEG, PNG oder WebP, höchstens {0} MB.</value>
+  </data>
+  <data name="VolumeDetail.CoverRefused" xml:space="preserve">
+    <value>Diese Datei kann nicht als Cover verwendet werden. Wähle ein JPEG-, PNG- oder WebP-Bild mit höchstens {0} MB.</value>
+  </data>
+  <data name="VolumeDetail.CoverNotUploaded" xml:space="preserve">
+    <value>Das Cover konnte nicht hochgeladen werden. Bitte wähle das Bild erneut aus.</value>
+  </data>
+  <data name="VolumeFields.Number" xml:space="preserve">
+    <value>Nummer</value>
+  </data>
+  <data name="VolumeFields.NumberInvalid" xml:space="preserve">
+    <value>Gib eine Zahl ab 0 ein, zum Beispiel 3 oder 2,5.</value>
+  </data>
+  <data name="VolumeFields.Label" xml:space="preserve">
+    <value>Bezeichnung</value>
+  </data>
+  <data name="VolumeFields.LabelHint" xml:space="preserve">
+    <value>Wird anstelle der Nummer angezeigt.</value>
+  </data>
+  <data name="VolumeFields.LabelInvalid" xml:space="preserve">
+    <value>Gib eine Bezeichnung mit höchstens {0} Zeichen ein.</value>
+  </data>
+  <data name="VolumeFields.Isbn" xml:space="preserve">
+    <value>ISBN</value>
+  </data>
+  <data name="VolumeFields.IsbnInvalid" xml:space="preserve">
+    <value>Gib eine gültige ISBN mit 13 Ziffern ein. Prüfe sie auf Tippfehler.</value>
+  </data>
+  <data name="VolumeFields.ReleaseDate" xml:space="preserve">
+    <value>Erscheinungsdatum</value>
+  </data>
+  <data name="VolumeFields.ListPrice" xml:space="preserve">
+    <value>Listenpreis (€)</value>
+  </data>
+  <data name="VolumeFields.ListPriceInvalid" xml:space="preserve">
+    <value>Gib einen Betrag mit höchstens zwei Nachkommastellen ein, zum Beispiel 7,50.</value>
+  </data>
   <data name="Collection.Search" xml:space="preserve">
     <value>Titel durchsuchen</value>
   </data>

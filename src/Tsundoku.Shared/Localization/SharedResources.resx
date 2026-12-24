@@ -425,6 +425,78 @@
   <data name="SeriesDetail.Incomplete" xml:space="preserve">
     <value>Not everything could be saved, because the entry was deleted in the meantime.</value>
   </data>
+  <data name="VolumeDetail.Title" xml:space="preserve">
+    <value>Volume {0}</value>
+  </data>
+  <data name="VolumeDetail.NotFound" xml:space="preserve">
+    <value>This volume is not part of the collection.</value>
+  </data>
+  <data name="VolumeDetail.ReceivedOn" xml:space="preserve">
+    <value>Received on {0}</value>
+  </data>
+  <data name="VolumeDetail.Edit" xml:space="preserve">
+    <value>Edit volume</value>
+  </data>
+  <data name="VolumeDetail.Delete" xml:space="preserve">
+    <value>Delete volume</value>
+  </data>
+  <data name="VolumeDetail.DeleteQuestion" xml:space="preserve">
+    <value>Delete "{0}"? This cannot be undone.</value>
+  </data>
+  <data name="VolumeDetail.DuplicateIsbn" xml:space="preserve">
+    <value>Another volume already has this ISBN.</value>
+  </data>
+  <data name="VolumeDetail.Cover" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="VolumeDetail.UploadCover" xml:space="preserve">
+    <value>Upload cover</value>
+  </data>
+  <data name="VolumeDetail.ReplaceCover" xml:space="preserve">
+    <value>Replace cover</value>
+  </data>
+  <data name="VolumeDetail.RemoveCover" xml:space="preserve">
+    <value>Remove cover</value>
+  </data>
+  <data name="VolumeDetail.CoverHint" xml:space="preserve">
+    <value>JPEG, PNG or WebP, at most {0} MB.</value>
+  </data>
+  <data name="VolumeDetail.CoverRefused" xml:space="preserve">
+    <value>This file cannot be used as cover. Choose a JPEG, PNG or WebP image of at most {0} MB.</value>
+  </data>
+  <data name="VolumeDetail.CoverNotUploaded" xml:space="preserve">
+    <value>The cover could not be uploaded. Please choose the image again.</value>
+  </data>
+  <data name="VolumeFields.Number" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="VolumeFields.NumberInvalid" xml:space="preserve">
+    <value>Enter a number of 0 or more, for example 3 or 2.5.</value>
+  </data>
+  <data name="VolumeFields.Label" xml:space="preserve">
+    <value>Label</value>
+  </data>
+  <data name="VolumeFields.LabelHint" xml:space="preserve">
+    <value>Shown instead of the number.</value>
+  </data>
+  <data name="VolumeFields.LabelInvalid" xml:space="preserve">
+    <value>Enter a label with at most {0} characters.</value>
+  </data>
+  <data name="VolumeFields.Isbn" xml:space="preserve">
+    <value>ISBN</value>
+  </data>
+  <data name="VolumeFields.IsbnInvalid" xml:space="preserve">
+    <value>Enter a valid ISBN with 13 digits. Check it for typing errors.</value>
+  </data>
+  <data name="VolumeFields.ReleaseDate" xml:space="preserve">
+    <value>Release date</value>
+  </data>
+  <data name="VolumeFields.ListPrice" xml:space="preserve">
+    <value>List price (€)</value>
+  </data>
+  <data name="VolumeFields.ListPriceInvalid" xml:space="preserve">
+    <value>Enter an amount with at most two decimals, for example 7.50.</value>
+  </data>
   <data name="Collection.Search" xml:space="preserve">
     <value>Search titles</value>
   </data>

@@ -41,9 +41,7 @@ public partial class VolumeTile
     /// <summary>
     /// Label of the volume, or its number without trailing zeros
     /// </summary>
-    private string Text => string.IsNullOrWhiteSpace(Volume.Label)
-                               ? Volume.Number.ToString("0.############################", CultureInfo.CurrentCulture)
-                               : Volume.Label;
+    private string Text => VolumeText.GetLabelOrNumber(Volume, CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Localized status

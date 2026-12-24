@@ -1,17 +1,7 @@
-@using Tsundoku.Shared.Features.Volumes
-
 <div class="selection-bar">
     <div class="selection-bar__summary">
         <span role="status">@L["SeriesDetail.SelectedCount", Count]</span>
         <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
     </div>
-    <div class="selection-bar__statuses" role="group" aria-label="@L["SeriesDetail.SetStatus"]">
-        @foreach (var status in Enum.GetValues<VolumeStatus>())
-        {
-            <button type="button" class="button" disabled="@(Count == 0 || IsLocked)" @onclick="() => OnStatusSelected.InvokeAsync(status)">
-                <VolumeStatusIcon Status="status" />
-                <span>@L[$"VolumeStatus.{status}"]</span>
-            </button>
-        }
-    </div>
+    <VolumeStatusButtons IsDisabled="@(Count == 0 || IsLocked)" OnStatusSelected="OnStatusSelected" />
 </div>

@@ -195,6 +195,21 @@ code {
     background: var(--color-surface-muted);
 }
 
+/* Label of a hidden file input, which looks like a button */
+.file-button {
+    position: relative;
+}
+
+.file-button:focus-within {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.fieldset:disabled .file-button {
+    opacity: 0.6;
+    cursor: default;
+}
+
 /* Forms */
 .form {
     display: flex;
@@ -394,6 +409,11 @@ code {
     object-fit: cover;
 }
 
+.media-summary__cover--large {
+    width: 8rem;
+    height: 12rem;
+}
+
 .media-summary__text {
     display: flex;
     flex-direction: column;
@@ -520,6 +540,34 @@ code {
     color: var(--color-on-primary);
 }
 
+/* Single volume */
+.volume-title {
+    overflow-wrap: anywhere;
+}
+
+.volume-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.volume-values {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0 0;
+}
+
+.volume-values dt {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.volume-values dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 /* Bar that stays visible above the bottom navigation while the page is scrolled */
 .action-bar {
     position: sticky;
@@ -557,16 +605,22 @@ code {
     font-weight: 600;
 }
 
-.selection-bar__statuses {
+.volume-status-buttons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
 }
 
-.selection-bar__statuses .button {
+.volume-status-buttons .button {
     gap: 0.25rem;
     padding: 0.5rem 0.25rem;
     font-size: 0.875rem;
+}
+
+.volume-status-buttons .button[aria-pressed="true"] {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
 }
 
 @media (min-width: 48rem) {
@@ -574,7 +628,7 @@ code {
         bottom: 1rem;
     }
 
-    .selection-bar__statuses {
+    .volume-status-buttons {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }

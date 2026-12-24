@@ -27,5 +27,15 @@ public sealed class RecordedRequest
     /// </summary>
     public string? Body { get; init; }
 
+    /// <summary>
+    /// Bytes of the body, or <see langword="null"/> if the request has no body
+    /// </summary>
+    public IReadOnlyList<byte>? Content { get; init; }
+
+    /// <summary>
+    /// Content type of the body, or <see langword="null"/> if the request has none
+    /// </summary>
+    public string? ContentType { get; init; }
+
     #endregion // Properties
 }
