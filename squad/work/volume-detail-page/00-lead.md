@@ -25,6 +25,7 @@ Verdict: running
 | Route the blocking finding and both notes of `03-plan-reviewer.md` to the planner (revision 1 of 2) | The finding follows from maintainer answer 2; the notes concern whether the tests prove what they claim | `03-plan-reviewer.md` |
 | Route finding 4 (cancelled file chooser) to the planner (revision 2 of 2) | Reproduced by the plan reviewer; the user would see an error for a cancel | `05-plan-reviewer.md` |
 | Finding 5 (a failure after leaving the page is not reported) changes nothing in the plan; name it under `Review notes` in the pull request | Matches every other change today; the maintainer could overrule it | `05-plan-reviewer.md` |
+| Accept the four internal deviations of the implementer | Internal, no conflict with the issue or the concept; the reviewer checks them | `08-implementer.md` |
 
 ## Follow-up candidates
 
@@ -32,4 +33,4 @@ Verdict: running
 
 ## Next step
 
-The implementer implements `06-planner.md` (approved in `07-plan-reviewer.md`) and writes `08-implementer.md`, then the reviewer runs.
+The reviewer writes `09-reviewer.md`.
