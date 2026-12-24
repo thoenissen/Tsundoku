@@ -177,25 +177,147 @@ public sealed class SeriesFilterTests
     }
 
     /// <summary>
+    /// An order item is open if it is neither cancelled nor delivered
+    /// </summary>
+    /// <param name="isCancelled">Whether the only order item is cancelled</param>
+    /// <param name="isDelivered">Whether the only order item is delivered</param>
+    /// <param name="isMatch">Whether the series is expected to match</param>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void OpenOrdersAreFound(bool isCancelled, bool isDelivered, bool isMatch)
+    {
+        var store = new CollectionStore();
+        var series = SyncTestData.CreateSeries();
+        var edition = SyncTestData.CreateEdition(series);
+        var volume = SyncTestData.CreateVolume(edition);
+        var order = SyncTestData.CreateOrder();
+        var item = SyncTestData.CreateOrderItem(order.Id, volume.Id) with
+                                                                     {
+                                                                         IsCancelled = isCancelled,
+                                                                         DeliveredAt = isDelivered ? DateTimeOffset.UnixEpoch : null
+                                                                     };
+
+        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume, order, item), []);
+
+        _filter.HasOpenOrders = true;
+
+        Assert.Equal(isMatch, _filter.Matches(Assert.Single(SeriesOverview.Create(store))));
+    }
+
+    /// <summary>
+    /// The status can be changed manually without changing the orders, so only the order items count
+    /// </summary>
+    /// <param name="status">Status of the only volume</param>
+    /// <param name="hasOpenItem">Whether the volume has an open order item</param>
+    /// <param name="isMatch">Whether the series is expected to match</param>
+    [Theory]
+    [InlineData(VolumeStatus.Ordered, false, false)]
+    [InlineData(VolumeStatus.Wishlist, true, true)]
+    public void OpenOrdersDoNotDependOnVolumeStatus(VolumeStatus status, bool hasOpenItem, bool isMatch)
+    {
+        var store = new CollectionStore();
+        var series = SyncTestData.CreateSeries();
+        var edition = SyncTestData.CreateEdition(series);
+        var volume = SyncTestData.CreateVolume(edition) with
+                                                        {
+                                                            Status = status
+                                                        };
+
+        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume), []);
+
+        if (hasOpenItem)
+        {
+            var order = SyncTestData.CreateOrder();
+
+            store.ApplyChanges(SyncTestData.CreateChanges(2, order, SyncTestData.CreateOrderItem(order.Id, volume.Id)), []);
+        }
+
+        _filter.HasOpenOrders = true;
+
+        Assert.Equal(isMatch, _filter.Matches(Assert.Single(SeriesOverview.Create(store))));
+    }
+
+    /// <summary>
+    /// A series without volumes has no open orders
+    /// </summary>
+    [Fact]
+    public void SeriesWithoutVolumesHasNoOpenOrders()
+    {
+        _filter.HasOpenOrders = true;
+
+        Assert.False(_filter.Matches(CreateEntry()));
+        Assert.False(_filter.Matches(CreateEntry(CreateVolumes(EditionLanguage.De, 0))));
+    }
+
+    /// <summary>
+    /// With a selected language, the open orders of other languages are irrelevant
+    /// </summary>
+    [Fact]
+    public void OpenOrdersOnlyRegardSelectedLanguage()
+    {
+        var entry = CreateEntry(CreateVolumes(EditionLanguage.De, 0), CreateVolumes(EditionLanguage.En, 0, 1));
+
+        _filter.HasOpenOrders = true;
+
+        Assert.True(_filter.Matches(entry));
+
+        _filter.Language = EditionLanguage.En;
+
+        Assert.True(_filter.Matches(entry));
+
+        _filter.Language = EditionLanguage.De;
+
+        Assert.False(_filter.Matches(entry));
+    }
+
+    /// <summary>
+    /// Without a selected language, the missing volume and the open order can belong to different languages
+    /// </summary>
+    [Fact]
+    public void MissingVolumesAndOpenOrdersAreCheckedSeparately()
+    {
+        var entry = CreateEntry(CreateVolumes(EditionLanguage.De, 1), CreateVolumes(EditionLanguage.En, 0, 1));
+
+        _filter.HasMissingVolumes = true;
+        _filter.HasOpenOrders = true;
+
+        Assert.True(_filter.Matches(entry));
+
+        _filter.Language = EditionLanguage.De;
+
+        Assert.False(_filter.Matches(entry));
+
+        _filter.Language = EditionLanguage.En;
+
+        Assert.False(_filter.Matches(entry));
+    }
+
+    /// <summary>
     /// A series has to meet all criteria
     /// </summary>
     /// <param name="text">Search text</param>
     /// <param name="type">Selected type</param>
     /// <param name="language">Selected language</param>
     /// <param name="hasMissingVolumes">Whether volumes have to be missing</param>
+    /// <param name="hasOpenOrders">Whether orders have to be open</param>
     /// <param name="isMatch">Whether the series is expected to match</param>
     [Theory]
-    [InlineData("series", SeriesType.Manga, EditionLanguage.De, false, true)]
-    [InlineData("other", SeriesType.Manga, EditionLanguage.De, false, false)]
-    [InlineData("series", SeriesType.LightNovel, EditionLanguage.De, false, false)]
-    [InlineData("series", SeriesType.Manga, EditionLanguage.En, false, false)]
-    [InlineData("series", SeriesType.Manga, EditionLanguage.De, true, false)]
-    public void CriteriaAreCombined(string text, SeriesType type, EditionLanguage language, bool hasMissingVolumes, bool isMatch)
+    [InlineData("series", SeriesType.Manga, EditionLanguage.De, false, false, true)]
+    [InlineData("other", SeriesType.Manga, EditionLanguage.De, false, false, false)]
+    [InlineData("series", SeriesType.LightNovel, EditionLanguage.De, false, false, false)]
+    [InlineData("series", SeriesType.Manga, EditionLanguage.En, false, false, false)]
+    [InlineData("series", SeriesType.Manga, EditionLanguage.De, true, false, false)]
+    [InlineData("series", SeriesType.Manga, EditionLanguage.De, false, true, false)]
+    public void CriteriaAreCombined(string text, SeriesType type, EditionLanguage language, bool hasMissingVolumes, bool hasOpenOrders, bool isMatch)
     {
         _filter.Text = text;
         _filter.Type = type;
         _filter.Language = language;
         _filter.HasMissingVolumes = hasMissingVolumes;
+        _filter.HasOpenOrders = hasOpenOrders;
 
         Assert.Equal(isMatch, _filter.Matches(CreateEntry(CreateVolumes(EditionLanguage.De, 0))));
     }
@@ -230,15 +352,17 @@ public sealed class SeriesFilterTests
     /// </summary>
     /// <param name="language">Language</param>
     /// <param name="missing">Number of missing volumes</param>
+    /// <param name="withOpenOrder">Number of volumes with an open order item</param>
     /// <returns>The counts</returns>
-    private static SeriesLanguageVolumes CreateVolumes(EditionLanguage language, int missing)
+    private static SeriesLanguageVolumes CreateVolumes(EditionLanguage language, int missing, int withOpenOrder = 0)
     {
         return new SeriesLanguageVolumes
                {
                    Language = language,
                    Received = 1,
                    Missing = missing,
-                   Total = missing + 1
+                   Total = missing + 1,
+                   WithOpenOrder = withOpenOrder
                };
     }
 

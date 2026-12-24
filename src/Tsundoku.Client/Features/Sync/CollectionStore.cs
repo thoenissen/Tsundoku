@@ -198,6 +198,18 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the items of all orders
+    /// </summary>
+    /// <returns>The items in no particular order</returns>
+    public IReadOnlyList<OrderItemDto> GetOrderItems()
+    {
+        return _view.OrderItems
+                    .Values
+                    .Where(item => item.IsDeleted == false)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Gets the items of an order
     /// </summary>
     /// <param name="orderId">Identifier of the order</param>
