@@ -30,7 +30,7 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Scale down cover photos above 5 MB in the browser (`01-planner.md`); undecided.
+- Scale down cover photos above 5 MB in the browser (`01-planner.md`): `issue #85`.
 
 ## Next step
 
