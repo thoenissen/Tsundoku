@@ -108,6 +108,12 @@ public sealed class SeriesListPageTests : ClientTestContext
         cut.Find("#collection-missing").Change(false);
         Assert.Equal(["Alpha", "Beta", "Gamma"], GetTitles(cut));
 
+        cut.Find("#collection-open-orders").Change(true);
+        Assert.Equal(["Alpha", "Beta"], GetTitles(cut));
+
+        cut.Find("#collection-open-orders").Change(false);
+        Assert.Equal(["Alpha", "Beta", "Gamma"], GetTitles(cut));
+
         Assert.Empty(Server.Requests);
     }
 
@@ -201,6 +207,33 @@ public sealed class SeriesListPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A series no longer has open orders as soon as its ordered volume is received, before the server has confirmed it
+    /// </summary>
+    [Fact]
+    public void OpenOrdersFilterFollowsPendingCommands()
+    {
+        var series = SyncTestData.CreateSeries();
+        var edition = SyncTestData.CreateEdition(series);
+        var volume = SyncTestData.CreateVolume(edition) with
+                                                        {
+                                                            Status = VolumeStatus.Ordered
+                                                        };
+        var order = SyncTestData.CreateOrder();
+
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume, order, SyncTestData.CreateOrderItem(order.Id, volume.Id)), []);
+
+        var cut = Render<SeriesListPage>();
+
+        cut.Find("#collection-open-orders").Change(true);
+
+        Assert.Equal(["Series"], GetTitles(cut));
+
+        Store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Received)], DateTimeOffset.UnixEpoch);
+
+        cut.WaitForAssertion(() => Assert.Equal("No series matches the search and the filters.", cut.Find("[role='status']").TextContent));
+    }
+
+    /// <summary>
     /// The search and the filters are still applied and visible after the user has left the page and returned
     /// </summary>
     /// <returns>A task representing the asynchronous operation</returns>
@@ -215,6 +248,7 @@ public sealed class SeriesListPageTests : ClientTestContext
         cut.Find("#collection-type").Change(nameof(SeriesType.Manga));
         cut.Find("#collection-language").Change(nameof(EditionLanguage.De));
         cut.Find("#collection-missing").Change(true);
+        cut.Find("#collection-open-orders").Change(true);
 
         await DisposeComponentsAsync();
 
@@ -224,6 +258,7 @@ public sealed class SeriesListPageTests : ClientTestContext
         Assert.Equal(nameof(SeriesType.Manga), reopened.Find("#collection-type").GetAttribute("value"));
         Assert.Equal(nameof(EditionLanguage.De), reopened.Find("#collection-language").GetAttribute("value"));
         Assert.True(reopened.Find("#collection-missing").HasAttribute("checked"));
+        Assert.True(reopened.Find("#collection-open-orders").HasAttribute("checked"));
         Assert.Equal(["Alpha"], GetTitles(reopened));
     }
 
@@ -239,7 +274,7 @@ public sealed class SeriesListPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Loads three series: Alpha is a German manga with a missing volume, Beta a German light novel and Gamma an English manga, both complete
+    /// Loads three series: Alpha is a German manga with a missing volume, Beta a German light novel and Gamma an English manga, both without missing volumes; Alpha and Beta have an open order
     /// </summary>
     private void LoadCollection()
     {
@@ -262,6 +297,14 @@ public sealed class SeriesListPageTests : ClientTestContext
                                                              {
                                                                  Language = EditionLanguage.En
                                                              };
+        var alphaOrderedVolume = SyncTestData.CreateVolume(alphaEdition, 2) with
+                                                                            {
+                                                                                Status = VolumeStatus.Ordered
+                                                                            };
+        var betaOrderedVolume = SyncTestData.CreateVolume(betaEdition, 2) with
+                                                                          {
+                                                                              Status = VolumeStatus.Ordered
+                                                                          };
         var betaVolume = SyncTestData.CreateVolume(betaEdition) with
                                                                 {
                                                                     Status = VolumeStatus.Received
@@ -270,6 +313,7 @@ public sealed class SeriesListPageTests : ClientTestContext
                                                                   {
                                                                       Status = VolumeStatus.Received
                                                                   };
+        var order = SyncTestData.CreateOrder();
 
         Store.ApplyChanges(SyncTestData.CreateChanges(1,
                                                       gamma,
@@ -280,7 +324,12 @@ public sealed class SeriesListPageTests : ClientTestContext
                                                       gammaEdition,
                                                       SyncTestData.CreateVolume(alphaEdition),
                                                       betaVolume,
-                                                      gammaVolume),
+                                                      gammaVolume,
+                                                      alphaOrderedVolume,
+                                                      betaOrderedVolume,
+                                                      order,
+                                                      SyncTestData.CreateOrderItem(order.Id, alphaOrderedVolume.Id),
+                                                      SyncTestData.CreateOrderItem(order.Id, betaOrderedVolume.Id)),
                            []);
     }
 

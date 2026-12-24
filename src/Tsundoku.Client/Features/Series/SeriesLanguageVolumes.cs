@@ -29,5 +29,10 @@ public sealed record SeriesLanguageVolumes
     /// </summary>
     public required int Total { get; init; }
 
+    /// <summary>
+    /// Number of volumes with an open order item
+    /// </summary>
+    public required int WithOpenOrder { get; init; }
+
     #endregion // Properties
 }

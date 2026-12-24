@@ -86,6 +86,7 @@ public sealed class CollectionStoreTests
         Assert.Equal([volume], _store.GetVolumes());
         Assert.Equal(new[] { order, otherOrder }.OrderBy(entry => entry.Id), _store.GetOrders().OrderBy(entry => entry.Id));
         Assert.Equal([item], _store.GetOrderItems(order.Id));
+        Assert.Equal([item], _store.GetOrderItems());
         Assert.Empty(_store.GetOrderItems(otherOrder.Id));
 
         var changedSeries = series with
@@ -163,6 +164,7 @@ public sealed class CollectionStoreTests
         Assert.Null(_store.FindVolume(volume.Id));
         Assert.Empty(_store.GetOrders());
         Assert.Empty(_store.GetOrderItems(order.Id));
+        Assert.Empty(_store.GetOrderItems());
         Assert.Null(_store.FindOrder(order.Id));
     }
 
