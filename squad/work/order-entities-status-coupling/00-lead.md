@@ -14,7 +14,8 @@ None yet.
 | Work on branch `claude/inspiring-maxwell-0bjiza` | Designated by the session | session |
 
 ## Follow-up candidates
-None yet.
+- Delete an order entered by mistake (`01-planner.md`): undecided.
+- Deletion questions do not mention order items, only with Q2 = A (`01-planner.md`): undecided.
 
 ## Next step
-Planner writes `01-planner.md`.
+Waits for the maintainer's answers to Q1-Q5 of `01-planner.md`; then the planner folds them into `02-planner.md`, then the plan review.
