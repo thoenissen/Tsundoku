@@ -6,7 +6,8 @@ Verdict: running
 - #85 "Scale down large cover photos before the upload". Depends on #22 (closed). No comments.
 
 ## Maintainer answers
-None yet.
+- Question 1 of `01-planner.md` (hint below the cover button): option a, change it to the proposed texts in `en` and `de`.
+- Question 2 of `01-planner.md` (upper bound for the original file): option a, 50 MB; larger files get the existing refusal message.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -19,4 +20,4 @@ None yet.
 None yet.
 
 ## Next step
-Waits for the maintainer's answers to the two open questions in `01-planner.md` (hint text below the cover button; upper bound for the original file).
+Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
