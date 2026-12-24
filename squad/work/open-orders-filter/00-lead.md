@@ -10,7 +10,8 @@ Branch: `claude/keen-noether-0t99ko` (designated by the session).
 
 ## Maintainer answers
 
-None yet.
+- Does a selected language restrict the open orders filter? Option A: yes, only the selected language counts, like the missing volumes filter.
+- Label of the checkbox? Option A: "Only with open orders" / "Nur mit offenen Bestellungen".
 
 ## Decisions
 
@@ -23,4 +24,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer to answer the two open questions of `01-planner.md` (language scope of the filter, checkbox label); then the planner folds them into a new handover and the plan reviewer runs.
+Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
