@@ -422,7 +422,7 @@ public sealed class OrderDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// The price and the expected delivery date of an item can be changed
+    /// The price and the expected delivery date of an item can be changed with one command based on the version shown
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -434,6 +434,16 @@ public sealed class OrderDetailPageTests : ClientTestContext
 
         Assert.NotNull(FindItem(cut, _item).QuerySelector("form"));
         Assert.Equal(["Cancel", "Save"], cut.FindAll("button").Select(button => button.TextContent));
+
+        _collection.Store(_item with
+                                {
+                                    Version = 9,
+                                    Price = 3
+                                });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Contains(FormatPrice(3), FindItem(cut, _item).QuerySelectorAll("dd").Select(element => element.TextContent)));
 
         cut.Find("#order-item-form-price").Change("7,50");
         cut.Find("#order-item-form-expected-delivery-date").Change("2026-12-15");
@@ -603,6 +613,32 @@ public sealed class OrderDetailPageTests : ClientTestContext
         await FindButton(cut, "Cancel item").ClickAsync();
 
         Assert.Equal(_otherItem.Id, GetSentCommand<CancelOrderItemCommand>().EntityId);
+    }
+
+    /// <summary>
+    /// The link to the shop moves the buttons below it when another user adds the address, so commands are locked again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AddedShopLinkLocksCommands()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickItemButton(cut, _item, "Cancel item");
+        await WaitForUnlockAsync(cut);
+
+        _collection.Store(_order with
+                                 {
+                                     Url = "https://example.com/orders/1"
+                                 });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.True(FindButton(cut, "Cancel item").HasAttribute("disabled")));
+
+        Assert.Single(cut.FindAll(".order-shop-link"));
+
+        await WaitForUnlockAsync(cut);
     }
 
     /// <summary>
