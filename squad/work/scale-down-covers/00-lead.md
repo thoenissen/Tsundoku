@@ -20,4 +20,4 @@ Verdict: running
 None yet.
 
 ## Next step
-Plan approved in `03-plan-reviewer.md`. Implementer implements `02-planner.md` and writes `04-implementer.md`; then the reviewer writes `05-reviewer.md`.
+Implementation done (`04-implementer.md`). Reviewer writes `05-reviewer.md`.
