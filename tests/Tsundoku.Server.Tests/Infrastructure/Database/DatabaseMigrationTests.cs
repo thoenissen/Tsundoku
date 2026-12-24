@@ -104,7 +104,13 @@ public sealed class DatabaseMigrationTests : IClassFixture<PostgreSqlFixture>
                                           "volumes:ix_volumes_change_sequence",
                                           "volumes:ix_volumes_cover_image_id",
                                           "volumes:ix_volumes_edition_id",
-                                          "volumes:ix_volumes_isbn"
+                                          "volumes:ix_volumes_isbn",
+                                          "orders:pk_orders",
+                                          "orders:ix_orders_change_sequence",
+                                          "order_items:pk_order_items",
+                                          "order_items:ix_order_items_change_sequence",
+                                          "order_items:ix_order_items_order_id",
+                                          "order_items:ix_order_items_volume_id"
                                       ];
 
                 Assert.All(collection, name => Assert.Contains(name, created));

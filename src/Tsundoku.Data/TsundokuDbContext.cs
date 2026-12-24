@@ -75,6 +75,16 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<CoverImage> CoverImages => Set<CoverImage>();
 
     /// <summary>
+    /// Orders of volumes
+    /// </summary>
+    public DbSet<Order> Orders => Set<Order>();
+
+    /// <summary>
+    /// Items of the orders
+    /// </summary>
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    /// <summary>
     /// Commands that have already been applied
     /// </summary>
     public DbSet<CommandLog> CommandLogs => Set<CommandLog>();

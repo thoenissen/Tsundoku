@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222193550_AddCommandLog";
+    public override string LastMigrationId => "20261224143406_AddOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -248,6 +248,133 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("editions");
             });
 
+        modelBuilder.Entity("Tsundoku.Data.Entities.Order", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<DateOnly>("OrderDate")
+                    .HasColumnType("date")
+                    .HasColumnName("order_date");
+
+                b.Property<string>("OrderNumber")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("order_number");
+
+                b.Property<string>("Shop")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("shop");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<string>("Url")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("url");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_orders");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_orders_change_sequence");
+
+                b.ToTable("orders");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.OrderItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<DateTimeOffset?>("DeliveredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("delivered_at");
+
+                b.Property<DateOnly?>("ExpectedDeliveryDate")
+                    .HasColumnType("date")
+                    .HasColumnName("expected_delivery_date");
+
+                b.Property<bool>("IsCancelled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_cancelled");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<decimal?>("Price")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)")
+                    .HasColumnName("price");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.Property<Guid>("VolumeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("volume_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_order_items");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_order_items_change_sequence");
+
+                b.HasIndex("OrderId")
+                    .HasDatabaseName("ix_order_items_order_id");
+
+                b.HasIndex("VolumeId")
+                    .HasDatabaseName("ix_order_items_volume_id");
+
+                b.ToTable("order_items");
+            });
+
         modelBuilder.Entity("Tsundoku.Data.Entities.Series", b =>
             {
                 b.Property<Guid>("Id")
@@ -453,6 +580,23 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired()
                     .HasConstraintName("fk_editions_series_series_id");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.OrderItem", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.Order", null)
+                    .WithMany()
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_order_items_orders_order_id");
+
+                b.HasOne("Tsundoku.Data.Entities.Volume", null)
+                    .WithMany()
+                    .HasForeignKey("VolumeId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_order_items_volumes_volume_id");
             });
 
         modelBuilder.Entity("Tsundoku.Data.Entities.Series", b =>
