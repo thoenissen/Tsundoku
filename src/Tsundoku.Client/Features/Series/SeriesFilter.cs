@@ -40,6 +40,11 @@ public sealed class SeriesFilter
     /// </summary>
     public bool HasMissingVolumes { get; set; }
 
+    /// <summary>
+    /// Whether only series with open orders match; only the volumes in <see cref="Language"/> count if it is set
+    /// </summary>
+    public bool HasOpenOrders { get; set; }
+
     #endregion // Properties
 
     #region Methods
@@ -68,19 +73,21 @@ public sealed class SeriesFilter
     }
 
     /// <summary>
-    /// Checks the language and the missing volumes
+    /// Checks the language, the missing volumes and the open orders
     /// </summary>
     /// <param name="languages">Volumes per language</param>
     /// <returns><see langword="true"/> if the volumes match</returns>
+    /// <remarks>
+    /// Without a selected language, the missing volume and the open order can belong to different languages.
+    /// </remarks>
     private bool MatchesVolumes(IReadOnlyList<SeriesLanguageVolumes> languages)
     {
-        if (Language == null && HasMissingVolumes == false)
-        {
-            return true;
-        }
+        var selected = languages.Where(volumes => Language == null || volumes.Language == Language)
+                                .ToList();
 
-        return languages.Any(volumes => (Language == null || volumes.Language == Language)
-                                        && (HasMissingVolumes == false || volumes.Missing > 0));
+        return (Language == null || selected.Count > 0)
+               && (HasMissingVolumes == false || selected.Exists(volumes => volumes.Missing > 0))
+               && (HasOpenOrders == false || selected.Exists(volumes => volumes.WithOpenOrder > 0));
     }
 
     /// <summary>

@@ -56,6 +56,10 @@ else
             <input id="collection-missing" type="checkbox" @bind="Filter.HasMissingVolumes" />
             <span>@L["Collection.MissingOnly"]</span>
         </label>
+        <label class="form__checkbox">
+            <input id="collection-open-orders" type="checkbox" @bind="Filter.HasOpenOrders" />
+            <span>@L["Collection.OpenOrdersOnly"]</span>
+        </label>
     </div>
 
     var matches = _entries.Where(Filter.Matches).ToList();

@@ -60,17 +60,70 @@ public sealed class SeriesOverviewTests
                              Language = EditionLanguage.De,
                              Received = 1,
                              Missing = 2,
-                             Total = 4
+                             Total = 4,
+                             WithOpenOrder = 0
                          },
                          new SeriesLanguageVolumes
                          {
                              Language = EditionLanguage.En,
                              Received = 1,
                              Missing = 0,
-                             Total = 1
+                             Total = 1,
+                             WithOpenOrder = 0
                          }
                      ],
                      entry.Languages);
+    }
+
+    /// <summary>
+    /// A volume counts once if at least one of its order items is neither cancelled nor delivered
+    /// </summary>
+    [Fact]
+    public void VolumesWithOpenOrderAreCounted()
+    {
+        var series = SyncTestData.CreateSeries();
+        var german = SyncTestData.CreateEdition(series);
+        var english = SyncTestData.CreateEdition(series) with
+                                                         {
+                                                             Language = EditionLanguage.En
+                                                         };
+        var orderedTwice = CreateVolume(german, VolumeStatus.Ordered);
+        var cancelled = CreateVolume(german, VolumeStatus.Wishlist);
+        var delivered = CreateVolume(german, VolumeStatus.Received);
+        var orderedAgain = CreateVolume(english, VolumeStatus.Ordered);
+        var order = SyncTestData.CreateOrder();
+        var otherOrder = SyncTestData.CreateOrder();
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1,
+                                                       series,
+                                                       german,
+                                                       english,
+                                                       orderedTwice,
+                                                       cancelled,
+                                                       delivered,
+                                                       orderedAgain,
+                                                       order,
+                                                       otherOrder,
+                                                       SyncTestData.CreateOrderItem(order.Id, orderedTwice.Id),
+                                                       SyncTestData.CreateOrderItem(otherOrder.Id, orderedTwice.Id),
+                                                       SyncTestData.CreateOrderItem(order.Id, cancelled.Id) with
+                                                                                                            {
+                                                                                                                IsCancelled = true
+                                                                                                            },
+                                                       SyncTestData.CreateOrderItem(order.Id, delivered.Id) with
+                                                                                                            {
+                                                                                                                DeliveredAt = DateTimeOffset.UnixEpoch
+                                                                                                            },
+                                                       SyncTestData.CreateOrderItem(order.Id, orderedAgain.Id) with
+                                                                                                               {
+                                                                                                                   IsCancelled = true
+                                                                                                               },
+                                                       SyncTestData.CreateOrderItem(otherOrder.Id, orderedAgain.Id)),
+                            []);
+
+        var entry = Assert.Single(SeriesOverview.Create(_store));
+
+        Assert.Equal([(EditionLanguage.De, 1), (EditionLanguage.En, 1)], entry.Languages.Select(volumes => (volumes.Language, volumes.WithOpenOrder)));
     }
 
     /// <summary>
@@ -91,7 +144,8 @@ public sealed class SeriesOverviewTests
                              Language = EditionLanguage.De,
                              Received = 0,
                              Missing = 0,
-                             Total = 0
+                             Total = 0,
+                             WithOpenOrder = 0
                          }
                      ],
                      entry.Languages);
@@ -114,7 +168,7 @@ public sealed class SeriesOverviewTests
     }
 
     /// <summary>
-    /// Deleted series, editions and volumes are not part of the overview
+    /// Deleted series, editions, volumes and order items are not part of the overview
     /// </summary>
     [Fact]
     public void DeletedEntitiesAreIgnored()
@@ -130,18 +184,27 @@ public sealed class SeriesOverviewTests
                                                                     IsDeleted = true,
                                                                     Language = EditionLanguage.En
                                                                 };
+        var volume = CreateVolume(edition, VolumeStatus.Received);
         var deletedVolume = SyncTestData.CreateVolume(edition) with
                                                                {
                                                                    IsDeleted = true
                                                                };
+        var order = SyncTestData.CreateOrder();
+        var deletedItem = SyncTestData.CreateOrderItem(order.Id, volume.Id) with
+                                                                            {
+                                                                                IsDeleted = true
+                                                                            };
 
         _store.ApplyChanges(SyncTestData.CreateChanges(1,
                                                        series,
                                                        edition,
-                                                       CreateVolume(edition, VolumeStatus.Received),
+                                                       volume,
                                                        deletedSeries,
                                                        deletedEdition,
-                                                       deletedVolume),
+                                                       deletedVolume,
+                                                       order,
+                                                       deletedItem,
+                                                       SyncTestData.CreateOrderItem(order.Id, deletedVolume.Id)),
                             []);
 
         var entry = Assert.Single(SeriesOverview.Create(_store));
@@ -151,6 +214,7 @@ public sealed class SeriesOverviewTests
         Assert.Equal(EditionLanguage.De, volumes.Language);
         Assert.Equal(1, volumes.Total);
         Assert.Equal(0, volumes.Missing);
+        Assert.Equal(0, volumes.WithOpenOrder);
     }
 
     /// <summary>

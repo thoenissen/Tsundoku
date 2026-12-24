@@ -587,6 +587,9 @@
   <data name="Collection.MissingOnly" xml:space="preserve">
     <value>Only with missing volumes</value>
   </data>
+  <data name="Collection.OpenOrdersOnly" xml:space="preserve">
+    <value>Only with open orders</value>
+  </data>
   <data name="Collection.LanguageVolumes" xml:space="preserve">
     <value>{0}: {1} of {2} received</value>
   </data>
