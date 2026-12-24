@@ -79,46 +79,7 @@
             <form class="form" @onsubmit="() => CreateAsync(true)" @onsubmit:preventDefault>
                 <fieldset id="add-series-values" class="fieldset form" disabled="@(_unconfirmedCommands != null)">
                     <h2>@L["AddSeries.Edition"]</h2>
-                    <div class="form__field">
-                        <label for="add-series-name">@L["AddSeries.EditionName"]</label>
-                        <input id="add-series-name" type="text" autocomplete="off" required maxlength="@EditionLimits.NameLength" @bind="_input.Name" />
-                        <small class="form__hint">@L["AddSeries.EditionNameHint"]</small>
-                        @if (_isValidated && _input.IsNameValid == false)
-                        {
-                            <p class="form__error" role="alert">@L["AddSeries.EditionNameInvalid", EditionLimits.NameLength]</p>
-                        }
-                    </div>
-                    <div class="form__field">
-                        <label for="add-series-language">@L["AddSeries.Language"]</label>
-                        <select id="add-series-language" @bind="_input.Language">
-                            @foreach (var language in Enum.GetValues<EditionLanguage>())
-                            {
-                                <option value="@language">@L[$"EditionLanguage.{language}"]</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="form__field">
-                        <label for="add-series-publisher">@L["AddSeries.Publisher"]</label>
-                        <input id="add-series-publisher" type="text" autocomplete="off" maxlength="@EditionLimits.PublisherLength" @bind="_input.Publisher" />
-                        @if (_isValidated && _input.IsPublisherValid == false)
-                        {
-                            <p class="form__error" role="alert">@L["AddSeries.PublisherInvalid", EditionLimits.PublisherLength]</p>
-                        }
-                    </div>
-                    <label class="form__checkbox">
-                        <input id="add-series-special-edition" type="checkbox" @bind="_input.IsSpecialEdition" />
-                        <span>@L["AddSeries.SpecialEdition"]</span>
-                    </label>
-                    <div class="form__field">
-                        <label for="add-series-volume-count">@L["AddSeries.VolumeCount"]</label>
-                        @* A field of the type "number" reports a text it cannot read as empty, which would create the series without volumes. *@
-                        <input id="add-series-volume-count" type="text" inputmode="numeric" autocomplete="off" @bind="_input.VolumeCount" />
-                        <small class="form__hint">@L["AddSeries.VolumeCountHint"]</small>
-                        @if (_isValidated && _input.IsVolumeCountValid == false)
-                        {
-                            <p class="form__error" role="alert">@L["AddSeries.VolumeCountInvalid", AddSeriesInput.MaxVolumeCount]</p>
-                        }
-                    </div>
+                    <EditionFields Input="_input" IdPrefix="add-series" ShowErrors="_isValidated" HasVolumeCount="true" />
                 </fieldset>
                 @if (ProblemText != null)
                 {

@@ -1,0 +1,55 @@
+@using Tsundoku.Client.Features.Volumes
+
+<section id="edition-@Edition.Id" class="card edition" aria-labelledby="edition-@(Edition.Id)-name">
+    <h2 id="edition-@(Edition.Id)-name">@Edition.Name</h2>
+    <p class="edition__detail">@Detail</p>
+    @if (Volumes.Count == 0)
+    {
+        <p class="placeholder">@L["SeriesDetail.NoVolumes"]</p>
+    }
+    else
+    {
+        <ul class="volume-grid">
+            @foreach (var volume in Volumes)
+            {
+                <li @key="volume.Id">
+                    <VolumeTile Volume="volume" IsSelecting="IsSelecting" IsSelected="SelectedVolumeIds.Contains(volume.Id)" OnToggled="() => OnVolumeToggled.InvokeAsync(volume.Id)" />
+                </li>
+            }
+        </ul>
+    }
+    @if (IsSelecting)
+    {
+        if (Volumes.Count > 0)
+        {
+            <div class="edition__actions">
+                <button type="button" class="button" @onclick="OnAllSelected">@L["SeriesDetail.SelectAll"]</button>
+            </div>
+        }
+    }
+    else if (Editor == SeriesDetailEditor.AddVolumes)
+    {
+        <AddVolumesForm Volumes="Volumes" IsLocked="IsLocked" OnSubmitted="AddVolumesAsync" OnCancelled="OnEditorClosed" />
+    }
+    else if (Editor == SeriesDetailEditor.EditEdition)
+    {
+        <EditionForm SeriesId="Edition.SeriesId" Edition="Edition" IsLocked="IsLocked" OnSubmitted="OnSubmitted" OnCancelled="OnEditorClosed" />
+    }
+    else if (Editor == SeriesDetailEditor.DeleteEdition)
+    {
+        <DeleteEditionConfirmation Edition="Edition"
+                                   VolumeCount="Volumes.Count"
+                                   IsLocked="IsLocked"
+                                   OnConfirmed="() => OnSubmitted.InvokeAsync([EditionCommands.Delete(Edition)])"
+                                   OnCancelled="OnEditorClosed" />
+    }
+    else if (HasActions)
+    {
+        <div class="edition__actions">
+            <button type="button" class="button" disabled="@IsLocked" @onclick="() => AddVolumesAsync([NextNumber])">@L["SeriesDetail.AddNextVolume", NextNumber]</button>
+            <button type="button" class="button" @onclick="() => OnEditorOpened.InvokeAsync(SeriesDetailEditor.AddVolumes)">@L["SeriesDetail.AddVolumes"]</button>
+            <button type="button" class="button" @onclick="() => OnEditorOpened.InvokeAsync(SeriesDetailEditor.EditEdition)">@L["SeriesDetail.EditEdition"]</button>
+            <button type="button" class="button" @onclick="() => OnEditorOpened.InvokeAsync(SeriesDetailEditor.DeleteEdition)">@L["SeriesDetail.DeleteEdition"]</button>
+        </div>
+    }
+</section>

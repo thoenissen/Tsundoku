@@ -44,6 +44,12 @@
   <data name="Common.Loading" xml:space="preserve">
     <value>Loading…</value>
   </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
   <data name="Common.TryAgain" xml:space="preserve">
     <value>Try again</value>
   </data>
@@ -269,34 +275,34 @@
   <data name="AddSeries.Edition" xml:space="preserve">
     <value>First edition</value>
   </data>
-  <data name="AddSeries.EditionName" xml:space="preserve">
+  <data name="EditionFields.Name" xml:space="preserve">
     <value>Name</value>
   </data>
-  <data name="AddSeries.EditionNameHint" xml:space="preserve">
+  <data name="EditionFields.NameHint" xml:space="preserve">
     <value>For example "German edition"</value>
   </data>
-  <data name="AddSeries.EditionNameInvalid" xml:space="preserve">
+  <data name="EditionFields.NameInvalid" xml:space="preserve">
     <value>Enter a name with at most {0} characters.</value>
   </data>
-  <data name="AddSeries.Language" xml:space="preserve">
+  <data name="EditionFields.Language" xml:space="preserve">
     <value>Language</value>
   </data>
-  <data name="AddSeries.Publisher" xml:space="preserve">
+  <data name="EditionFields.Publisher" xml:space="preserve">
     <value>Publisher (optional)</value>
   </data>
-  <data name="AddSeries.PublisherInvalid" xml:space="preserve">
+  <data name="EditionFields.PublisherInvalid" xml:space="preserve">
     <value>Enter a publisher with at most {0} characters.</value>
   </data>
-  <data name="AddSeries.SpecialEdition" xml:space="preserve">
+  <data name="EditionFields.SpecialEdition" xml:space="preserve">
     <value>Special edition</value>
   </data>
-  <data name="AddSeries.VolumeCount" xml:space="preserve">
+  <data name="EditionFields.VolumeCount" xml:space="preserve">
     <value>Number of volumes</value>
   </data>
-  <data name="AddSeries.VolumeCountHint" xml:space="preserve">
+  <data name="EditionFields.VolumeCountHint" xml:space="preserve">
     <value>Volumes 1 to this number are created. Leave it empty if it is unknown.</value>
   </data>
-  <data name="AddSeries.VolumeCountInvalid" xml:space="preserve">
+  <data name="EditionFields.VolumeCountInvalid" xml:space="preserve">
     <value>Enter a number between 0 and {0}.</value>
   </data>
   <data name="AddSeries.Create" xml:space="preserve">
@@ -334,6 +340,90 @@
   </data>
   <data name="SeriesType.LightNovel" xml:space="preserve">
     <value>Light novel</value>
+  </data>
+  <data name="VolumeStatus.NotOwned" xml:space="preserve">
+    <value>Not owned</value>
+  </data>
+  <data name="VolumeStatus.Wishlist" xml:space="preserve">
+    <value>Wishlist</value>
+  </data>
+  <data name="VolumeStatus.Ordered" xml:space="preserve">
+    <value>Ordered</value>
+  </data>
+  <data name="VolumeStatus.Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="SeriesDetail.OpenAniList" xml:space="preserve">
+    <value>View on AniList</value>
+  </data>
+  <data name="SeriesDetail.NotFound" xml:space="preserve">
+    <value>This series is not part of the collection.</value>
+  </data>
+  <data name="SeriesDetail.BackToCollection" xml:space="preserve">
+    <value>Back to the collection</value>
+  </data>
+  <data name="SeriesDetail.NoEditions" xml:space="preserve">
+    <value>This series has no editions yet.</value>
+  </data>
+  <data name="SeriesDetail.NoVolumes" xml:space="preserve">
+    <value>This edition has no volumes yet.</value>
+  </data>
+  <data name="SeriesDetail.SelectVolumes" xml:space="preserve">
+    <value>Select volumes</value>
+  </data>
+  <data name="SeriesDetail.SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="SeriesDetail.SelectedCount" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="SeriesDetail.SetStatus" xml:space="preserve">
+    <value>Set status</value>
+  </data>
+  <data name="SeriesDetail.AddNextVolume" xml:space="preserve">
+    <value>Add volume {0}</value>
+  </data>
+  <data name="SeriesDetail.AddVolumes" xml:space="preserve">
+    <value>Add several volumes</value>
+  </data>
+  <data name="SeriesDetail.VolumesFrom" xml:space="preserve">
+    <value>From volume</value>
+  </data>
+  <data name="SeriesDetail.VolumesTo" xml:space="preserve">
+    <value>To volume</value>
+  </data>
+  <data name="SeriesDetail.AddVolumesHint" xml:space="preserve">
+    <value>Volumes that already exist are skipped.</value>
+  </data>
+  <data name="SeriesDetail.VolumeRangeInvalid" xml:space="preserve">
+    <value>Enter whole numbers in ascending order, at most {0} volumes at once.</value>
+  </data>
+  <data name="SeriesDetail.VolumesExist" xml:space="preserve">
+    <value>All of these volumes already exist.</value>
+  </data>
+  <data name="SeriesDetail.Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SeriesDetail.AddEdition" xml:space="preserve">
+    <value>Add edition</value>
+  </data>
+  <data name="SeriesDetail.EditEdition" xml:space="preserve">
+    <value>Edit edition</value>
+  </data>
+  <data name="SeriesDetail.DeleteEdition" xml:space="preserve">
+    <value>Delete edition</value>
+  </data>
+  <data name="SeriesDetail.DeleteEditionQuestion" xml:space="preserve">
+    <value>Delete the edition "{0}" with all its volumes ({1})? This cannot be undone.</value>
+  </data>
+  <data name="SeriesDetail.NotSaved" xml:space="preserve">
+    <value>The change could not be saved.</value>
+  </data>
+  <data name="SeriesDetail.Unconfirmed" xml:space="preserve">
+    <value>It is not certain that everything was saved. Try again; nothing will be applied twice.</value>
+  </data>
+  <data name="SeriesDetail.Incomplete" xml:space="preserve">
+    <value>Not everything could be saved, because the entry was deleted in the meantime.</value>
   </data>
   <data name="Collection.Search" xml:space="preserve">
     <value>Search titles</value>

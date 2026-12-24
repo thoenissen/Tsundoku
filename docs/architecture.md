@@ -90,6 +90,8 @@ The server commits every command on its own, so a batch such as a series with it
 - It stores the cover before the command that refers to it. The server rejects a command with an unknown or deleted cover with `CoverNotFound`.
 - It dispatches the same instances again only if the server did not answer. Rejected commands are not recorded and would be rejected again, so after an answer a new attempt creates new commands.
 
+`SeriesDetailPage` keeps unanswered commands in the same way, because the server does not check whether a volume number already exists: new commands would add the volumes twice. Its components only raise events with the commands to send, so the page can block every other change until the unanswered commands are confirmed. In the same place it locks commands for a moment after its controls were replaced, so that a double tap does not trigger a button that has just appeared under the finger. A new state that decides which controls are shown belongs into `GetControls`.
+
 **Path of a pull**
 
 `SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions and volumes changed since the cursor, including deleted ones, from one snapshot. The store takes them over as confirmed entities, keeps the new cursor and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).

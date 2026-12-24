@@ -1,0 +1,45 @@
+@using Tsundoku.Shared.Features.Series
+
+<div class="form__field">
+    <label for="@(IdPrefix)-name">@L["EditionFields.Name"]</label>
+    <input id="@(IdPrefix)-name" type="text" autocomplete="off" required maxlength="@EditionLimits.NameLength" @bind="Input.Name" />
+    <small class="form__hint">@L["EditionFields.NameHint"]</small>
+    @if (ShowErrors && Input.IsNameValid == false)
+    {
+        <p class="form__error" role="alert">@L["EditionFields.NameInvalid", EditionLimits.NameLength]</p>
+    }
+</div>
+<div class="form__field">
+    <label for="@(IdPrefix)-language">@L["EditionFields.Language"]</label>
+    <select id="@(IdPrefix)-language" @bind="Input.Language">
+        @foreach (var language in Enum.GetValues<EditionLanguage>())
+        {
+            <option value="@language">@L[$"EditionLanguage.{language}"]</option>
+        }
+    </select>
+</div>
+<div class="form__field">
+    <label for="@(IdPrefix)-publisher">@L["EditionFields.Publisher"]</label>
+    <input id="@(IdPrefix)-publisher" type="text" autocomplete="off" maxlength="@EditionLimits.PublisherLength" @bind="Input.Publisher" />
+    @if (ShowErrors && Input.IsPublisherValid == false)
+    {
+        <p class="form__error" role="alert">@L["EditionFields.PublisherInvalid", EditionLimits.PublisherLength]</p>
+    }
+</div>
+<label class="form__checkbox">
+    <input id="@(IdPrefix)-special-edition" type="checkbox" @bind="Input.IsSpecialEdition" />
+    <span>@L["EditionFields.SpecialEdition"]</span>
+</label>
+@if (HasVolumeCount)
+{
+    <div class="form__field">
+        <label for="@(IdPrefix)-volume-count">@L["EditionFields.VolumeCount"]</label>
+        @* A field of the type "number" reports a text it cannot read as empty, which would create the edition without volumes. *@
+        <input id="@(IdPrefix)-volume-count" type="text" inputmode="numeric" autocomplete="off" @bind="Input.VolumeCount" />
+        <small class="form__hint">@L["EditionFields.VolumeCountHint"]</small>
+        @if (ShowErrors && Input.IsVolumeCountValid == false)
+        {
+            <p class="form__error" role="alert">@L["EditionFields.VolumeCountInvalid", EditionInput.MaxVolumeCount]</p>
+        }
+    </div>
+}

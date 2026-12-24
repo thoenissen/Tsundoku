@@ -1,0 +1,22 @@
+<form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="form__row">
+        <div class="form__field">
+            <label for="add-volumes-from">@L["SeriesDetail.VolumesFrom"]</label>
+            @* A field of the type "number" reports a text it cannot read as empty, so the text could not be kept. *@
+            <input id="add-volumes-from" type="text" inputmode="numeric" autocomplete="off" @bind="_input.From" />
+        </div>
+        <div class="form__field">
+            <label for="add-volumes-to">@L["SeriesDetail.VolumesTo"]</label>
+            <input id="add-volumes-to" type="text" inputmode="numeric" autocomplete="off" @bind="_input.To" />
+        </div>
+    </div>
+    <small class="form__hint">@L["SeriesDetail.AddVolumesHint"]</small>
+    @if (_error != null)
+    {
+        <p class="form__error" role="alert">@_error</p>
+    }
+    <div class="form__actions">
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["SeriesDetail.Add"]</button>
+    </div>
+</form>

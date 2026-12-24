@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,24 +28,14 @@ public sealed class AddSeriesPageTests : ClientTestContext
     /// </summary>
     private const string SearchPath = "/api/anilist/search";
 
-    /// <summary>
-    /// Path of the change feed
-    /// </summary>
-    private const string ChangesPath = "/api/sync/changes";
-
-    /// <summary>
-    /// Path of the commands
-    /// </summary>
-    private const string CommandsPath = "/api/sync/commands";
-
     #endregion // Constants
 
     #region Fields
 
     /// <summary>
-    /// Collection stored on the server
+    /// Server storing the collection
     /// </summary>
-    private readonly CollectionState _stored = new();
+    private readonly CollectionServerStub _collection;
 
     #endregion // Fields
 
@@ -57,10 +46,10 @@ public sealed class AddSeriesPageTests : ClientTestContext
     /// </summary>
     public AddSeriesPageTests()
     {
+        _collection = new CollectionServerStub(Server);
+
         StubSearch(AddSeriesTestData.CreateMedia());
         StubCover(HttpStatusCode.Created);
-        StubCommands(_ => null);
-        StubChanges();
     }
 
     #endregion // Constructor
@@ -78,10 +67,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
     /// <summary>
     /// Commands of every request that sent some
     /// </summary>
-    private IReadOnlyList<IReadOnlyList<SyncCommand>> SentCommands => Server.Requests
-                                                                            .Where(request => request.Path == CommandsPath)
-                                                                            .Select(request => ReadCommands(request.Body))
-                                                                            .ToList();
+    private IReadOnlyList<IReadOnlyList<SyncCommand>> SentCommands => _collection.SentCommands;
 
     #endregion // Properties
 
@@ -347,7 +333,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
     {
         var series = AddStoredSeries();
 
-        StubCommands(RejectSeries(SyncCommandError.DuplicateAniListMediaId));
+        _collection.StubCommands(RejectSeries(SyncCommandError.DuplicateAniListMediaId));
 
         var cut = RenderForm();
 
@@ -363,8 +349,8 @@ public sealed class AddSeriesPageTests : ClientTestContext
     [Fact]
     public void SeriesAddedByOtherUserIsReportedWithoutPull()
     {
-        StubCommands(RejectSeries(SyncCommandError.DuplicateAniListMediaId));
-        Server.Fail(HttpMethod.Get, ChangesPath);
+        _collection.StubCommands(RejectSeries(SyncCommandError.DuplicateAniListMediaId));
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
 
         var cut = RenderForm();
 
@@ -381,15 +367,8 @@ public sealed class AddSeriesPageTests : ClientTestContext
     [Fact]
     public void UnansweredCreationIsRepeatedWithSameCommands()
     {
-        Server.Respond(HttpMethod.Post,
-                       CommandsPath,
-                       _ =>
-                       {
-                           Apply(ReadCommands(Server.Requests[^1].Body));
-
-                           throw new HttpRequestException("The answer is lost.");
-                       });
-        Server.Fail(HttpMethod.Get, ChangesPath);
+        _collection.LoseAnswers();
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
 
         var cut = RenderForm();
 
@@ -402,8 +381,8 @@ public sealed class AddSeriesPageTests : ClientTestContext
         Assert.Equal("Try again", cut.Find("button[type=submit]").TextContent);
         Assert.Empty(Navigation.History);
 
-        StubCommands(_ => null);
-        StubChanges();
+        _collection.StubCommands(_ => null);
+        _collection.StubChanges();
 
         cut.Find("form").Submit();
 
@@ -421,7 +400,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
     [Fact]
     public void RejectedCreationStartsAnew()
     {
-        StubCommands(RejectSeries(SyncCommandError.CoverNotFound));
+        _collection.StubCommands(RejectSeries(SyncCommandError.CoverNotFound));
 
         var cut = RenderForm();
 
@@ -432,7 +411,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
         Assert.Equal("Edition", cut.Find("#add-series-name").GetAttribute("value"));
         Assert.Equal("Create series", cut.Find("button[type=submit]").TextContent);
 
-        StubCommands(_ => null);
+        _collection.StubCommands(_ => null);
 
         cut.Find("#add-series-name").Change("Changed");
         cut.Find("form").Submit();
@@ -452,9 +431,9 @@ public sealed class AddSeriesPageTests : ClientTestContext
     [Fact]
     public void PartlyCreatedSeriesIsLinked()
     {
-        StubCommands(command => command is CreateVolumeCommand
-                                    ? SyncCommandError.Deleted
-                                    : null);
+        _collection.StubCommands(command => command is CreateVolumeCommand
+                                                ? SyncCommandError.Deleted
+                                                : null);
 
         var cut = RenderForm();
 
@@ -478,23 +457,13 @@ public sealed class AddSeriesPageTests : ClientTestContext
     [Fact]
     public void SeriesDeletedInMeantimeIsNotOpened()
     {
-        Server.Respond(HttpMethod.Post,
-                       CommandsPath,
-                       _ =>
-                       {
-                           var commands = ReadCommands(Server.Requests[^1].Body);
-
-                           Apply(commands);
-                           Apply([
-                                     new DeleteSeriesCommand
-                                     {
-                                         EntityId = commands[0].EntityId,
-                                         BaseVersion = 1
-                                     }
-                                 ]);
-
-                           throw new HttpRequestException("The answer is lost.");
-                       });
+        _collection.LoseAnswers(commands => _collection.Apply([
+                                                                  new DeleteSeriesCommand
+                                                                  {
+                                                                      EntityId = commands[0].EntityId,
+                                                                      BaseVersion = 1
+                                                                  }
+                                                              ]));
 
         var cut = RenderForm();
 
@@ -502,7 +471,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
 
         AssertProblem(cut, "It is not certain that everything was saved. Try again; nothing will be created twice.");
 
-        StubCommands(_ => null);
+        _collection.StubCommands(_ => null);
 
         cut.Find("form").Submit();
 
@@ -542,7 +511,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
     public void SkippingCoverAppliesToOneAttempt()
     {
         StubCover(HttpStatusCode.BadGateway);
-        StubCommands(RejectSeries(SyncCommandError.Invalid));
+        _collection.StubCommands(RejectSeries(SyncCommandError.Invalid));
 
         var cut = RenderForm();
 
@@ -553,7 +522,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
         AssertProblem(cut, "The series could not be created. It is not part of the collection.");
 
         StubCover(HttpStatusCode.Created);
-        StubCommands(_ => null);
+        _collection.StubCommands(_ => null);
 
         cut.Find("form").Submit();
 
@@ -660,7 +629,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
     {
         var answer = new TaskCompletionSource<HttpResponseMessage>();
 
-        Server.RespondAsync(HttpMethod.Post, CommandsPath, _ => answer.Task);
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
 
         var cut = RenderForm();
 
@@ -674,22 +643,12 @@ public sealed class AddSeriesPageTests : ClientTestContext
 
         await DisposeComponentsAsync();
 
-        answer.SetResult(CreateResponse(SentCommands[0], _ => null));
+        answer.SetResult(_collection.CreateResponse(SentCommands[0], _ => null));
 
         await creation;
 
         Assert.NotNull(Services.GetRequiredService<CollectionStore>().FindSeries(SentCommands[0][0].EntityId));
         Assert.Empty(Navigation.History);
-    }
-
-    /// <summary>
-    /// Reads the commands of a request
-    /// </summary>
-    /// <param name="body">Body of the request</param>
-    /// <returns>The commands</returns>
-    private static IReadOnlyList<SyncCommand> ReadCommands(string? body)
-    {
-        return JsonSerializer.Deserialize<SyncCommandsRequest>(body ?? string.Empty, JsonSerializerOptions.Web)?.Commands ?? [];
     }
 
     /// <summary>
@@ -798,7 +757,7 @@ public sealed class AddSeriesPageTests : ClientTestContext
     {
         var series = SyncTestData.CreateSeries(AddSeriesTestData.AniListMediaId);
 
-        _stored.Series.Add(series.Id, series);
+        _collection.Store(series);
 
         return series;
     }
@@ -821,82 +780,6 @@ public sealed class AddSeriesPageTests : ClientTestContext
         Server.RespondToPrefix(HttpMethod.Put,
                                $"{AddSeriesTestData.CoverPath}/",
                                _ => new HttpResponseMessage(statusCode ?? throw new HttpRequestException("The server cannot be reached.")));
-    }
-
-    /// <summary>
-    /// Lets the server execute commands
-    /// </summary>
-    /// <param name="reject">Returns the reason of rejecting a command, or <see langword="null"/> to apply it</param>
-    private void StubCommands(Func<SyncCommand, SyncCommandError?> reject)
-    {
-        Server.Respond(HttpMethod.Post, CommandsPath, _ => CreateResponse(ReadCommands(Server.Requests[^1].Body), reject));
-    }
-
-    /// <summary>
-    /// Lets the change feed return the collection stored on the server
-    /// </summary>
-    private void StubChanges()
-    {
-        Server.Respond(HttpMethod.Get,
-                       ChangesPath,
-                       _ => new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = JsonContent.Create(SyncTestData.CreateChanges(1, [.. _stored.Series.Values, .. _stored.Editions.Values, .. _stored.Volumes.Values]))
-                            });
-    }
-
-    /// <summary>
-    /// Executes commands on the server and creates the answer; commands applied before are reported as duplicates
-    /// </summary>
-    /// <param name="commands">Commands</param>
-    /// <param name="reject">Returns the reason of rejecting a command, or <see langword="null"/> to apply it</param>
-    /// <returns>The answer</returns>
-    private HttpResponseMessage CreateResponse(IReadOnlyList<SyncCommand> commands, Func<SyncCommand, SyncCommandError?> reject)
-    {
-        var results = new List<SyncCommandResult>();
-
-        foreach (var command in commands)
-        {
-            var isDuplicate = _stored.Series.ContainsKey(command.EntityId) || _stored.Editions.ContainsKey(command.EntityId) || _stored.Volumes.ContainsKey(command.EntityId);
-            var error = isDuplicate ? null : reject(command);
-
-            if (isDuplicate == false && error == null)
-            {
-                Apply([command]);
-            }
-
-            results.Add(new SyncCommandResult
-                        {
-                            CommandId = command.CommandId,
-                            Status = (isDuplicate, error) switch
-                                     {
-                                         (true, _) => SyncCommandStatus.Duplicate,
-                                         (_, null) => SyncCommandStatus.Applied,
-                                         _ => SyncCommandStatus.Rejected
-                                     },
-                            Error = error
-                        });
-        }
-
-        return new HttpResponseMessage(HttpStatusCode.OK)
-               {
-                   Content = JsonContent.Create(new SyncCommandsResponse
-                                                {
-                                                    Results = results
-                                                })
-               };
-    }
-
-    /// <summary>
-    /// Changes the collection stored on the server
-    /// </summary>
-    /// <param name="commands">Commands</param>
-    private void Apply(IReadOnlyList<SyncCommand> commands)
-    {
-        foreach (var command in commands)
-        {
-            CommandProjection.Apply(_stored, command, DateTimeOffset.UnixEpoch);
-        }
     }
 
     #endregion // Methods

@@ -7,6 +7,7 @@ using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Setup;
+using Tsundoku.Shared.Features.Volumes;
 using Tsundoku.Shared.Localization;
 
 namespace Tsundoku.Client.Tests.Localization;
@@ -95,6 +96,20 @@ public sealed partial class SharedResourcesTests
         var english = LoadTexts(CultureInfo.InvariantCulture);
         var missing = Enum.GetValues<EditionLanguage>()
                           .Select(language => $"EditionLanguage.{language}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every status of a volume has a text, which is resolved by the name of the status
+    /// </summary>
+    [Fact]
+    public void EveryVolumeStatusHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<VolumeStatus>()
+                          .Select(status => $"VolumeStatus.{status}")
                           .Where(key => english.ContainsKey(key) == false);
 
         Assert.Empty(missing);

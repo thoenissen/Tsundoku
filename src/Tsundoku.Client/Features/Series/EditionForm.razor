@@ -1,0 +1,7 @@
+<form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <EditionFields Input="_input" IdPrefix="edition-form" ShowErrors="_isValidated" HasVolumeCount="@(_edition == null)" />
+    <div class="form__actions">
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["Common.Save"]</button>
+    </div>
+</form>
