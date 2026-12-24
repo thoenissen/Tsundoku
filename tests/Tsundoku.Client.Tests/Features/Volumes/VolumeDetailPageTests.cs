@@ -67,6 +67,11 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
 
     /// <summary>
+    /// Time after which a test fails if an expected request was not sent
+    /// </summary>
+    private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
     /// Start of a JPEG file, which is no valid UTF-8
     /// </summary>
     private static readonly byte[] _image = [0xFF, 0xD8, 0x80, 0x00, 0x41];
@@ -499,6 +504,11 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         Assert.Equal([HttpMethod.Put, HttpMethod.Post], Server.Requests.Where(request => request.Method != HttpMethod.Get).Select(request => request.Method));
         Assert.Equal($"api/covers/{command.CoverImageId}", cut.Find("img").GetAttribute("src"));
         AssertNoProblem(cut);
+
+        // The button has just appeared, so it is locked like every other replaced control.
+        Assert.True(FindButton(cut, "Remove cover").HasAttribute("disabled"));
+
+        await WaitForUnlockAsync(cut);
     }
 
     /// <summary>
@@ -590,7 +600,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         var cut = await RenderPageAsync();
         var upload = StartUpload(cut);
 
-        await uploadRequested;
+        await WaitForRequestAsync(uploadRequested);
 
         var address = Navigation.Uri;
 
@@ -620,13 +630,13 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         var cut = await RenderPageAsync();
         var upload = StartUpload(cut);
 
-        await uploadRequested;
+        await WaitForRequestAsync(uploadRequested);
 
         await EditOtherVolumeAsync(cut);
 
         uploadAnswer.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
 
-        await commandRequested;
+        await WaitForRequestAsync(commandRequested);
         await FlushAsync(cut);
 
         AssertOtherVolumeIsEdited(cut);
@@ -662,7 +672,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
 
         var upload = StartUpload(cut);
 
-        await uploadRequested;
+        await WaitForRequestAsync(uploadRequested);
 
         await EditOtherVolumeAsync(cut);
 
@@ -688,7 +698,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
 
         cut.WaitForAssertion(() => Assert.True(cut.Find("fieldset").HasAttribute("disabled")));
 
-        await uploadRequested;
+        await WaitForRequestAsync(uploadRequested);
 
         await FindButton(cut, "Received").ClickAsync();
 
@@ -868,6 +878,60 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// If a deletion did not reach the server, the volume still exists, so the page stays until the repeated deletion succeeds
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOfStoredVolumeIsRepeated()
+    {
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+        var address = Navigation.Uri;
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.Single(cut.FindAll(".media-summary"));
+        Assert.Equal(address, Navigation.Uri);
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.IsType<DeleteVolumeCommand>(Assert.Single(_collection.SentCommands[0]));
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Null(Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id));
+        Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// If the server rejects a deletion, the volume still exists, so the page stays and reports it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedDeletionIsReported()
+    {
+        _collection.StubCommands(_ => SyncCommandError.Invalid);
+
+        var cut = await RenderPageAsync();
+        var address = Navigation.Uri;
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        GetSentCommand<DeleteVolumeCommand>();
+        AssertProblem(cut, NotSavedText);
+        Assert.Single(cut.FindAll(".media-summary"));
+        AssertEnabled(cut);
+        Assert.Equal(address, Navigation.Uri);
+    }
+
+    /// <summary>
     /// The page can appear under the finger that tapped a volume, so a double tap must not change its status
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -975,6 +1039,44 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The end of a request for another volume does not allow changes while the request for the volume shown by now is still running
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EndOfRequestForOtherVolumeKeepsChangesBlocked()
+    {
+        var (commandRequested, commandAnswer) = DelayCommands();
+        var (uploadRequested, uploadAnswer) = DelayUpload();
+
+        var cut = await RenderPageAsync();
+        var click = FindButton(cut, "Received").ClickAsync();
+
+        await WaitForRequestAsync(commandRequested);
+
+        ShowVolume(cut, _other);
+        AssertEnabled(cut);
+
+        // Commands wait for earlier ones, but an upload does not, so it is still running when the command is answered.
+        var upload = StartUpload(cut);
+
+        await WaitForRequestAsync(uploadRequested);
+
+        commandAnswer.SetResult(_collection.CreateResponse(_collection.SentCommands[0], _ => null));
+
+        await click;
+        await FlushAsync(cut);
+
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        uploadAnswer.SetResult(new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge));
+
+        await upload;
+
+        AssertProblem(cut, CoverRefusedText);
+        AssertEnabled(cut);
+    }
+
+    /// <summary>
     /// Formats a date the way the page shows it
     /// </summary>
     /// <param name="date">Date</param>
@@ -1079,6 +1181,16 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     {
         // The method of the test library blocks until the page has handled the event completely.
         return Task.Run(() => ChooseCover(cut), Xunit.TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Waits until the server has received a request, and fails instead of waiting forever if it is not sent
+    /// </summary>
+    /// <param name="requested">Task that ends when the server has received the request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static Task WaitForRequestAsync(Task requested)
+    {
+        return requested.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
     }
 
     /// <summary>
