@@ -17,4 +17,4 @@ _None yet._
 _None yet._
 
 ## Next step
-Planner writes `01-planner.md`.
+Wait for the maintainer's answer to the open question of `01-planner.md` (wording of the two header values). Answer A: spawn the plan reviewer on `01-planner.md`; otherwise the planner revises first.
