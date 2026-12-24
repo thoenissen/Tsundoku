@@ -20,8 +20,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- Show the volume count and publication status of a series in the header of `/series/{id}` (`01-planner.md`, #83): undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answer to Q1 of `01-planner.md` (#78): how a user takes a cover from AniList for an existing series (A one tap from the linked medium, B search in the form, C upload only). Then the planner folds it into `02-planner.md`, and the plan reviewer follows.
