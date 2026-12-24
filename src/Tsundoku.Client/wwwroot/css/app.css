@@ -436,6 +436,7 @@ code {
 
 /* Series with its editions */
 .series-title,
+.series-header,
 .edition {
     overflow-wrap: anywhere;
 }
