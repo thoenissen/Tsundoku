@@ -25,4 +25,4 @@ Verdict: running
 
 ## Next step
 
-The implementer implements `02-planner.md` and writes `04-implementer.md`, then a fresh reviewer writes `05-reviewer.md`.
+The implementation is done (`04-implementer.md`). A fresh reviewer writes `05-reviewer.md`.
