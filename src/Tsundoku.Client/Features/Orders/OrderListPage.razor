@@ -53,7 +53,7 @@ else
                         <span class="media-summary__text">
                             <span class="media-summary__title">@entry.Order.Shop</span>
                             <span class="media-summary__detail">@ValueText.FormatDate(entry.Order.OrderDate)</span>
-                            <span class="media-summary__detail">@L["Orders.Total", GetTotal(entry)]</span>
+                            <span class="media-summary__detail">@L["Orders.Total", OrderText.FormatTotal(entry, L)]</span>
                             <span class="media-summary__detail">@L["Orders.Delivered", entry.DeliveredCount, entry.ItemCount]</span>
                             @if (entry.CancelledCount > 0)
                             {

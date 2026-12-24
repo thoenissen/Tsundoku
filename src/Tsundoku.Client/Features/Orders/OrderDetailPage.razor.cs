@@ -86,14 +86,13 @@ public partial class OrderDetailPage
         var state = entry.IsCompleted
                         ? OrderState.Completed
                         : OrderState.Open;
-        var total = ValueText.FormatPrice(entry.TotalPrice);
         var delivered = L["Orders.Delivered", entry.DeliveredCount, entry.ItemCount].Value;
 
         return [
                    (L["OrderFields.OrderDate"], ValueText.FormatDate(entry.Order.OrderDate)),
                    (L["OrderFields.OrderNumber"], ValueText.GetTextOrPlaceholder(entry.Order.OrderNumber)),
                    (L["Orders.State"], L[$"OrderState.{state}"]),
-                   (L["OrderFields.Total"], entry.HasMissingPrice ? L["Orders.IncompleteTotal", total] : total),
+                   (L["OrderFields.Total"], OrderText.FormatTotal(entry, L)),
                    (L["OrderFields.Items"], entry.CancelledCount > 0 ? $"{delivered}, {L["Orders.Cancelled", entry.CancelledCount]}" : delivered)
                ];
     }

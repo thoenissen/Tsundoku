@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Components;
 
-using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Sync;
 
 namespace Tsundoku.Client.Features.Orders;
@@ -42,20 +41,6 @@ public partial class OrderListPage : IDisposable
     #endregion // Properties
 
     #region Methods
-
-    /// <summary>
-    /// Gets the total price of an order
-    /// </summary>
-    /// <param name="entry">Entry of the order</param>
-    /// <returns>The formatted price, which is marked if the price of an item is missing</returns>
-    private string GetTotal(OrderOverviewEntry entry)
-    {
-        var price = ValueText.FormatPrice(entry.TotalPrice);
-
-        return entry.HasMissingPrice
-                   ? L["Orders.IncompleteTotal", price]
-                   : price;
-    }
 
     /// <summary>
     /// Loads the application again, which repeats the failed load of the collection
