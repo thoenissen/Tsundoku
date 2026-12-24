@@ -29,4 +29,4 @@ Verdict: running
 - After a failed validation, the first tap on "Save" can do nothing, because the removed error text moves the button (`07-reviewer.md`, #25; also on `main`): undecided.
 
 ## Next step
-First repair round: a fresh implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+The review passed (`09-reviewer.md`). Waits for the maintainer's decision on the three follow-up candidates; then the approved issues are created, this directory is deleted, and the pull request is opened.
