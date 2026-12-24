@@ -11,7 +11,7 @@ public enum CoverUploadStatus
     Stored,
 
     /// <summary>
-    /// The file cannot be used as cover, for example because it is too large or no image of an allowed type
+    /// The file cannot be used as cover, for example because it is no image of an allowed type or too large to be scaled down
     /// </summary>
     Refused,
 
