@@ -130,6 +130,20 @@ public sealed partial class SharedResourcesTests
     }
 
     /// <summary>
+    /// Every publication status of a series has a text, which is resolved by the name of the status
+    /// </summary>
+    [Fact]
+    public void EveryPublicationStatusHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<PublicationStatus>()
+                          .Select(status => $"PublicationStatus.{status}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
     /// Every supported culture has a name in the language selection
     /// </summary>
     [Fact]

@@ -15,6 +15,7 @@ namespace Tsundoku.Shared.Features.Sync;
 [JsonDerivedType(typeof(CreateSeriesCommand), "CreateSeries")]
 [JsonDerivedType(typeof(UpdateSeriesCommand), "UpdateSeries")]
 [JsonDerivedType(typeof(DeleteSeriesCommand), "DeleteSeries")]
+[JsonDerivedType(typeof(SetSeriesCoverCommand), "SetSeriesCover")]
 [JsonDerivedType(typeof(CreateEditionCommand), "CreateEdition")]
 [JsonDerivedType(typeof(UpdateEditionCommand), "UpdateEdition")]
 [JsonDerivedType(typeof(DeleteEditionCommand), "DeleteEdition")]

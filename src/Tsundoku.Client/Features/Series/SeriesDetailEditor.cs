@@ -28,5 +28,20 @@ public enum SeriesDetailEditor
     /// <summary>
     /// Asks for confirmation before an edition is deleted
     /// </summary>
-    DeleteEdition
+    DeleteEdition,
+
+    /// <summary>
+    /// Changes the values of the series
+    /// </summary>
+    EditSeries,
+
+    /// <summary>
+    /// Assigns, replaces or removes the cover of the series
+    /// </summary>
+    EditCover,
+
+    /// <summary>
+    /// Asks for confirmation before the series is deleted
+    /// </summary>
+    DeleteSeries
 }

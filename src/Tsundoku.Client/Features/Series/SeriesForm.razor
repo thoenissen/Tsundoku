@@ -1,0 +1,60 @@
+@using Tsundoku.Shared.Features.Series
+
+<form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="form__field">
+        <label for="series-form-type">@L["SeriesFields.Type"]</label>
+        <select id="series-form-type" @bind="_input.Type">
+            @foreach (var type in Enum.GetValues<SeriesType>())
+            {
+                <option value="@type">@L[$"SeriesType.{type}"]</option>
+            }
+        </select>
+    </div>
+    <div class="form__field">
+        <label for="series-form-title-romaji">@L["SeriesFields.TitleRomaji"]</label>
+        <input id="series-form-title-romaji" type="text" autocomplete="off" required maxlength="@SeriesLimits.TitleLength" @bind="_input.TitleRomaji" />
+        @if (_isValidated && _input.IsTitleRomajiValid == false)
+        {
+            <p class="form__error" role="alert">@L["SeriesFields.TitleRomajiInvalid", SeriesLimits.TitleLength]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="series-form-title-english">@L["SeriesFields.TitleEnglish"]</label>
+        <input id="series-form-title-english" type="text" autocomplete="off" maxlength="@SeriesLimits.TitleLength" @bind="_input.TitleEnglish" />
+        @if (_isValidated && _input.IsTitleEnglishValid == false)
+        {
+            <p class="form__error" role="alert">@L["SeriesFields.TitleTooLong", SeriesLimits.TitleLength]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="series-form-title-native">@L["SeriesFields.TitleNative"]</label>
+        <input id="series-form-title-native" type="text" autocomplete="off" maxlength="@SeriesLimits.TitleLength" @bind="_input.TitleNative" />
+        @if (_isValidated && _input.IsTitleNativeValid == false)
+        {
+            <p class="form__error" role="alert">@L["SeriesFields.TitleTooLong", SeriesLimits.TitleLength]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="series-form-volume-count">@L["SeriesFields.VolumeCount"]</label>
+        @* A field of the type "number" reports a text it cannot read as empty, which would remove the number. *@
+        <input id="series-form-volume-count" type="text" inputmode="numeric" autocomplete="off" @bind="_input.VolumeCount" />
+        @if (_isValidated && _input.IsVolumeCountValid == false)
+        {
+            <p class="form__error" role="alert">@L["SeriesFields.VolumeCountInvalid"]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="series-form-publication-status">@L["SeriesFields.PublicationStatus"]</label>
+        <select id="series-form-publication-status" @bind="_input.PublicationStatus">
+            <option value="">@L["SeriesFields.PublicationStatusUnknown"]</option>
+            @foreach (var status in Enum.GetValues<PublicationStatus>())
+            {
+                <option value="@status">@L[$"PublicationStatus.{status}"]</option>
+            }
+        </select>
+    </div>
+    <div class="form__actions">
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["Common.Save"]</button>
+    </div>
+</form>

@@ -1,0 +1,23 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Tsundoku.Shared.Features.Covers
+
+<div class="form">
+    <div class="edition__actions">
+        <label class="button file-button">
+            <span>@(HasCover ? L["VolumeDetail.ReplaceCover"] : L["VolumeDetail.UploadCover"])</span>
+            <InputFile id="series-detail-cover" class="visually-hidden" accept="image/jpeg,image/png,image/webp" aria-describedby="series-detail-cover-hint" OnChange="OnFileChosen" />
+        </label>
+        <button type="button" class="button" disabled="@(IsLocked || Connectivity.IsOnline == false)" @onclick="OnAniListSelected">@L["SeriesDetail.UseAniListCover"]</button>
+        @if (HasCover)
+        {
+            <button type="button" class="button" disabled="@IsLocked" @onclick="OnRemoved">@L["VolumeDetail.RemoveCover"]</button>
+        }
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+    </div>
+    <small id="series-detail-cover-hint" class="form__hint">@L["VolumeDetail.CoverHint", CoverLimits.MaxImageMegabytes]</small>
+    @* The notice is below the buttons, so that no button moves when it appears or disappears. *@
+    @if (Connectivity.IsOnline == false)
+    {
+        <p class="callout" role="status">@L["Common.OnlineOnly"]</p>
+    }
+</div>

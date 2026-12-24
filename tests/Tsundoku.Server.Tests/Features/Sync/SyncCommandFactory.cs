@@ -61,6 +61,23 @@ public static class SyncCommandFactory
     }
 
     /// <summary>
+    /// Creates a command that assigns, replaces or removes the cover of a series
+    /// </summary>
+    /// <param name="seriesId">Identifier of the series</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <param name="coverImageId">Identifier of the cover image, or <see langword="null"/> to remove the cover</param>
+    /// <returns>The command</returns>
+    public static SetSeriesCoverCommand SetSeriesCover(Guid seriesId, long baseVersion, Guid? coverImageId)
+    {
+        return new SetSeriesCoverCommand
+               {
+                   EntityId = seriesId,
+                   BaseVersion = baseVersion,
+                   CoverImageId = coverImageId
+               };
+    }
+
+    /// <summary>
     /// Creates a command that creates an edition
     /// </summary>
     /// <param name="seriesId">Identifier of the series</param>

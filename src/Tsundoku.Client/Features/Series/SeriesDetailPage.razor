@@ -24,31 +24,72 @@
 else if (Series == null)
 {
     <h1>@L["Pages.Series"]</h1>
-    <p>@L["SeriesDetail.NotFound"]</p>
-    <a class="button button--primary" href="series">@L["SeriesDetail.BackToCollection"]</a>
+
+    @* A deletion hides the series before the server has answered. *@
+    if (IsBusy)
+    {
+        <LoadingIndicator />
+    }
+    else
+    {
+        <p>@L["SeriesDetail.NotFound"]</p>
+        <a class="button button--primary" href="series">@L["SeriesDetail.BackToCollection"]</a>
+    }
 }
 else
 {
     <h1 class="series-title">@Series.TitleRomaji</h1>
 
     <fieldset class="fieldset" disabled="@(CanSubmit == false)">
-        <section class="card media-summary">
-            @if (Series.CoverImageId == null)
-            {
-                <span class="media-summary__cover"></span>
-            }
-            else
-            {
-                <img class="media-summary__cover" src="api/covers/@Series.CoverImageId" alt="" width="64" height="96" />
-            }
-            <div class="media-summary__text">
-                @foreach (var title in OtherTitles)
+        <section class="card series-header">
+            <div class="media-summary">
+                @if (Series.CoverImageId == null)
                 {
-                    <span class="media-summary__detail">@title</span>
+                    <span class="media-summary__cover"></span>
                 }
-                <span class="media-summary__detail">@L[$"SeriesType.{Series.Type}"]</span>
-                <a href="https://anilist.co/manga/@Series.AniListMediaId" target="_blank" rel="noopener noreferrer">@L["SeriesDetail.OpenAniList"]</a>
+                else
+                {
+                    <img class="media-summary__cover" src="api/covers/@Series.CoverImageId" alt="" width="64" height="96" />
+                }
+                <div class="media-summary__text">
+                    @foreach (var title in OtherTitles)
+                    {
+                        <span class="media-summary__detail">@title</span>
+                    }
+                    <span class="media-summary__detail">@L[$"SeriesType.{Series.Type}"]</span>
+                    <a href="https://anilist.co/manga/@Series.AniListMediaId" target="_blank" rel="noopener noreferrer">@L["SeriesDetail.OpenAniList"]</a>
+                </div>
             </div>
+            @if (GetOpenEditor() == SeriesDetailEditor.EditSeries)
+            {
+                <SeriesForm Series="Series" IsLocked="IsLocked" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
+            }
+            else if (GetOpenEditor() == SeriesDetailEditor.EditCover)
+            {
+                <SeriesCoverForm HasCover="Series.CoverImageId != null"
+                                 IsLocked="IsLocked"
+                                 OnFileChosen="UploadCoverAsync"
+                                 OnAniListSelected="UseAniListCoverAsync"
+                                 OnRemoved="() => SubmitAsync([SeriesCommands.SetCover(Series, null)])"
+                                 OnCancelled="CloseEditor" />
+            }
+            else if (GetOpenEditor() == SeriesDetailEditor.DeleteSeries)
+            {
+                <DeleteSeriesConfirmation Series="Series"
+                                          EditionCount="Editions.Count"
+                                          VolumeCount="Volumes.Count"
+                                          IsLocked="IsLocked"
+                                          OnConfirmed="() => SubmitAsync([SeriesCommands.Delete(Series)])"
+                                          OnCancelled="CloseEditor" />
+            }
+            else if (HasActions())
+            {
+                <div class="edition__actions">
+                    <button type="button" class="button" @onclick="() => OpenEditor(SeriesDetailEditor.EditSeries, null)">@L["SeriesDetail.EditSeries"]</button>
+                    <button type="button" class="button" @onclick="() => OpenEditor(SeriesDetailEditor.EditCover, null)">@L["SeriesDetail.ChangeCover"]</button>
+                    <button type="button" class="button" @onclick="() => OpenEditor(SeriesDetailEditor.DeleteSeries, null)">@L["SeriesDetail.DeleteSeries"]</button>
+                </div>
+            }
         </section>
 
         @if (Editions.Count == 0)

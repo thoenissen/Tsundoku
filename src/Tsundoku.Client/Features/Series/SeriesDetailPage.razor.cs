@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 
+using Tsundoku.Client.Features.AniList;
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Shared.Features.Covers;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -8,7 +12,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Series;
 
 /// <summary>
-/// Shows the editions of a series with their volumes and changes them
+/// Shows a series and its editions with their volumes, changes them and deletes the series
 /// </summary>
 /// <remarks>
 /// The components of the page only raise events. The page sends all commands, so that it never sends new ones while others are unanswered.
@@ -53,6 +57,18 @@ public partial class SeriesDetailPage
     public Guid Id { get; set; }
 
     /// <summary>
+    /// Client storing uploaded covers
+    /// </summary>
+    [Inject]
+    public required CoverClient CoverClient { get; set; }
+
+    /// <summary>
+    /// Client storing covers from AniList
+    /// </summary>
+    [Inject]
+    public required AniListSearchClient AniListClient { get; set; }
+
+    /// <summary>
     /// Series, or <see langword="null"/> if it is not part of the collection
     /// </summary>
     private SeriesDto? Series => Store.FindSeries(Id);
@@ -87,6 +103,10 @@ public partial class SeriesDetailPage
                                        SeriesDetailProblem.NotSaved => L["SeriesDetail.NotSaved"].Value,
                                        SeriesDetailProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
                                        SeriesDetailProblem.Incomplete => L["SeriesDetail.Incomplete"].Value,
+                                       SeriesDetailProblem.CoverRefused => L["VolumeDetail.CoverRefused", CoverLimits.MaxImageMegabytes].Value,
+                                       SeriesDetailProblem.CoverNotUploaded => L["VolumeDetail.CoverNotUploaded"].Value,
+                                       SeriesDetailProblem.CoverUnavailable => L["SeriesDetail.CoverUnavailable"].Value,
+                                       SeriesDetailProblem.CoverNotLoaded => L["SeriesDetail.CoverNotLoaded"].Value,
                                        _ => null
                                    };
 
@@ -202,6 +222,101 @@ public partial class SeriesDetailPage
                                           .ToList());
     }
 
+    /// <summary>
+    /// Uploads the chosen file and assigns it to the series shown at this moment, even if the user leaves the page in the meantime
+    /// </summary>
+    /// <param name="arguments">Chosen files</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task UploadCoverAsync(InputFileChangeEventArgs arguments)
+    {
+        // Cancelling the file chooser also raises the event, but without a file.
+        if (arguments.FileCount == 0 || Series is not { } series)
+        {
+            return;
+        }
+
+        var file = arguments.File;
+        var coverImageId = Guid.CreateVersion7();
+        var status = CoverUploadStatus.Failed;
+
+        await PrepareAndSubmitAsync(async () =>
+                                    {
+                                        status = await CoverClient.UploadAsync(coverImageId, file);
+
+                                        return status == CoverUploadStatus.Stored
+                                                   ? [SeriesCommands.SetCover(series, coverImageId)]
+                                                   : null;
+                                    },
+                                    () => _problem = status == CoverUploadStatus.Refused
+                                                         ? SeriesDetailProblem.CoverRefused
+                                                         : SeriesDetailProblem.CoverNotUploaded);
+    }
+
+    /// <summary>
+    /// Assigns the cover AniList currently has to the series shown at this moment, even if the user leaves the page in the meantime
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task UseAniListCoverAsync()
+    {
+        // A second tap can arrive before the button is rendered as disabled, and the preparation does not regard the lock.
+        if (IsLocked || Series is not { } series)
+        {
+            return;
+        }
+
+        var coverImageId = Guid.CreateVersion7();
+        var status = CoverStoreStatus.Failed;
+
+        await PrepareAndSubmitAsync(async () =>
+                                    {
+                                        status = await AniListClient.StoreCoverOfMediaAsync(series.AniListMediaId, coverImageId);
+
+                                        return status == CoverStoreStatus.Stored
+                                                   ? [SeriesCommands.SetCover(series, coverImageId)]
+                                                   : null;
+                                    },
+                                    () => _problem = status == CoverStoreStatus.Unavailable
+                                                         ? SeriesDetailProblem.CoverUnavailable
+                                                         : SeriesDetailProblem.CoverNotLoaded);
+    }
+
+    /// <summary>
+    /// Opens the collection if the series was deleted, also if the answer was lost but the collection already shows the deletion
+    /// </summary>
+    /// <param name="commands">Commands of the change</param>
+    /// <returns><see langword="true"/> if the collection was opened, so there is nothing more to show</returns>
+    private bool LeaveAfterDeletion(IReadOnlyList<SyncCommand> commands)
+    {
+        if (Series != null
+            || commands.OfType<DeleteSeriesCommand>().Any() == false)
+        {
+            return false;
+        }
+
+        Navigation.NavigateTo("series");
+
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the answer of the server
+    /// </summary>
+    /// <param name="results">Results of the commands</param>
+    private void ShowResults(IReadOnlyList<SyncCommandResult> results)
+    {
+        CloseEditor();
+        EndSelection();
+
+        if (results.Any(result => result.Error == SyncCommandError.CoverNotFound))
+        {
+            _problem = SeriesDetailProblem.NotSaved;
+        }
+        else if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+        {
+            _problem = SeriesDetailProblem.Incomplete;
+        }
+    }
+
     #endregion // Methods
 
     #region ComponentBase
@@ -226,7 +341,7 @@ public partial class SeriesDetailPage
     /// </remarks>
     protected override object GetControls()
     {
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, _isSelecting, _problem);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, Series?.CoverImageId != null, _isSelecting, _problem);
     }
 
     /// <inheritdoc/>
@@ -242,18 +357,18 @@ public partial class SeriesDetailPage
 
             case SubmissionOutcome.Unanswered:
                 {
-                    _problem = SeriesDetailProblem.Unconfirmed;
+                    if (LeaveAfterDeletion(commands) == false)
+                    {
+                        _problem = SeriesDetailProblem.Unconfirmed;
+                    }
                 }
                 break;
 
             case SubmissionOutcome.Answered:
                 {
-                    CloseEditor();
-                    EndSelection();
-
-                    if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+                    if (LeaveAfterDeletion(commands) == false)
                     {
-                        _problem = SeriesDetailProblem.Incomplete;
+                        ShowResults(results);
                     }
                 }
                 break;

@@ -143,6 +143,12 @@ public static class SyncTestData
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 3
                    },
+                   new SetSeriesCoverCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 10,
+                       CoverImageId = Guid.CreateVersion7()
+                   },
                    new CreateEditionCommand
                    {
                        EntityId = Guid.CreateVersion7(),

@@ -28,11 +28,6 @@ public partial class VolumeDetailPage
     /// </summary>
     private const string MissingValue = "–";
 
-    /// <summary>
-    /// Maximum size of a cover in megabytes
-    /// </summary>
-    private const int MaxCoverMegabytes = CoverLimits.MaxImageSize / (1024 * 1024);
-
     #endregion // Constants
 
     #region Fields
@@ -120,7 +115,7 @@ public partial class VolumeDetailPage
                                        VolumeDetailProblem.NotSaved => L["SeriesDetail.NotSaved"].Value,
                                        VolumeDetailProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
                                        VolumeDetailProblem.DuplicateIsbn => L["VolumeDetail.DuplicateIsbn"].Value,
-                                       VolumeDetailProblem.CoverRefused => L["VolumeDetail.CoverRefused", MaxCoverMegabytes].Value,
+                                       VolumeDetailProblem.CoverRefused => L["VolumeDetail.CoverRefused", CoverLimits.MaxImageMegabytes].Value,
                                        VolumeDetailProblem.CoverNotUploaded => L["VolumeDetail.CoverNotUploaded"].Value,
                                        _ => null
                                    };

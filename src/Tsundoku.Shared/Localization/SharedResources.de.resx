@@ -341,6 +341,21 @@
   <data name="SeriesType.LightNovel" xml:space="preserve">
     <value>Light Novel</value>
   </data>
+  <data name="PublicationStatus.Releasing" xml:space="preserve">
+    <value>Erscheint</value>
+  </data>
+  <data name="PublicationStatus.Finished" xml:space="preserve">
+    <value>Abgeschlossen</value>
+  </data>
+  <data name="PublicationStatus.NotYetReleased" xml:space="preserve">
+    <value>Noch nicht erschienen</value>
+  </data>
+  <data name="PublicationStatus.Cancelled" xml:space="preserve">
+    <value>Abgebrochen</value>
+  </data>
+  <data name="PublicationStatus.Hiatus" xml:space="preserve">
+    <value>Pausiert</value>
+  </data>
   <data name="VolumeStatus.NotOwned" xml:space="preserve">
     <value>Nicht vorhanden</value>
   </data>
@@ -416,6 +431,27 @@
   <data name="SeriesDetail.DeleteEditionQuestion" xml:space="preserve">
     <value>Ausgabe „{0}“ mit allen Bänden ({1}) löschen? Das kann nicht rückgängig gemacht werden.</value>
   </data>
+  <data name="SeriesDetail.EditSeries" xml:space="preserve">
+    <value>Serie bearbeiten</value>
+  </data>
+  <data name="SeriesDetail.ChangeCover" xml:space="preserve">
+    <value>Cover ändern</value>
+  </data>
+  <data name="SeriesDetail.UseAniListCover" xml:space="preserve">
+    <value>Cover von AniList verwenden</value>
+  </data>
+  <data name="SeriesDetail.CoverUnavailable" xml:space="preserve">
+    <value>AniList stellt für diese Serie derzeit kein verwendbares Cover bereit.</value>
+  </data>
+  <data name="SeriesDetail.CoverNotLoaded" xml:space="preserve">
+    <value>Das Cover konnte nicht von AniList geladen werden. Bitte versuche es in Kürze erneut.</value>
+  </data>
+  <data name="SeriesDetail.DeleteSeries" xml:space="preserve">
+    <value>Serie löschen</value>
+  </data>
+  <data name="SeriesDetail.DeleteSeriesQuestion" xml:space="preserve">
+    <value>„{0}“ mit allen Ausgaben ({1}) und Bänden ({2}) löschen? Das kann nicht rückgängig gemacht werden.</value>
+  </data>
   <data name="SeriesDetail.NotSaved" xml:space="preserve">
     <value>Die Änderung konnte nicht gespeichert werden.</value>
   </data>
@@ -424,6 +460,36 @@
   </data>
   <data name="SeriesDetail.Incomplete" xml:space="preserve">
     <value>Es konnte nicht alles gespeichert werden, weil der Eintrag inzwischen gelöscht wurde.</value>
+  </data>
+  <data name="SeriesFields.Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="SeriesFields.TitleRomaji" xml:space="preserve">
+    <value>Titel</value>
+  </data>
+  <data name="SeriesFields.TitleRomajiInvalid" xml:space="preserve">
+    <value>Gib einen Titel mit höchstens {0} Zeichen ein.</value>
+  </data>
+  <data name="SeriesFields.TitleEnglish" xml:space="preserve">
+    <value>Englischer Titel (optional)</value>
+  </data>
+  <data name="SeriesFields.TitleNative" xml:space="preserve">
+    <value>Originaltitel (optional)</value>
+  </data>
+  <data name="SeriesFields.TitleTooLong" xml:space="preserve">
+    <value>Der Titel darf höchstens {0} Zeichen haben.</value>
+  </data>
+  <data name="SeriesFields.VolumeCount" xml:space="preserve">
+    <value>Anzahl der Bände laut AniList (optional)</value>
+  </data>
+  <data name="SeriesFields.VolumeCountInvalid" xml:space="preserve">
+    <value>Gib eine ganze Zahl ab 0 ein oder lass das Feld leer.</value>
+  </data>
+  <data name="SeriesFields.PublicationStatus" xml:space="preserve">
+    <value>Veröffentlichungsstatus</value>
+  </data>
+  <data name="SeriesFields.PublicationStatusUnknown" xml:space="preserve">
+    <value>Unbekannt</value>
   </data>
   <data name="VolumeDetail.Title" xml:space="preserve">
     <value>Band {0}</value>

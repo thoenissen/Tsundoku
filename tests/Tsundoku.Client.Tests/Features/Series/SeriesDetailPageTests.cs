@@ -1,13 +1,20 @@
+using System.Net;
+using System.Net.Http.Json;
+
 using AngleSharp.Dom;
 
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Covers;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -31,6 +38,46 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     /// </summary>
     private const string IncompleteText = "Not everything could be saved, because the entry was deleted in the meantime.";
 
+    /// <summary>
+    /// Text shown if a change was refused
+    /// </summary>
+    private const string NotSavedText = "The change could not be saved.";
+
+    /// <summary>
+    /// Text shown if a file cannot be used as cover
+    /// </summary>
+    private const string CoverRefusedText = "This file cannot be used as cover. Choose a JPEG, PNG or WebP image of at most 5 MB.";
+
+    /// <summary>
+    /// Text shown if the upload of a cover failed
+    /// </summary>
+    private const string CoverNotUploadedText = "The cover could not be uploaded. Please choose the image again.";
+
+    /// <summary>
+    /// Text shown if AniList has no cover for the series
+    /// </summary>
+    private const string CoverUnavailableText = "AniList does not provide a usable cover for this series at the moment.";
+
+    /// <summary>
+    /// Text shown if the cover could not be loaded from AniList
+    /// </summary>
+    private const string CoverNotLoadedText = "The cover could not be loaded from AniList. Please try again in a moment.";
+
+    /// <summary>
+    /// Text of the button that takes the cover from AniList
+    /// </summary>
+    private const string UseAniListCoverText = "Use cover from AniList";
+
+    /// <summary>
+    /// Start of the path of an uploaded cover
+    /// </summary>
+    private const string CoversPath = "/api/covers/";
+
+    /// <summary>
+    /// Path of the medium the series is linked to
+    /// </summary>
+    private const string MediaPath = "/api/anilist/media/30002";
+
     #endregion // Constants
 
     #region Fields
@@ -39,6 +86,16 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     /// Time for which commands are locked after the controls have been replaced
     /// </summary>
     private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Time after which a test fails if an expected request was not sent
+    /// </summary>
+    private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Start of a JPEG file, which is no valid UTF-8
+    /// </summary>
+    private static readonly byte[] _image = [0xFF, 0xD8, 0x80, 0x00, 0x41];
 
     /// <summary>
     /// Provides the time, which only passes when a test advances it
@@ -79,9 +136,22 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         _collection = new CollectionServerStub(Server);
         _first = CreateEdition(_series, "First", 1);
         _second = CreateEdition(_series, "Second", 2);
+
+        Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.OK, AddSeriesTestData.CreateMedia());
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.Created));
+        Server.RespondToPrefix(HttpMethod.Put, AddSeriesTestData.CoverPath, _ => new HttpResponseMessage(HttpStatusCode.Created));
     }
 
     #endregion // Constructor
+
+    #region Properties
+
+    /// <summary>
+    /// Requests that stored a cover
+    /// </summary>
+    private IReadOnlyList<RecordedRequest> CoverRequests => Server.Requests.Where(request => request.Method == HttpMethod.Put).ToList();
+
+    #endregion // Properties
 
     #region Methods
 
@@ -874,6 +944,9 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     [InlineData("Edit edition")]
     [InlineData("Delete edition")]
     [InlineData("Add edition")]
+    [InlineData("Edit series")]
+    [InlineData("Change cover")]
+    [InlineData("Delete series")]
     public async Task DoubleTapOnCancelDoesNotAddVolume(string button)
     {
         _collection.Store(_series, _first);
@@ -1240,6 +1313,814 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The values of a series can be changed, but not its cover, editions and volumes
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesIsEdited()
+    {
+        var coverId = Guid.CreateVersion7();
+
+        _collection.Store(_series with
+                                  {
+                                      Version = 3,
+                                      Type = SeriesType.LightNovel,
+                                      TitleRomaji = "Romaji",
+                                      TitleEnglish = "English",
+                                      TitleNative = "Native",
+                                      CoverImageId = coverId,
+                                      AniListVolumeCount = 12,
+                                      PublicationStatus = PublicationStatus.Hiatus
+                                  },
+                          _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+
+        Assert.NotNull(cut.Find("form").Closest("section.card")?.QuerySelector(".media-summary"));
+        Assert.Equal(["LightNovel", "Romaji", "English", "Native", "12", "Hiatus"],
+                     new[] { "type", "title-romaji", "title-english", "title-native", "volume-count", "publication-status" }.Select(field => cut.Find($"#series-form-{field}").GetAttribute("value")));
+
+        cut.Find("#series-form-type").Change("Manga");
+        cut.Find("#series-form-title-romaji").Change(" New romaji ");
+        cut.Find("#series-form-title-english").Change("  ");
+        cut.Find("#series-form-title-native").Change("New native");
+        cut.Find("#series-form-volume-count").Change(string.Empty);
+        cut.Find("#series-form-publication-status").Change(string.Empty);
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        var command = GetSentCommand<UpdateSeriesCommand>();
+
+        Assert.Equal((_series.Id, 3L), (command.EntityId, command.BaseVersion));
+        Assert.Equal((SeriesType.Manga, "New romaji", null, "New native", null, null),
+                     (command.Type, command.TitleRomaji, command.TitleEnglish, command.TitleNative, command.AniListVolumeCount, command.PublicationStatus));
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Equal("New romaji", cut.Find("h1").TextContent);
+        Assert.Equal(["New native", "Manga"], cut.FindAll(".media-summary__detail").Select(element => element.TextContent));
+        Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
+        Assert.Equal(["1"], GetTiles(cut, _first));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// If another user changes the series while its form is open, the entered values stay and the update is based on the version the
+    /// user has seen, so that the server recognizes the conflict
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesEditIsBasedOnVersionShown()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find("#series-form-title-english").Change("Entered");
+
+        _collection.Store(_series with
+                                  {
+                                      Version = 2,
+                                      TitleRomaji = "Other user"
+                                  });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("Other user", cut.Find("h1").TextContent));
+        Assert.Equal("Series", cut.Find("#series-form-title-romaji").GetAttribute("value"));
+        Assert.Equal("Entered", cut.Find("#series-form-title-english").GetAttribute("value"));
+
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        var command = GetSentCommand<UpdateSeriesCommand>();
+
+        Assert.Equal((1L, "Series", "Entered"), (command.BaseVersion, command.TitleRomaji, command.TitleEnglish));
+    }
+
+    /// <summary>
+    /// Invalid values of the series are reported at their field, and nothing is sent
+    /// </summary>
+    /// <param name="field">Field</param>
+    /// <param name="value">Entered value</param>
+    /// <param name="repetitions">Number of repetitions of the value</param>
+    /// <param name="expected">Expected error</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("title-romaji", " ", 1, "Enter a title with at most 500 characters.")]
+    [InlineData("title-romaji", "a", 501, "Enter a title with at most 500 characters.")]
+    [InlineData("title-english", "a", 501, "The title must have at most 500 characters.")]
+    [InlineData("title-native", "a", 501, "The title must have at most 500 characters.")]
+    [InlineData("volume-count", "-1", 1, "Enter a whole number of 0 or more, or leave the field empty.")]
+    [InlineData("volume-count", "x", 1, "Enter a whole number of 0 or more, or leave the field empty.")]
+    public async Task InvalidSeriesIsNotSent(string field, string value, int repetitions, string expected)
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find($"#series-form-{field}").Change(string.Concat(Enumerable.Repeat(value, repetitions)));
+        await WaitForUnlockAsync(cut);
+
+        Assert.Empty(cut.FindAll("[role=alert]"));
+
+        await cut.Find("form").SubmitAsync();
+
+        var error = Assert.Single(cut.FindAll("[role=alert]"));
+
+        Assert.Equal(expected, error.TextContent);
+        Assert.NotNull(error.Closest(".form__field")?.QuerySelector($"#series-form-{field}"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A series is deleted with its editions and volumes only after a confirmation, which then opens the collection
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesIsDeletedAfterConfirmation()
+    {
+        _collection.Store(_series with
+                                  {
+                                      Version = 5
+                                  },
+                          _first,
+                          _second);
+        AddVolumes(_first, 1, 2);
+        AddVolumes(_second, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+
+        Assert.Contains("Delete \"Series\" with all its editions (2) and volumes (3)? This cannot be undone.", cut.Find("fieldset").TextContent, StringComparison.Ordinal);
+
+        ClickButton(cut, "Cancel");
+
+        Assert.DoesNotContain("This cannot be undone.", cut.Markup, StringComparison.Ordinal);
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.Empty(Navigation.History);
+
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        var command = GetSentCommand<DeleteSeriesCommand>();
+
+        Assert.Equal((_series.Id, 5L), (command.EntityId, command.BaseVersion));
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// The series is hidden before the server has confirmed its deletion, which must not be reported as a missing series
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RunningDeletionShowsLoadingIndicator()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+
+        var click = FindButton(cut, "Delete series").ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<LoadingIndicator>()));
+        Assert.DoesNotContain("This series is not part of the collection.", cut.Markup, StringComparison.Ordinal);
+
+        answer.SetResult(_collection.CreateResponse(_collection.SentCommands[^1], _ => null));
+
+        await click;
+
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// If the answer to a deletion is lost, but the collection already shows it, there is nothing to repeat
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOpensCollection()
+    {
+        _collection.Store(_series, _first);
+        _collection.LoseAnswers();
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        GetSentCommand<DeleteSeriesCommand>();
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// If a deletion did not reach the server, the series still exists, so the page stays until the repeated deletion succeeds
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOfStoredSeriesIsRepeated()
+    {
+        _collection.Store(_series, _first);
+
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.Single(cut.FindAll(".edition"));
+        Assert.Empty(Navigation.History);
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.IsType<DeleteSeriesCommand>(Assert.Single(_collection.SentCommands[0]));
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// A change of the series the server did not answer blocks others until the same command was sent again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredSeriesEditIsRepeated()
+    {
+        _collection.Store(_series, _first);
+
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+        cut.Find("#series-form-title-romaji").Change("Changed");
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.IsType<UpdateSeriesCommand>(Assert.Single(_collection.SentCommands[0]));
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Equal("Changed", cut.Find("h1").TextContent);
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// The button that confirms the deletion can appear under the finger that opened the confirmation, so a double tap must not delete
+    /// the series
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotDeleteSeries()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Delete series").ClickAsync();
+        await FindButton(cut, "Delete series").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.True(FindButton(cut, "Delete series").HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// The button that saves can appear under the finger that opened the form of the series, so a double tap must not save
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnEditSeriesDoesNotSave()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit series");
+
+        Assert.True(FindButton(cut, "Save").HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Cancel").HasAttribute("disabled"));
+
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// While a form of the series is open, neither the page nor its editions offer other actions
+    /// </summary>
+    /// <param name="button">Button that opens the form</param>
+    /// <param name="expected">Expected buttons</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Edit series", new[] { "Cancel", "Save" })]
+    [InlineData("Change cover", new[] { UseAniListCoverText, "Cancel" })]
+    [InlineData("Delete series", new[] { "Cancel", "Delete series" })]
+    public async Task FormOfSeriesHidesOtherActions(string button, string[] expected)
+    {
+        _collection.Store(_series, _first);
+        AddVolumes(_first, 1);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, button);
+
+        Assert.Equal(expected, cut.FindAll("button").Select(element => element.TextContent.Trim()));
+
+        ClickButton(cut, "Cancel");
+
+        FindButton(cut, button);
+        FindButton(cut, "Select volumes");
+        FindButton(cut, "Edit edition");
+    }
+
+    /// <summary>
+    /// A chosen file is stored as it is, then assigned by a command and shown
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UploadedCoverIsAssigned()
+    {
+        _collection.Store(_series with
+                                  {
+                                      Version = 4
+                                  });
+
+        var cut = await RenderCoverFormAsync();
+
+        Assert.Equal("Upload cover", cut.Find(".file-button").TextContent.Trim());
+        Assert.Equal("JPEG, PNG or WebP. Images above 5 MB are scaled down.", cut.Find("#series-detail-cover-hint").TextContent);
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Remove cover");
+
+        ChooseCover(cut);
+
+        var upload = Assert.Single(CoverRequests);
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal("image/jpeg", upload.ContentType);
+        Assert.StartsWith(CoversPath, upload.Path, StringComparison.Ordinal);
+        Assert.Equal((_series.Id, 4L, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        AssertCoverSaved(cut, command.CoverImageId);
+    }
+
+    /// <summary>
+    /// A photo above the limit of the server is stored as the browser has scaled it down, then assigned like every other cover
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LargePhotoIsStoredScaledDown()
+    {
+        JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction, _ => true).SetResult(_image);
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        ChooseCover(cut, new byte[CoverLimits.MaxImageSize + 1], "image/png");
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("img")));
+
+        var upload = Assert.Single(CoverRequests);
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal("image/jpeg", upload.ContentType);
+        Assert.Equal((_series.Id, 1L, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        AssertCoverSaved(cut, command.CoverImageId);
+    }
+
+    /// <summary>
+    /// Every chosen file is a new image, because browsers keep a stored one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReplacedCoverHasNewIdentifier()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        ChooseCover(cut);
+        ClickButton(cut, "Change cover");
+
+        Assert.Equal("Replace cover", cut.Find(".file-button").TextContent.Trim());
+
+        ChooseCover(cut);
+
+        Assert.Equal(2, CoverRequests.Select(GetCoverId).Distinct().Count());
+        AssertCoverSaved(cut, GetCoverId(CoverRequests[1]));
+    }
+
+    /// <summary>
+    /// The cover can be removed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverIsRemoved()
+    {
+        StoreSeriesWithCover();
+
+        var cut = await RenderCoverFormAsync();
+
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.Equal((_series.Id, 1L, null), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Empty(CoverRequests);
+        AssertCoverSaved(cut, null);
+    }
+
+    /// <summary>
+    /// Cancelling the file chooser raises the same event as choosing a file, but must not change anything
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CancelledFileChooserChangesNothing()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+        var markup = cut.Markup;
+
+        await cut.InvokeAsync(() => cut.FindComponent<InputFile>().Instance.OnChange.InvokeAsync(new InputFileChangeEventArgs([])));
+
+        cut.MarkupMatches(markup);
+        Assert.Empty(CoverRequests);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A file that cannot be a cover is reported and not assigned; an obvious one, or a large one the browser cannot read as an image, is not even sent.
+    /// The form stays open for another try
+    /// </summary>
+    /// <param name="size">Size of the file</param>
+    /// <param name="expectedUploads">Expected number of requests</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(CoverLimits.MaxImageSize + 1, 0)]
+    [InlineData(5, 1)]
+    public async Task RefusedCoverIsNotAssigned(int size, int expectedUploads)
+    {
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType));
+        JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction, _ => true).SetResult(null);
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        ChooseCover(cut, new byte[size]);
+
+        await AssertCoverNotSavedAsync(cut, CoverRefusedText);
+        Assert.Equal(expectedUploads, CoverRequests.Count);
+    }
+
+    /// <summary>
+    /// A failed upload is reported, and the form stays open for another try
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedUploadIsReported()
+    {
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        ChooseCover(cut);
+
+        await AssertCoverNotSavedAsync(cut, CoverNotUploadedText);
+    }
+
+    /// <summary>
+    /// One tap stores the current cover of the linked medium and assigns it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AniListCoverIsAssigned()
+    {
+        StoreSeriesWithCover();
+
+        var cut = await RenderCoverFormAsync();
+
+        await FindButton(cut, UseAniListCoverText).ClickAsync();
+
+        var request = Assert.Single(CoverRequests);
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.StartsWith($"{AddSeriesTestData.CoverPath}/", request.Path, StringComparison.Ordinal);
+        Assert.Equal((_series.Id, 1L, GetCoverId(request)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        AssertCoverSaved(cut, command.CoverImageId);
+    }
+
+    /// <summary>
+    /// If AniList does not know the medium or does not provide its image, this is reported, and the form stays open
+    /// </summary>
+    /// <param name="isKnown">Whether AniList knows the medium</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingAniListCoverIsReported(bool isKnown)
+    {
+        if (isKnown)
+        {
+            Server.RespondToPrefix(HttpMethod.Put, AddSeriesTestData.CoverPath, _ => new HttpResponseMessage(HttpStatusCode.BadGateway));
+        }
+        else
+        {
+            Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.NotFound);
+        }
+
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        await FindButton(cut, UseAniListCoverText).ClickAsync();
+
+        await AssertCoverNotSavedAsync(cut, CoverUnavailableText);
+    }
+
+    /// <summary>
+    /// If the lookup fails, this is reported, and the next try can succeed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedAniListCoverIsReported()
+    {
+        Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.ServiceUnavailable);
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        await FindButton(cut, UseAniListCoverText).ClickAsync();
+
+        await AssertCoverNotSavedAsync(cut, CoverNotLoadedText);
+
+        Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.OK, AddSeriesTestData.CreateMedia());
+
+        await FindButton(cut, UseAniListCoverText).ClickAsync();
+
+        AssertCoverSaved(cut, GetSentCommand<SetSeriesCoverCommand>().CoverImageId);
+    }
+
+    /// <summary>
+    /// While offline, the button that takes the cover from AniList is disabled and the reason is shown, but the other ways stay available
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AniListCoverIsDisabledWhileOffline()
+    {
+        StoreSeriesWithCover();
+
+        var connectivity = Services.GetRequiredService<ConnectivityService>();
+        var cut = await RenderCoverFormAsync();
+
+        Assert.Empty(cut.FindAll("[role=status]"));
+
+        await cut.InvokeAsync(() => connectivity.OnConnectivityChanged(false));
+
+        cut.WaitForAssertion(() => Assert.Equal("You are offline. This feature needs a connection to the server.", cut.Find("[role=status]").TextContent));
+        Assert.True(FindButton(cut, UseAniListCoverText).HasAttribute("disabled"));
+        Assert.False(FindButton(cut, "Remove cover").HasAttribute("disabled"));
+        Assert.False(cut.Find("#series-detail-cover").HasAttribute("disabled"));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+
+        await cut.InvokeAsync(() => connectivity.OnConnectivityChanged(true));
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[role=status]")));
+        Assert.False(FindButton(cut, UseAniListCoverText).HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// The button that takes the cover from AniList can appear under the finger that opened the form, so a double tap must not replace
+    /// the cover
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotLoadAniListCover()
+    {
+        StoreSeriesWithCover();
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Change cover").ClickAsync();
+        await FindButton(cut, UseAniListCoverText).ClickAsync();
+
+        Assert.True(FindButton(cut, UseAniListCoverText).HasAttribute("disabled"));
+        Assert.DoesNotContain(Server.Requests, request => request.Path == MediaPath);
+        Assert.Empty(CoverRequests);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// The button that removes the cover can appear under the finger that opened the form, so a double tap must not remove it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotRemoveCover()
+    {
+        StoreSeriesWithCover();
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Change cover").ClickAsync();
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        Assert.True(FindButton(cut, "Remove cover").HasAttribute("disabled"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// The button that removes the cover can appear under the finger while the form is open, because another user has assigned a cover, so
+    /// a tap at that moment must not remove it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task TapDoesNotRemoveCoverAssignedInMeantime()
+    {
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Remove cover");
+
+        var coverId = Guid.CreateVersion7();
+
+        _collection.Store(_series with
+                                  {
+                                      Version = 2,
+                                      CoverImageId = coverId
+                                  });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.True(FindButton(cut, "Remove cover").HasAttribute("disabled")));
+
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+        Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
+
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        Assert.Equal((2L, null), (GetSentCommand<SetSeriesCoverCommand>().BaseVersion, GetSentCommand<SetSeriesCoverCommand>().CoverImageId));
+    }
+
+    /// <summary>
+    /// A chosen cover is also assigned if the user leaves the page before it is stored
+    /// </summary>
+    /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CoverChosenBeforeLeavingIsAssigned(bool isUpload)
+    {
+        _collection.Store(_series);
+
+        var (requested, answer) = DelayCover(isUpload);
+
+        var cut = await RenderCoverFormAsync();
+        var change = StartCoverChange(cut, isUpload);
+
+        await requested.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+        await DisposeComponentsAsync();
+
+        answer.SetResult();
+
+        await change;
+
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.Equal((_series.Id, 1L, GetCoverId(Assert.Single(CoverRequests))), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindSeries(_series.Id)?.CoverImageId);
+    }
+
+    /// <summary>
+    /// A large photo is also scaled down, stored and assigned if the user leaves the page while the browser scales it down
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LargePhotoChosenBeforeLeavingIsAssigned()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scaling = JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction,
+                                               _ =>
+                                               {
+                                                   requested.TrySetResult();
+
+                                                   return true;
+                                               });
+
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+        var change = StartCoverChange(cut, true, new byte[CoverLimits.MaxImageSize + 1]);
+
+        await requested.Task.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+        await DisposeComponentsAsync();
+
+        Assert.Empty(CoverRequests);
+
+        scaling.SetResult(_image);
+
+        await change;
+
+        var upload = Assert.Single(CoverRequests);
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal((_series.Id, 1L, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindSeries(_series.Id)?.CoverImageId);
+    }
+
+    /// <summary>
+    /// A chosen cover is assigned to the series for which it was chosen, and the series shown by then is not disturbed
+    /// </summary>
+    /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CoverChosenBeforeOpeningOtherSeriesIsAssigned(bool isUpload)
+    {
+        _collection.Store(_series);
+
+        var other = AddOtherSeries();
+        var (requested, answer) = DelayCover(isUpload);
+
+        var cut = await RenderCoverFormAsync();
+        var change = StartCoverChange(cut, isUpload);
+
+        await requested.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        ShowSeries(cut, other);
+        ClickButton(cut, "Edit series");
+
+        answer.SetResult();
+
+        await change;
+
+        var command = GetSentCommand<SetSeriesCoverCommand>();
+
+        Assert.Equal((_series.Id, 1L, GetCoverId(Assert.Single(CoverRequests))), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal("Other", cut.Find("h1").TextContent);
+        Assert.Single(cut.FindAll("#series-form-title-romaji"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+        Assert.Null(Services.GetRequiredService<CollectionStore>().FindSeries(other.Id)?.CoverImageId);
+    }
+
+    /// <summary>
+    /// If the server does not know the cover, the change is reported as not saved instead of blaming a deleted entry, and the previous
+    /// cover is shown again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedCoverIsReported()
+    {
+        var coverId = StoreSeriesWithCover();
+
+        _collection.StubCommands(_ => SyncCommandError.CoverNotFound);
+
+        var cut = await RenderCoverFormAsync();
+
+        ChooseCover(cut);
+
+        AssertProblem(cut, NotSavedText);
+        GetSentCommand<SetSeriesCoverCommand>();
+        Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src"));
+    }
+
+    /// <summary>
     /// Creates an edition whose position among the editions is fixed
     /// </summary>
     /// <param name="series">Series the edition belongs to</param>
@@ -1335,6 +2216,59 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// Gets the identifier under which a cover was stored
+    /// </summary>
+    /// <param name="request">Request that stored the cover</param>
+    /// <returns>The identifier</returns>
+    private static Guid? GetCoverId(RecordedRequest request)
+    {
+        return Guid.Parse(request.Path[(request.Path.LastIndexOf('/') + 1)..]);
+    }
+
+    /// <summary>
+    /// Chooses an image as cover and waits until it is saved or refused
+    /// </summary>
+    /// <param name="cut">Rendered page showing the form of the cover</param>
+    /// <param name="content">Content of the file, or <see langword="null"/> for an image</param>
+    /// <param name="contentType">Content type reported by the browser</param>
+    private static void ChooseCover(IRenderedComponent<SeriesDetailPage> cut, byte[]? content = null, string contentType = "image/jpeg")
+    {
+        cut.FindComponent<InputFile>()
+           .UploadFiles(InputFileContent.CreateFromBinary(content ?? _image, "cover.jpg", contentType: contentType));
+    }
+
+    /// <summary>
+    /// Changes the cover without waiting for the outcome
+    /// </summary>
+    /// <param name="cut">Rendered page showing the form of the cover</param>
+    /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
+    /// <param name="content">Content of the uploaded file, or <see langword="null"/> for an image</param>
+    /// <returns>A <see cref="Task"/> that ends when the page has finished the change</returns>
+    private static Task StartCoverChange(IRenderedComponent<SeriesDetailPage> cut, bool isUpload, byte[]? content = null)
+    {
+        // Choosing a file blocks until the page has handled the event completely.
+        return isUpload
+                   ? Task.Run(() => ChooseCover(cut, content), Xunit.TestContext.Current.CancellationToken)
+                   : FindButton(cut, UseAniListCoverText).ClickAsync();
+    }
+
+    /// <summary>
+    /// Asserts that a change of the cover has succeeded
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="coverId">Identifier of the expected cover, or <see langword="null"/> if there is none</param>
+    private static void AssertCoverSaved(IRenderedComponent<SeriesDetailPage> cut, Guid? coverId)
+    {
+        Assert.Equal(coverId == null
+                         ? []
+                         : [$"api/covers/{coverId}"],
+                     cut.FindAll("img").Select(image => image.GetAttribute("src")));
+        Assert.Empty(cut.FindAll("#series-detail-cover"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+        FindButton(cut, "Change cover");
+    }
+
+    /// <summary>
     /// Asserts the text describing why the last change did not succeed
     /// </summary>
     /// <param name="cut">Rendered page</param>
@@ -1342,6 +2276,108 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     private static void AssertProblem(IRenderedComponent<SeriesDetailPage> cut, string expected)
     {
         cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find("#series-detail-problem").TextContent));
+    }
+
+    /// <summary>
+    /// Stores the series with a cover on the server
+    /// </summary>
+    /// <returns>The identifier of the cover</returns>
+    private Guid StoreSeriesWithCover()
+    {
+        var coverId = Guid.CreateVersion7();
+
+        _collection.Store(_series with
+                                  {
+                                      CoverImageId = coverId
+                                  });
+
+        return coverId;
+    }
+
+    /// <summary>
+    /// Lets the first request of a change of the cover wait for its answer, which is a success
+    /// </summary>
+    /// <param name="isUpload">Whether the cover is uploaded instead of taken from AniList</param>
+    /// <returns>A <see cref="Task"/> that ends when the server has received the request, and the source that releases the answer</returns>
+    private (Task Requested, TaskCompletionSource Answer) DelayCover(bool isUpload)
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request)
+        {
+            requested.TrySetResult();
+
+            await answer.Task;
+
+            return isUpload
+                       ? new HttpResponseMessage(HttpStatusCode.Created)
+                       : new HttpResponseMessage(HttpStatusCode.OK)
+                         {
+                             Content = JsonContent.Create(AddSeriesTestData.CreateMedia())
+                         };
+        }
+
+        if (isUpload)
+        {
+            Server.RespondToPrefixAsync(HttpMethod.Put, CoversPath, AnswerAsync);
+        }
+        else
+        {
+            Server.RespondAsync(HttpMethod.Get, MediaPath, AnswerAsync);
+        }
+
+        return (requested.Task, answer);
+    }
+
+    /// <summary>
+    /// Asserts that a change of the cover was reported as failed without sending a command, and that it can be tried again
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="expected">Expected text</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AssertCoverNotSavedAsync(IRenderedComponent<SeriesDetailPage> cut, string expected)
+    {
+        AssertProblem(cut, expected);
+        Assert.Empty(_collection.SentCommands);
+        Assert.Single(cut.FindAll("#series-detail-cover"));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+
+        await WaitForUnlockAsync(cut);
+    }
+
+    /// <summary>
+    /// Opens the page of the series and the form of its cover, and waits until commands can be sent
+    /// </summary>
+    /// <returns>The rendered page</returns>
+    private async Task<IRenderedComponent<SeriesDetailPage>> RenderCoverFormAsync()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Change cover");
+
+        await WaitForUnlockAsync(cut);
+
+        return cut;
+    }
+
+    /// <summary>
+    /// Asserts that the only navigation opened the collection
+    /// </summary>
+    private void AssertCollectionOpened()
+    {
+        Assert.Equal("series", Assert.Single(Navigation.History).Uri);
+    }
+
+    /// <summary>
+    /// Gets the only sent command
+    /// </summary>
+    /// <typeparam name="TCommand">Expected type of the command</typeparam>
+    /// <returns>The command</returns>
+    private TCommand GetSentCommand<TCommand>()
+        where TCommand : SyncCommand
+    {
+        return Assert.IsType<TCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
     }
 
     /// <summary>

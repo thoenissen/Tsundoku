@@ -34,6 +34,7 @@ public static class AniListEndpoints
         var aniList = api.MapGroup("/anilist");
 
         aniList.MapGet("/search", SearchAsync);
+        aniList.MapGet("/media/{id:int}", GetMediaAsync);
         aniList.MapGet("/covers/{size}/{fileName}", GetCoverAsync);
         aniList.MapPut("/covers/{size}/{fileName}/{id:guid}", StoreCoverAsync);
 
@@ -59,16 +60,50 @@ public static class AniListEndpoints
         {
             return Results.Ok(await client.SearchAsync(query.Trim(), cancellationToken));
         }
-        catch (AniListException exception) when (exception.RetryAfter != null)
+        catch (AniListException exception)
         {
-            response.Headers.RetryAfter = Math.Ceiling(exception.RetryAfter.Value.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-
-            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return CreateFailureResponse(exception, response);
         }
-        catch (AniListException)
+    }
+
+    /// <summary>
+    /// Gets a single manga, light novel or one-shot with its current cover
+    /// </summary>
+    /// <param name="id">Identifier of the medium on AniList</param>
+    /// <param name="client">AniList client</param>
+    /// <param name="response">Current response</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The medium; 404 if AniList does not know it, 503 with <c>Retry-After</c> if AniList limits the rate, or 502 for any other failure of AniList</returns>
+    private static async Task<IResult> GetMediaAsync(int id, AniListClient client, HttpResponse response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await client.GetMediaAsync(id, cancellationToken) is { } media
+                       ? Results.Ok(media)
+                       : Results.NotFound();
+        }
+        catch (AniListException exception)
+        {
+            return CreateFailureResponse(exception, response);
+        }
+    }
+
+    /// <summary>
+    /// Creates the answer to a request AniList did not answer successfully
+    /// </summary>
+    /// <param name="exception">Failure of AniList</param>
+    /// <param name="response">Current response</param>
+    /// <returns>503 with <c>Retry-After</c> if AniList limits the rate; otherwise 502</returns>
+    private static IResult CreateFailureResponse(AniListException exception, HttpResponse response)
+    {
+        if (exception.RetryAfter == null)
         {
             return Results.StatusCode(StatusCodes.Status502BadGateway);
         }
+
+        response.Headers.RetryAfter = Math.Ceiling(exception.RetryAfter.Value.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     /// <summary>
@@ -106,7 +141,7 @@ public static class AniListEndpoints
     }
 
     /// <summary>
-    /// Stores the cover of a search result, which is downloaded from AniList unless it is still cached, so that a command can refer to it
+    /// Stores the cover of a medium, which is downloaded from AniList unless it is still cached, so that a command can refer to it
     /// </summary>
     /// <param name="size">Size of the cover</param>
     /// <param name="fileName">File name of the cover</param>

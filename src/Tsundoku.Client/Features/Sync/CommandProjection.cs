@@ -43,6 +43,18 @@ public static class CommandProjection
                 }
                 break;
 
+            case SetSeriesCoverCommand cover:
+                {
+                    // The client cannot check whether the image is stored. If it is not, the server rejects the command, which undoes the change.
+                    Change(state.Series,
+                           cover.EntityId,
+                           series => series with
+                                            {
+                                                CoverImageId = cover.CoverImageId
+                                            });
+                }
+                break;
+
             case CreateEditionCommand create:
                 {
                     CreateEdition(state, create);
@@ -210,7 +222,7 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Replaces the editable values of a series
+    /// Replaces the editable values of a series except its cover
     /// </summary>
     /// <param name="series">Series</param>
     /// <param name="command">Command</param>
