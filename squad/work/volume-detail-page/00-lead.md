@@ -19,11 +19,13 @@ None yet.
 |---|---|---|
 | Work on `claude/determined-hawking-7yhm2r` | The session designates this branch | Lead |
 | Read issues with `gh api repos/thoenissen/tsundoku/issues/<N>` and `/comments` | GraphQL-based `gh issue view` is refused in this environment | Lead |
+| Separate `SetVolumeCoverCommand` instead of a cover on `UpdateVolumeCommand` | An update replaces every value it carries; same reasoning as #78 | `01-planner.md` |
+| Extract `CollectionPage` from `SeriesDetailPage`, `SeriesDetailPageTests` unmodified | Avoids duplicating the retry and lock logic | `01-planner.md` |
 
 ## Follow-up candidates
 
-None yet.
+- Scale down cover photos above 5 MB in the browser (`01-planner.md`); undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waits for the maintainer's answers to the two open questions in `01-planner.md` (can a cover be removed; when is a chosen cover saved). Then the plan reviewer runs.
