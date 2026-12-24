@@ -93,6 +93,51 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         Assert.Empty(second.Series);
         Assert.Empty(second.Editions);
         Assert.Empty(second.Volumes);
+        Assert.Empty(second.Orders);
+        Assert.Empty(second.OrderItems);
+    }
+
+    /// <summary>
+    /// A change of an order or an order item moves the cursor and is not returned again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OrderChangesMoveCursor()
+    {
+        var series = SyncCommandFactory.CreateSeries();
+        var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+        var volume = SyncCommandFactory.CreateVolume(edition.EntityId);
+        var item = SyncCommandFactory.OrderItem(volume.EntityId);
+        var order = SyncCommandFactory.CreateOrder(item);
+
+        await ApplyAsync(series, edition, volume, order);
+
+        var created = await GetChangesAsync();
+
+        Assert.Equal([order.EntityId], created.Orders.Select(entity => entity.Id));
+        Assert.Equal([item.Id], created.OrderItems.Select(entity => entity.Id));
+
+        await ApplyAsync(SyncCommandFactory.UpdateOrder(order.EntityId, 1));
+
+        var orderChange = await GetChangesAsync(created.Cursor);
+
+        Assert.True(orderChange.Cursor > created.Cursor);
+        Assert.Equal((order.EntityId, 2), (Assert.Single(orderChange.Orders).Id, orderChange.Orders[0].Version));
+        Assert.Empty(orderChange.OrderItems);
+        Assert.Empty(orderChange.Volumes);
+
+        await ApplyAsync(SyncCommandFactory.UpdateOrderItem(item.Id, 1, 9.99m));
+
+        var itemChange = await GetChangesAsync(orderChange.Cursor);
+
+        Assert.True(itemChange.Cursor > orderChange.Cursor);
+        Assert.Equal((item.Id, 2), (Assert.Single(itemChange.OrderItems).Id, itemChange.OrderItems[0].Version));
+        Assert.Empty(itemChange.Orders);
+
+        var unchanged = await GetChangesAsync(itemChange.Cursor);
+
+        Assert.Equal(itemChange.Cursor, unchanged.Cursor);
+        Assert.Empty(unchanged.OrderItems);
     }
 
     /// <summary>
@@ -118,7 +163,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         {
             var root = document.RootElement;
 
-            Assert.Equal(["cursor", "editions", "series", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(["cursor", "editions", "orderItems", "orders", "series", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             Assert.Equal(0, root.GetProperty("cursor").GetInt64());
         }
     }

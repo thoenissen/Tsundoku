@@ -12,7 +12,7 @@ namespace Tsundoku.Server.Features.Sync;
 /// Provides the changes of the collection since a cursor
 /// </summary>
 /// <remarks>
-/// The feed contains series, editions and volumes. Users and cover images are synchronized entities as well, but they are not
+/// The feed contains series, editions, volumes, orders and order items. Users and cover images are synchronized entities as well, but they are not
 /// part of the feed: the first carry the subject of the identity provider, the second the image data.
 /// </remarks>
 public sealed class ChangeFeedService
@@ -58,9 +58,13 @@ public sealed class ChangeFeedService
             var series = await GetChangedAsync(_context.Series, since, cancellationToken);
             var editions = await GetChangedAsync(_context.Editions, since, cancellationToken);
             var volumes = await GetChangedAsync(_context.Volumes, since, cancellationToken);
+            var orders = await GetChangedAsync(_context.Orders, since, cancellationToken);
+            var orderItems = await GetChangedAsync(_context.OrderItems, since, cancellationToken);
 
             var cursor = series.Concat<EntityBase>(editions)
                                .Concat(volumes)
+                               .Concat(orders)
+                               .Concat(orderItems)
                                .Select(entity => entity.ChangeSequence)
                                .Append(since)
                                .Max();
@@ -70,6 +74,8 @@ public sealed class ChangeFeedService
                        Series = series.ConvertAll(SyncDtoMapper.ToDto),
                        Editions = editions.ConvertAll(SyncDtoMapper.ToDto),
                        Volumes = volumes.ConvertAll(SyncDtoMapper.ToDto),
+                       Orders = orders.ConvertAll(SyncDtoMapper.ToDto),
+                       OrderItems = orderItems.ConvertAll(SyncDtoMapper.ToDto),
                        Cursor = cursor
                    };
         }

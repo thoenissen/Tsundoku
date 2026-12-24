@@ -79,7 +79,7 @@ A page that aggregates the collection reads all editions and all volumes once an
 1. A page creates a command (`src/Tsundoku.Shared`, for example `SetVolumeStatusCommand`) with the version of the entity it shows and passes it to the dispatcher. A bulk change is a list of commands.
 2. The store adds the command to its pending commands. Pages see the confirmed entities with the pending commands applied on top (`CommandProjection`), so the change is visible at once.
 3. `SyncService` sends the commands to `POST /api/sync/commands`. Requests run strictly one after another.
-4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`) and saves the change together with the record.
+4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`, `Features/Orders`) and saves the change together with the record.
 5. A rejected command is removed from the pending commands, which undoes its change. The dispatcher then pulls; the pull replaces the other commands by their stored effect.
 
 If the server does not answer, the dispatcher pulls as well, because the commands may have been stored, and then removes them. Dispatching the same instances again keeps their `CommandId`, so nothing is applied twice.
@@ -96,9 +96,15 @@ The server commits every command on its own, so a batch such as a series with it
 
 Leaving a page or showing another entity suppresses the outcome of a change, never the change itself. This also applies to commands that need a preparation, such as the upload of a cover: `PrepareAndSubmitAsync` sends them even if the user has left the page in the meantime. It does not regard the lock described above, so a page that starts it with a tap checks `IsLocked` itself.
 
+**Orders and the status of volumes**
+
+Orders and the status of their volumes depend on each other (see [7.1 of the concept](concept.md#71-volume-status)), so one command can change several entities. The coupling is implemented twice: on the server by `OrderCommandHandler` and by `OrderItemUpdater`, which the handlers of series, editions and volumes call when they receive or delete volumes, and on the client by `CommandProjection`. Both use the shared `OrderItemRules`. A change to one side needs the same change on the other one, including the versions of the changed entities: `OrderProjectionTests` and `OrderCommandApiTests` test the same rules, and `ClientSynchronizationTests` compares both results.
+
+`SetVolumeStatus` with `Received` and `MarkVolumeReceived` have the same effect. `ReceivedAt` of the volume and `DeliveredAt` of the item get the same point in time, which identifies the item to reopen when the receipt is undone.
+
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions and volumes changed since the cursor, including deleted ones, from one snapshot. The store takes them over as confirmed entities, keeps the new cursor and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The store takes them over as confirmed entities, keeps the new cursor and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
 
 A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
 

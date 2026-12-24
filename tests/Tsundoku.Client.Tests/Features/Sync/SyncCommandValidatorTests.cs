@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -14,18 +15,18 @@ public sealed class SyncCommandValidatorTests
     #region Properties
 
     /// <summary>
-    /// List prices with their validity
+    /// List prices and prices of order items with their validity
     /// </summary>
-    public static TheoryData<string, bool> ListPrices => new()
-                                                         {
-                                                             { "0", true },
-                                                             { "9.99", true },
-                                                             { "9.990", true },
-                                                             { "99999999.99", true },
-                                                             { "-0.01", false },
-                                                             { "9.999", false },
-                                                             { "100000000", false }
-                                                         };
+    public static TheoryData<string, bool> Prices => new()
+                                                     {
+                                                         { "0", true },
+                                                         { "9.99", true },
+                                                         { "9.990", true },
+                                                         { "99999999.99", true },
+                                                         { "-0.01", false },
+                                                         { "9.999", false },
+                                                         { "100000000", false }
+                                                     };
 
     #endregion // Properties
 
@@ -88,6 +89,34 @@ public sealed class SyncCommandValidatorTests
     }
 
     /// <summary>
+    /// Missing identifiers of orders and volumes are invalid
+    /// </summary>
+    [Fact]
+    public void EmptyIdentifiersOfOrderItemsAreInvalid()
+    {
+        AssertValidity(false,
+                       Get<AddOrderItemCommand>() with
+                                                  {
+                                                      OrderId = Guid.Empty
+                                                  });
+        AssertValidity(false,
+                       Get<AddOrderItemCommand>() with
+                                                  {
+                                                      VolumeId = Guid.Empty
+                                                  });
+        AssertItems(false,
+                    CreateItem() with
+                                 {
+                                     Id = Guid.Empty
+                                 });
+        AssertItems(false,
+                    CreateItem() with
+                                 {
+                                     VolumeId = Guid.Empty
+                                 });
+    }
+
+    /// <summary>
     /// Required texts must be present
     /// </summary>
     /// <param name="text">Text</param>
@@ -118,6 +147,16 @@ public sealed class SyncCommandValidatorTests
                                                    {
                                                        Name = text!
                                                    });
+        AssertValidity(false,
+                       Get<CreateOrderCommand>() with
+                                                 {
+                                                     Shop = text!
+                                                 });
+        AssertValidity(false,
+                       Get<UpdateOrderCommand>() with
+                                                 {
+                                                     Shop = text!
+                                                 });
     }
 
     /// <summary>
@@ -161,6 +200,39 @@ public sealed class SyncCommandValidatorTests
     }
 
     /// <summary>
+    /// Optional values of orders and their items can be missing
+    /// </summary>
+    [Fact]
+    public void MissingOptionalValuesOfOrdersAreValid()
+    {
+        AssertValidity(true,
+                       Get<CreateOrderCommand>() with
+                                                 {
+                                                     Url = null,
+                                                     OrderNumber = null
+                                                 });
+        AssertValidity(true,
+                       Get<UpdateOrderCommand>() with
+                                                 {
+                                                     Url = null,
+                                                     OrderNumber = null
+                                                 });
+        AssertValidity(true,
+                       Get<AddOrderItemCommand>() with
+                                                  {
+                                                      Price = null,
+                                                      ExpectedDeliveryDate = null
+                                                  });
+        AssertValidity(true,
+                       Get<UpdateOrderItemCommand>() with
+                                                     {
+                                                         Price = null,
+                                                         ExpectedDeliveryDate = null
+                                                     });
+        AssertItems(true, CreateItem());
+    }
+
+    /// <summary>
     /// Texts can have the maximum length, but not more
     /// </summary>
     [Fact]
@@ -201,6 +273,107 @@ public sealed class SyncCommandValidatorTests
                                                       {
                                                           Label = text
                                                       });
+    }
+
+    /// <summary>
+    /// Texts of orders can have the maximum length, but not more
+    /// </summary>
+    [Fact]
+    public void TextLengthsOfOrdersAreLimited()
+    {
+        AssertText(OrderLimits.ShopLength,
+                   text => Get<CreateOrderCommand>() with
+                                                     {
+                                                         Shop = text
+                                                     });
+        AssertText(OrderLimits.OrderNumberLength,
+                   text => Get<CreateOrderCommand>() with
+                                                     {
+                                                         OrderNumber = text
+                                                     });
+        AssertText(OrderLimits.ShopLength,
+                   text => Get<UpdateOrderCommand>() with
+                                                     {
+                                                         Shop = text
+                                                     });
+        AssertText(OrderLimits.OrderNumberLength,
+                   text => Get<UpdateOrderCommand>() with
+                                                     {
+                                                         OrderNumber = text
+                                                     });
+
+        const string prefix = "https://example.com/";
+
+        AssertText(OrderLimits.UrlLength - prefix.Length,
+                   text => Get<CreateOrderCommand>() with
+                                                     {
+                                                         Url = prefix + text
+                                                     });
+        AssertText(OrderLimits.UrlLength - prefix.Length,
+                   text => Get<UpdateOrderCommand>() with
+                                                     {
+                                                         Url = prefix + text
+                                                     });
+    }
+
+    /// <summary>
+    /// The address of an order is an absolute address of a website
+    /// </summary>
+    /// <param name="url">Address</param>
+    /// <param name="isValid">Whether the address is valid</param>
+    [Theory]
+    [InlineData("http://example.com", true)]
+    [InlineData("https://example.com/orders?id=1#item", true)]
+    [InlineData("HTTPS://example.com/orders/1", true)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("data:text/html,test", false)]
+    [InlineData("ftp://example.com/orders/1", false)]
+    [InlineData("example.com/orders/1", false)]
+    [InlineData("/orders/1", false)]
+    [InlineData("//example.com/orders/1", false)]
+    [InlineData("https://", false)]
+    [InlineData("https:example.com", false)]
+    [InlineData("https://exa mple.com", false)]
+    [InlineData("", false)]
+    [InlineData(" ", false)]
+    public void UrlIsChecked(string url, bool isValid)
+    {
+        AssertValidity(isValid,
+                       Get<CreateOrderCommand>() with
+                                                 {
+                                                     Url = url
+                                                 });
+        AssertValidity(isValid,
+                       Get<UpdateOrderCommand>() with
+                                                 {
+                                                     Url = url
+                                                 });
+    }
+
+    /// <summary>
+    /// An order needs at least one item, and every item an identifier of its own
+    /// </summary>
+    [Fact]
+    public void ItemsAreChecked()
+    {
+        var item = CreateItem();
+
+        AssertItems(true, item, CreateItem());
+        AssertItems(false);
+        AssertItems(false,
+                    item,
+                    CreateItem() with
+                                 {
+                                     Id = item.Id
+                                 });
+
+        // A request can carry null for the list and its entries, although both are declared as not nullable.
+        AssertItems(false, item, null!);
+        AssertValidity(false,
+                       Get<CreateOrderCommand>() with
+                                                 {
+                                                     Items = null!
+                                                 });
     }
 
     /// <summary>
@@ -283,7 +456,7 @@ public sealed class SyncCommandValidatorTests
     /// <param name="listPrice">List price</param>
     /// <param name="isValid">Whether the price is valid</param>
     [Theory]
-    [MemberData(nameof(ListPrices))]
+    [MemberData(nameof(Prices))]
     public void ListPriceIsChecked(string listPrice, bool isValid)
     {
         AssertValidity(isValid,
@@ -291,6 +464,34 @@ public sealed class SyncCommandValidatorTests
                                                   {
                                                       ListPrice = decimal.Parse(listPrice, CultureInfo.InvariantCulture)
                                                   });
+    }
+
+    /// <summary>
+    /// Prices of order items must be storable without rounding
+    /// </summary>
+    /// <param name="price">Price</param>
+    /// <param name="isValid">Whether the price is valid</param>
+    [Theory]
+    [MemberData(nameof(Prices))]
+    public void PriceOfOrderItemIsChecked(string price, bool isValid)
+    {
+        var value = decimal.Parse(price, CultureInfo.InvariantCulture);
+
+        AssertValidity(isValid,
+                       Get<AddOrderItemCommand>() with
+                                                  {
+                                                      Price = value
+                                                  });
+        AssertValidity(isValid,
+                       Get<UpdateOrderItemCommand>() with
+                                                     {
+                                                         Price = value
+                                                     });
+        AssertItems(isValid,
+                    CreateItem() with
+                                 {
+                                     Price = value
+                                 });
     }
 
     /// <summary>
@@ -326,6 +527,33 @@ public sealed class SyncCommandValidatorTests
         return SyncTestData.CreateCommandsOfEveryType()
                            .OfType<TCommand>()
                            .Single();
+    }
+
+    /// <summary>
+    /// Creates a valid item of a new order without optional values
+    /// </summary>
+    /// <returns>The item</returns>
+    private static CreateOrderItem CreateItem()
+    {
+        return new CreateOrderItem
+               {
+                   Id = Guid.CreateVersion7(),
+                   VolumeId = Guid.CreateVersion7()
+               };
+    }
+
+    /// <summary>
+    /// Asserts whether a new order with items is valid
+    /// </summary>
+    /// <param name="isValid">Expected validity</param>
+    /// <param name="items">Items</param>
+    private static void AssertItems(bool isValid, params CreateOrderItem[] items)
+    {
+        AssertValidity(isValid,
+                       Get<CreateOrderCommand>() with
+                                                 {
+                                                     Items = items
+                                                 });
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -24,6 +25,12 @@ namespace Tsundoku.Shared.Features.Sync;
 [JsonDerivedType(typeof(DeleteVolumeCommand), "DeleteVolume")]
 [JsonDerivedType(typeof(SetVolumeStatusCommand), "SetVolumeStatus")]
 [JsonDerivedType(typeof(SetVolumeCoverCommand), "SetVolumeCover")]
+[JsonDerivedType(typeof(MarkVolumeReceivedCommand), "MarkVolumeReceived")]
+[JsonDerivedType(typeof(CreateOrderCommand), "CreateOrder")]
+[JsonDerivedType(typeof(UpdateOrderCommand), "UpdateOrder")]
+[JsonDerivedType(typeof(AddOrderItemCommand), "AddOrderItem")]
+[JsonDerivedType(typeof(UpdateOrderItemCommand), "UpdateOrderItem")]
+[JsonDerivedType(typeof(CancelOrderItemCommand), "CancelOrderItem")]
 public abstract record SyncCommand
 {
     #region Properties

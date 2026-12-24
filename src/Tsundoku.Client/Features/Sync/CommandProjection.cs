@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -108,13 +109,19 @@ public static class CommandProjection
 
             case DeleteVolumeCommand delete:
                 {
-                    Delete(state.Volumes, delete.EntityId);
+                    DeleteVolume(state, delete.EntityId);
                 }
                 break;
 
             case SetVolumeStatusCommand status:
                 {
-                    Change(state.Volumes, status.EntityId, volume => SetStatus(volume, status.Status, dispatchedAt));
+                    SetStatus(state, status.EntityId, status.Status, dispatchedAt);
+                }
+                break;
+
+            case MarkVolumeReceivedCommand received:
+                {
+                    SetStatus(state, received.EntityId, VolumeStatus.Received, dispatchedAt);
                 }
                 break;
 
@@ -127,6 +134,59 @@ public static class CommandProjection
                                             {
                                                 CoverImageId = cover.CoverImageId
                                             });
+                }
+                break;
+
+            default:
+                {
+                    ApplyToOrder(state, command);
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Applies a command of an order or an order item
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    private static void ApplyToOrder(CollectionState state, SyncCommand command)
+    {
+        switch (command)
+        {
+            case CreateOrderCommand create:
+                {
+                    CreateOrder(state, create);
+                }
+                break;
+
+            case UpdateOrderCommand update:
+                {
+                    Change(state.Orders, update.EntityId, order => Update(order, update));
+                }
+                break;
+
+            case AddOrderItemCommand add:
+                {
+                    AddOrderItem(state, add);
+                }
+                break;
+
+            case UpdateOrderItemCommand update:
+                {
+                    Change(state.OrderItems,
+                           update.EntityId,
+                           item => item with
+                                        {
+                                            Price = update.Price,
+                                            ExpectedDeliveryDate = update.ExpectedDeliveryDate
+                                        });
+                }
+                break;
+
+            case CancelOrderItemCommand cancel:
+                {
+                    CancelOrderItem(state, cancel.EntityId);
                 }
                 break;
 
@@ -222,6 +282,119 @@ public static class CommandProjection
     }
 
     /// <summary>
+    /// Creates an order with its items, unless one of them already exists or one of the volumes cannot be ordered
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    private static void CreateOrder(CollectionState state, CreateOrderCommand command)
+    {
+        if (state.Orders.ContainsKey(command.EntityId)
+            || command.Items.Any(item => state.OrderItems.ContainsKey(item.Id) || CanBeOrdered(state, item.VolumeId) == false))
+        {
+            return;
+        }
+
+        state.Orders.Add(command.EntityId,
+                         new OrderDto
+                         {
+                             Id = command.EntityId,
+                             Version = 1,
+                             Shop = command.Shop,
+                             OrderDate = command.OrderDate,
+                             Url = command.Url,
+                             OrderNumber = command.OrderNumber
+                         });
+
+        foreach (var item in command.Items)
+        {
+            AddOrderItem(state,
+                         new OrderItemDto
+                         {
+                             Id = item.Id,
+                             Version = 1,
+                             OrderId = command.EntityId,
+                             VolumeId = item.VolumeId,
+                             Price = item.Price,
+                             ExpectedDeliveryDate = item.ExpectedDeliveryDate
+                         });
+        }
+    }
+
+    /// <summary>
+    /// Adds a volume to an order, unless the item already exists, the order is missing or the volume cannot be ordered
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    private static void AddOrderItem(CollectionState state, AddOrderItemCommand command)
+    {
+        if (state.OrderItems.ContainsKey(command.EntityId)
+            || IsAvailable(state.Orders, command.OrderId) == false
+            || CanBeOrdered(state, command.VolumeId) == false)
+        {
+            return;
+        }
+
+        AddOrderItem(state,
+                     new OrderItemDto
+                     {
+                         Id = command.EntityId,
+                         Version = 1,
+                         OrderId = command.OrderId,
+                         VolumeId = command.VolumeId,
+                         Price = command.Price,
+                         ExpectedDeliveryDate = command.ExpectedDeliveryDate
+                     });
+    }
+
+    /// <summary>
+    /// Adds an item and sets its volume to ordered
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="item">Item</param>
+    private static void AddOrderItem(CollectionState state, OrderItemDto item)
+    {
+        state.OrderItems.Add(item.Id, item);
+
+        Change(state.Volumes,
+               item.VolumeId,
+               volume => volume with
+                                {
+                                    Status = VolumeStatus.Ordered
+                                });
+    }
+
+    /// <summary>
+    /// Cancels an open order item and resets its volume according to the shared rule
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="id">Identifier of the item</param>
+    private static void CancelOrderItem(CollectionState state, Guid id)
+    {
+        if (IsAvailable(state.OrderItems, id) == false
+            || IsOpen(state.OrderItems[id]) == false)
+        {
+            return;
+        }
+
+        Change(state.OrderItems,
+               id,
+               item => item with
+                            {
+                                IsCancelled = true
+                            });
+
+        var volumeId = state.OrderItems[id].VolumeId;
+        var hasOtherOpenItem = GetOrderItems(state, volumeId).Any(IsOpen);
+
+        Change(state.Volumes,
+               volumeId,
+               volume => volume with
+                                {
+                                    Status = OrderItemRules.GetStatusAfterCancellation(volume.Status, hasOtherOpenItem)
+                                });
+    }
+
+    /// <summary>
     /// Replaces the editable values of a series except its cover
     /// </summary>
     /// <param name="series">Series</param>
@@ -276,23 +449,117 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Changes the status of a volume
+    /// Replaces the editable values of an order
     /// </summary>
-    /// <param name="volume">Volume</param>
-    /// <param name="status">New status</param>
-    /// <param name="dispatchedAt">Point in time at which the command was dispatched</param>
-    /// <returns>The changed volume</returns>
-    private static VolumeDto SetStatus(VolumeDto volume, VolumeStatus status, DateTimeOffset dispatchedAt)
+    /// <param name="order">Order</param>
+    /// <param name="command">Command</param>
+    /// <returns>The changed order</returns>
+    private static OrderDto Update(OrderDto order, UpdateOrderCommand command)
     {
-        return volume with
-                      {
-                          Status = status,
-                          ReceivedAt = VolumeReceipt.GetReceivedAt(volume.Status, volume.ReceivedAt, status, dispatchedAt)
-                      };
+        return order with
+                     {
+                         Shop = command.Shop,
+                         OrderDate = command.OrderDate,
+                         Url = command.Url,
+                         OrderNumber = command.OrderNumber
+                     };
     }
 
     /// <summary>
-    /// Deletes a series with its editions and volumes
+    /// Changes the status of a volume. A receipt delivers the open item that was added first, and changing the volume back to ordered
+    /// reopens this item
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="id">Identifier of the volume</param>
+    /// <param name="status">New status</param>
+    /// <param name="dispatchedAt">Point in time at which the command was dispatched</param>
+    private static void SetStatus(CollectionState state, Guid id, VolumeStatus status, DateTimeOffset dispatchedAt)
+    {
+        if (IsAvailable(state.Volumes, id) == false)
+        {
+            return;
+        }
+
+        var before = state.Volumes[id];
+
+        if (before.Status != VolumeStatus.Received && status == VolumeStatus.Received)
+        {
+            SetDeliveredAt(state, GetOrderItems(state, id).FirstOrDefault(IsOpen), dispatchedAt);
+        }
+        else if (before.Status == VolumeStatus.Received && status == VolumeStatus.Ordered && before.ReceivedAt != null)
+        {
+            SetDeliveredAt(state, GetOrderItems(state, id).FirstOrDefault(item => item.DeliveredAt == before.ReceivedAt), null);
+        }
+
+        Change(state.Volumes,
+               id,
+               volume => volume with
+                                {
+                                    Status = status,
+                                    ReceivedAt = VolumeReceipt.GetReceivedAt(volume.Status, volume.ReceivedAt, status, dispatchedAt)
+                                });
+    }
+
+    /// <summary>
+    /// Delivers or reopens an order item
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="item">Item, or <see langword="null"/> to change nothing</param>
+    /// <param name="deliveredAt">Point in time of the delivery, or <see langword="null"/> to reopen the item</param>
+    private static void SetDeliveredAt(CollectionState state, OrderItemDto? item, DateTimeOffset? deliveredAt)
+    {
+        if (item == null)
+        {
+            return;
+        }
+
+        Change(state.OrderItems,
+               item.Id,
+               current => current with
+                                  {
+                                      DeliveredAt = deliveredAt
+                                  });
+    }
+
+    /// <summary>
+    /// Gets the order items of a volume that are not deleted
+    /// </summary>
+    /// <param name="state">Entities of the collection</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns>The items ordered by their creation</returns>
+    private static List<OrderItemDto> GetOrderItems(CollectionState state, Guid volumeId)
+    {
+        return state.OrderItems
+                    .Values
+                    .Where(item => item.IsDeleted == false && item.VolumeId == volumeId)
+                    .OrderBy(item => item.Id)
+                    .ToList();
+    }
+
+    /// <summary>
+    /// Checks whether the delivery of an order item is outstanding
+    /// </summary>
+    /// <param name="item">Item</param>
+    /// <returns><see langword="true"/> if the item is open</returns>
+    private static bool IsOpen(OrderItemDto item)
+    {
+        return OrderItemRules.IsOpen(item.IsCancelled, item.DeliveredAt);
+    }
+
+    /// <summary>
+    /// Checks whether a volume is available and not received yet
+    /// </summary>
+    /// <param name="state">Entities of the collection</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns><see langword="true"/> if the volume can be ordered</returns>
+    private static bool CanBeOrdered(CollectionState state, Guid volumeId)
+    {
+        return IsAvailable(state.Volumes, volumeId)
+               && state.Volumes[volumeId].Status != VolumeStatus.Received;
+    }
+
+    /// <summary>
+    /// Deletes a series with its editions, volumes and their order items
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="id">Identifier of the series</param>
@@ -318,7 +585,7 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Deletes an edition with its volumes
+    /// Deletes an edition with its volumes and their order items
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="id">Identifier of the edition</param>
@@ -337,10 +604,25 @@ public static class CommandProjection
 
         foreach (var volumeId in volumeIds)
         {
-            Delete(state.Volumes, volumeId);
+            DeleteVolume(state, volumeId);
         }
 
         Delete(state.Editions, id);
+    }
+
+    /// <summary>
+    /// Deletes a volume with its order items; their orders stay
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="id">Identifier of the volume</param>
+    private static void DeleteVolume(CollectionState state, Guid id)
+    {
+        foreach (var item in GetOrderItems(state, id))
+        {
+            Delete(state.OrderItems, item.Id);
+        }
+
+        Delete(state.Volumes, id);
     }
 
     /// <summary>

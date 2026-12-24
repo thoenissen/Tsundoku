@@ -63,7 +63,7 @@ public sealed class CollectionEntitiesTests : IClassFixture<PostgreSqlFixture>, 
     #region Methods
 
     /// <summary>
-    /// Every field of a series, an edition, a volume and a cover image is stored and loaded unchanged
+    /// Every field of a series, an edition, a volume, a cover image, an order and an order item is stored and loaded unchanged
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -114,7 +114,27 @@ public sealed class CollectionEntitiesTests : IClassFixture<PostgreSqlFixture>, 
                          ReceivedAt = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero)
                      };
 
-        await AddAsync(volume, edition, series, coverImage);
+        var order = new Order
+                    {
+                        Id = Guid.CreateVersion7(),
+                        Shop = "Shop",
+                        OrderDate = new DateOnly(2026, 12, 1),
+                        Url = "https://example.com/orders/1",
+                        OrderNumber = "A-1"
+                    };
+
+        var orderItem = new OrderItem
+                        {
+                            Id = Guid.CreateVersion7(),
+                            OrderId = order.Id,
+                            VolumeId = volume.Id,
+                            Price = 12.99m,
+                            ExpectedDeliveryDate = new DateOnly(2026, 12, 15),
+                            IsCancelled = true,
+                            DeliveredAt = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero)
+                        };
+
+        await AddAsync(orderItem, order, volume, edition, series, coverImage);
 
         await using (var context = CreateContext())
         {
@@ -122,11 +142,15 @@ public sealed class CollectionEntitiesTests : IClassFixture<PostgreSqlFixture>, 
             var storedSeries = await context.Series.SingleAsync(TestContext.Current.CancellationToken);
             var storedEdition = await context.Editions.SingleAsync(TestContext.Current.CancellationToken);
             var storedVolume = await context.Volumes.SingleAsync(TestContext.Current.CancellationToken);
+            var storedOrder = await context.Orders.SingleAsync(TestContext.Current.CancellationToken);
+            var storedOrderItem = await context.OrderItems.SingleAsync(TestContext.Current.CancellationToken);
 
             Assert.Equivalent(coverImage, storedCoverImage, strict: true);
             Assert.Equivalent(series, storedSeries, strict: true);
             Assert.Equivalent(edition, storedEdition, strict: true);
             Assert.Equivalent(volume, storedVolume, strict: true);
+            Assert.Equivalent(order, storedOrder, strict: true);
+            Assert.Equivalent(orderItem, storedOrderItem, strict: true);
         }
     }
 

@@ -18,17 +18,17 @@ public static class VolumeLimits
     public const int IsbnLength = 13;
 
     /// <summary>
-    /// Maximum number of digits of the list price, including the decimals
+    /// Maximum number of digits of the list price and of the price of an order item, including the decimals
     /// </summary>
     public const int ListPricePrecision = 10;
 
     /// <summary>
-    /// Maximum number of decimals of the list price
+    /// Maximum number of decimals of the list price and of the price of an order item
     /// </summary>
     public const int ListPriceScale = 2;
 
     /// <summary>
-    /// Highest list price allowed by <see cref="ListPricePrecision"/> and <see cref="ListPriceScale"/>
+    /// Highest list price and price of an order item allowed by <see cref="ListPricePrecision"/> and <see cref="ListPriceScale"/>
     /// </summary>
     public const decimal MaxListPrice = 99_999_999.99m;
 

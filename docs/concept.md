@@ -185,7 +185,7 @@ Every synchronized entity has:
 
 `ChangeSequence` is assigned by the database: every synchronized table has a `BEFORE INSERT OR UPDATE` row trigger that calls the shared function `set_change_sequence()`. The function first takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) with a fixed key and then sets `change_sequence := nextval('change_sequence')`. The lock is held until the transaction commits, so transactions that change synchronized entities are serialized and the order of the change sequence equals the commit order. Without this, a transaction could draw a smaller value but commit after a client has already pulled a larger one, and the client would miss the change. EF Core never writes the column and reads the assigned value back on every save. A migration that creates the table of a synchronized entity must add the trigger (`migrationBuilder.CreateChangeSequenceTrigger(table)`); an integration test fails if a synchronized table has no trigger.
 
-The trigger takes the lock only at the first write. The execution of a command (see [9](#9-offline-support)) therefore takes the same lock at the start of its transaction, before its first read (`Database.AcquireChangeSequenceLockAsync()`), so its checks and version comparisons cannot be outdated by a simultaneous writer. Any other code that reads and then changes series, editions or volumes in a transaction has to do the same.
+The trigger takes the lock only at the first write. The execution of a command (see [9](#9-offline-support)) therefore takes the same lock at the start of its transaction, before its first read (`Database.AcquireChangeSequenceLockAsync()`), so its checks and version comparisons cannot be outdated by a simultaneous writer. Any other code that reads and then changes series, editions, volumes, orders or order items in a transaction has to do the same.
 
 `ExecuteUpdate` and `ExecuteDelete` bypass the interceptor and must not be used on synchronized entities: the trigger still assigns a new `ChangeSequence`, but `Version`, the audit fields and the soft delete are skipped.
 
@@ -200,8 +200,8 @@ Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and 
 | `Series` | `AniListMediaId` (unique), `Type` (`Manga` / `LightNovel`), `TitleRomaji`, `TitleEnglish` (optional), `TitleNative` (optional), `CoverImageId` (optional), `AniListVolumeCount` (optional), `PublicationStatus` (optional; `Releasing` / `Finished` / `NotYetReleased` / `Cancelled` / `Hiatus`) |
 | `Edition` | `SeriesId`, `Name` (e.g. "German edition"), `Language` (`De` / `En`), `Publisher` (optional), `IsSpecialEdition` |
 | `Volume` | `EditionId`, `Number` (decimal, supports e.g. 2.5), `Label` (optional), `Isbn` (unique, optional; ISBN-13 digits without separators, with the prefix 978 or 979 and a valid check digit), `ReleaseDate` (optional), `ListPrice` (optional), `CoverImageId` (optional), `Status` (`NotOwned` / `Wishlist` / `Ordered` / `Received`), `ReceivedAt` (optional) |
-| `Order` | `Shop`, `OrderDate`, `Url`, `OrderNumber` (optional) |
-| `OrderItem` | `OrderId`, `VolumeId`, `Price` (EUR), `ExpectedDeliveryDate`, `IsCancelled`, `DeliveredAt` |
+| `Order` | `Shop`, `OrderDate`, `Url` (optional; an absolute `http` or `https` address), `OrderNumber` (optional) |
+| `OrderItem` | `OrderId`, `VolumeId`, `Price` (EUR, optional), `ExpectedDeliveryDate` (optional), `IsCancelled`, `DeliveredAt` (optional; empty until the delivery) |
 | `AppUser` | `KeycloakSubject`, `DisplayName`, `Culture`, `AniListUserId`, `AniListTokenEncrypted`, `AniListTokenExpiresAt` |
 | `ReadingProgress` | `UserId`, `AniListMediaId`, `ProgressVolumes`, `ProgressChapters`, `ListStatus`, `SyncedAt` |
 | `VolumeReadOverride` | `UserId`, `VolumeId`, `IsRead` |
@@ -216,6 +216,8 @@ Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and 
 There is exactly one shared collection, so no collection entity is needed.
 
 The uniqueness of `Isbn` and `AniListMediaId` ignores tombstones, so a deleted series can be added again as a new one. The ISBNs of its volumes only become available again when the volumes are tombstoned as well, which the command deleting the series or edition has to do. Enum values are stored as text, using the names of the enum members (for example `De` and `En`).
+
+An order is created together with its items and has at least one of them. The address of an order is shown as a link, so other schemes than `http` and `https` are rejected. Deleting a volume, alone or with its edition or series, tombstones its order items in every state. The order itself stays, even without items.
 
 `SystemSetting` is never synchronized to clients. It does not derive from the common base entity, and `Key` is its primary key.
 
@@ -239,10 +241,14 @@ NotOwned → Wishlist → Ordered → Received
 
 - **Pre-ordered** is not a status but derived: `Status == Ordered` and `ReleaseDate` is in the future.
 - A volume is **missing** if it is neither received nor ordered (`NotOwned` or `Wishlist`). A series has missing volumes if at least one of its recorded volumes is missing.
-- Adding a volume to an order sets it to `Ordered`.
-- Marking a volume as received (scan or manual) sets `Received` and `ReceivedAt`, and sets `DeliveredAt` on its open order item.
+- An order item is **open** if it is neither cancelled nor delivered.
+- Adding a volume to an order sets it to `Ordered`. A received volume cannot be added to an order.
+- Marking a volume as received (scan or manual) sets `Received` and `ReceivedAt`, and sets `DeliveredAt` on its open order item to the same point in time.
+- If a volume has several open order items, receiving it delivers the one that was added first. The others stay open. Marking a volume as received that is already received does not deliver a further item.
 - `ReceivedAt` belongs to the `Received` status: setting `Received` again keeps it, and leaving `Received` clears it.
-- Cancelling an order item resets the volume to `Wishlist`, unless another open order item exists for it.
+- Changing `Received` back to `Ordered` reopens the order item that this receipt completed. Every other manual status change leaves the order items as they are.
+- Cancelling an order item resets a volume that is `Ordered` to `Wishlist`, unless another open order item exists for it. A volume with any other status keeps it.
+- A delivered order item cannot be cancelled. For a return, the volume is first set back to `Ordered`, which reopens the item.
 - A volume can be set to `Received` without an order (e.g. bought in a store).
 
 ### 7.2 Read state (per user)
@@ -316,9 +322,9 @@ All schedules use the configured time zone.
 ## 9. Offline Support
 
 - **Local store:** IndexedDB holds a complete copy of the collection, cover images and the command outbox. Accessed through a small own JavaScript module wrapped by a C# service.
-- **Pull:** `GET /api/sync/changes?since={cursor}` returns all changed entities (including tombstones) and a new cursor (the highest `ChangeSequence` returned). Because change sequences are assigned in commit order (see [6.1](#61-common-fields)), no change can appear later with a value below a cursor a client has already received. The feed contains series, editions and volumes, but neither users nor cover images (the data of a cover image is requested separately, see [6.2](#62-entities)). It is read from one database snapshot, so a cursor never skips a change committed while the feed was read. Sync runs on startup, when the app becomes visible, when the connection returns, and periodically.
-- **Push:** `POST /api/sync/commands` uploads **intent-based commands** (`MarkVolumeReceived`, `SetVolumeStatus`, `SetVolumeCover`, `SetSeriesCover`, `CreateOrder`, `UpdateVolume`, ...). Every command carries a `CommandId` (idempotency) and a `BaseVersion`. Image data is not part of a command: the outbox sends an uploaded cover with `PUT /api/covers/{id}` before the command that refers to its ID, and the ID makes this upload idempotent (see [6.2](#62-entities)). A command that refers to a cover the server has not stored is `Rejected`. A cover from AniList is stored before the command as well, but as part of the online-only flows that add a series or take the cover for an existing one, not by the outbox. Each command returns one of four results: `Applied`, `Duplicate` (already applied before), `Conflict` (applied over a newer change) or `Rejected` (not applied, with a reason such as an invalid value or a duplicate ISBN). A bulk change consists of several commands in one request. Each command is atomic, the request is not: a rejected command does not affect the others.
-- **Conflicts:** last write wins, conflicts are logged. A command conflicts if its `BaseVersion` differs from the current version of the entity. The exception is a deletion, which stands: a later change to a deleted series, edition or volume, and adding something below it, is rejected and logged, and nothing is restored. Intent-based status commands rarely conflict.
+- **Pull:** `GET /api/sync/changes?since={cursor}` returns all changed entities (including tombstones) and a new cursor (the highest `ChangeSequence` returned). Because change sequences are assigned in commit order (see [6.1](#61-common-fields)), no change can appear later with a value below a cursor a client has already received. The feed contains series, editions, volumes, orders and order items, but neither users nor cover images (the data of a cover image is requested separately, see [6.2](#62-entities)). It is read from one database snapshot, so a cursor never skips a change committed while the feed was read. Sync runs on startup, when the app becomes visible, when the connection returns, and periodically.
+- **Push:** `POST /api/sync/commands` uploads **intent-based commands** (`MarkVolumeReceived`, `SetVolumeStatus`, `SetVolumeCover`, `SetSeriesCover`, `CreateOrder`, `UpdateOrder`, `AddOrderItem`, `UpdateOrderItem`, `CancelOrderItem`, `UpdateVolume`, ...). Every command carries a `CommandId` (idempotency) and a `BaseVersion`. Image data is not part of a command: the outbox sends an uploaded cover with `PUT /api/covers/{id}` before the command that refers to its ID, and the ID makes this upload idempotent (see [6.2](#62-entities)). A command that refers to a cover the server has not stored is `Rejected`. A cover from AniList is stored before the command as well, but as part of the online-only flows that add a series or take the cover for an existing one, not by the outbox. Each command returns one of four results: `Applied`, `Duplicate` (already applied before), `Conflict` (applied over a newer change) or `Rejected` (not applied, with a reason such as an invalid value or a duplicate ISBN). A bulk change consists of several commands in one request. Each command is atomic, the request is not: a rejected command does not affect the others.
+- **Conflicts:** last write wins, conflicts are logged. A command conflicts if its `BaseVersion` differs from the current version of the entity. The exception is a deletion, which stands: a later change to a deleted series, edition, volume, order or order item, and adding something below it or ordering a deleted volume, is rejected and logged, and nothing is restored. Intent-based status commands rarely conflict.
 - **Client data access:** pages **always read from the local store** and **always write through the outbox**. The client data layer is designed this way from milestone M1 on, so M5 extends it instead of retrofitting offline support.
 - **Persistence:** request `navigator.storage.persist()`; recommend installing the PWA, because browsers (especially Safari) may evict storage of non-installed sites.
 - **Expired session while online:** show a notice, redirect to the Keycloak login, then flush the outbox. The outbox is never lost.

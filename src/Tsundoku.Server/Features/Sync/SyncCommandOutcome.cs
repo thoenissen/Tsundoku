@@ -21,7 +21,7 @@ public sealed class SyncCommandOutcome
     public SyncCommandError? Error { get; init; }
 
     /// <summary>
-    /// Version of the entity before the command, or of the deleted parent if the command creates an entity below one
+    /// Version of the entity before the command, or of the deleted parent or volume if the command creates an entity that refers to one
     /// </summary>
     public long? CurrentVersion { get; init; }
 

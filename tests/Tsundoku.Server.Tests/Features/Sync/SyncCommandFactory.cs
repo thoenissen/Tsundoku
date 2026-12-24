@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -210,6 +211,126 @@ public static class SyncCommandFactory
                    EntityId = volumeId,
                    BaseVersion = baseVersion,
                    CoverImageId = coverImageId
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that marks a volume as received
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <returns>The command</returns>
+    public static MarkVolumeReceivedCommand MarkVolumeReceived(Guid volumeId, long baseVersion)
+    {
+        return new MarkVolumeReceivedCommand
+               {
+                   EntityId = volumeId,
+                   BaseVersion = baseVersion
+               };
+    }
+
+    /// <summary>
+    /// Creates the values of an item that is created together with its order
+    /// </summary>
+    /// <param name="volumeId">Identifier of the ordered volume</param>
+    /// <param name="id">Identifier of the item, or <see langword="null"/> to generate one</param>
+    /// <returns>The values</returns>
+    public static CreateOrderItem OrderItem(Guid volumeId, Guid? id = null)
+    {
+        return new CreateOrderItem
+               {
+                   Id = id ?? Guid.CreateVersion7(),
+                   VolumeId = volumeId
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that creates an order
+    /// </summary>
+    /// <param name="items">Items of the order</param>
+    /// <returns>The command</returns>
+    public static CreateOrderCommand CreateOrder(params CreateOrderItem[] items)
+    {
+        return new CreateOrderCommand
+               {
+                   EntityId = Guid.CreateVersion7(),
+                   BaseVersion = 0,
+                   Shop = "Shop",
+                   OrderDate = new DateOnly(2026, 12, 1),
+                   Items = items
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that changes every value of an order
+    /// </summary>
+    /// <param name="orderId">Identifier of the order</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <param name="url">New address</param>
+    /// <param name="orderNumber">New order number</param>
+    /// <returns>The command</returns>
+    public static UpdateOrderCommand UpdateOrder(Guid orderId, long baseVersion, string? url = null, string? orderNumber = null)
+    {
+        return new UpdateOrderCommand
+               {
+                   EntityId = orderId,
+                   BaseVersion = baseVersion,
+                   Shop = "Changed shop",
+                   OrderDate = new DateOnly(2026, 12, 2),
+                   Url = url,
+                   OrderNumber = orderNumber
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that adds a volume to an order
+    /// </summary>
+    /// <param name="orderId">Identifier of the order</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <param name="id">Identifier of the item, or <see langword="null"/> to generate one</param>
+    /// <returns>The command</returns>
+    public static AddOrderItemCommand AddOrderItem(Guid orderId, Guid volumeId, Guid? id = null)
+    {
+        return new AddOrderItemCommand
+               {
+                   EntityId = id ?? Guid.CreateVersion7(),
+                   BaseVersion = 0,
+                   OrderId = orderId,
+                   VolumeId = volumeId
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that changes every value of an order item
+    /// </summary>
+    /// <param name="itemId">Identifier of the item</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <param name="price">New price</param>
+    /// <param name="expectedDeliveryDate">New expected delivery date</param>
+    /// <returns>The command</returns>
+    public static UpdateOrderItemCommand UpdateOrderItem(Guid itemId, long baseVersion, decimal? price = null, DateOnly? expectedDeliveryDate = null)
+    {
+        return new UpdateOrderItemCommand
+               {
+                   EntityId = itemId,
+                   BaseVersion = baseVersion,
+                   Price = price,
+                   ExpectedDeliveryDate = expectedDeliveryDate
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that cancels an order item
+    /// </summary>
+    /// <param name="itemId">Identifier of the item</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <returns>The command</returns>
+    public static CancelOrderItemCommand CancelOrderItem(Guid itemId, long baseVersion)
+    {
+        return new CancelOrderItemCommand
+               {
+                   EntityId = itemId,
+                   BaseVersion = baseVersion
                };
     }
 

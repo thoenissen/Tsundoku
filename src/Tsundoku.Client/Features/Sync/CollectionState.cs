@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -18,6 +19,8 @@ public sealed class CollectionState
         Series = [];
         Editions = [];
         Volumes = [];
+        Orders = [];
+        OrderItems = [];
     }
 
     /// <summary>
@@ -29,6 +32,8 @@ public sealed class CollectionState
         Series = new Dictionary<Guid, SeriesDto>(source.Series);
         Editions = new Dictionary<Guid, EditionDto>(source.Editions);
         Volumes = new Dictionary<Guid, VolumeDto>(source.Volumes);
+        Orders = new Dictionary<Guid, OrderDto>(source.Orders);
+        OrderItems = new Dictionary<Guid, OrderItemDto>(source.OrderItems);
     }
 
     #endregion // Constructor
@@ -49,6 +54,16 @@ public sealed class CollectionState
     /// Volumes
     /// </summary>
     public Dictionary<Guid, VolumeDto> Volumes { get; }
+
+    /// <summary>
+    /// Orders
+    /// </summary>
+    public Dictionary<Guid, OrderDto> Orders { get; }
+
+    /// <summary>
+    /// Order items
+    /// </summary>
+    public Dictionary<Guid, OrderItemDto> OrderItems { get; }
 
     #endregion // Properties
 }

@@ -1,4 +1,5 @@
 using Tsundoku.Server.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -105,6 +106,88 @@ public sealed class ClientSynchronizationTests : SyncApiTestBase
             Assert.Null(second.Store.FindVolume(volume.EntityId));
             Assert.NotNull(second.Store.FindEdition(edition.EntityId));
         }
+    }
+
+    /// <summary>
+    /// The state a client shows for order commands before they are sent equals the state stored by the server, which another client sees as well
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ProjectionMatchesServerForOrders()
+    {
+        using (var otherHttpClient = await CreateSignedInClientAsync("Bob"))
+        {
+            var first = new SyncTestClient(Client);
+            var second = new SyncTestClient(otherHttpClient);
+            var series = SyncCommandFactory.CreateSeries();
+            var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+            var volume = SyncCommandFactory.CreateVolume(edition.EntityId);
+
+            await DispatchAsync(first, series, edition, volume);
+
+            var laterItem = SyncCommandFactory.OrderItem(volume.EntityId, Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(2)));
+            var order = SyncCommandFactory.CreateOrder(laterItem);
+            var earlierItem = SyncCommandFactory.AddOrderItem(order.EntityId, volume.EntityId, Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(1)));
+
+            // The first notification is raised before the commands are sent, so it shows the projection.
+            CollectionSnapshot? projected = null;
+
+            first.Store.Changed += () => projected ??= new CollectionSnapshot(first.Store);
+
+            await DispatchAsync(first,
+                                order,
+                                earlierItem,
+                                SyncCommandFactory.MarkVolumeReceived(volume.EntityId, 2),
+                                SyncCommandFactory.SetStatus(volume.EntityId, 3, VolumeStatus.Ordered),
+                                SyncCommandFactory.MarkVolumeReceived(volume.EntityId, 4),
+                                SyncCommandFactory.CancelOrderItem(laterItem.Id, 1));
+
+            var stored = new CollectionSnapshot(first.Store);
+
+            Assert.NotNull(projected);
+            Assert.Equal(2, stored.OrderItems.Count);
+            Assert.Equal(earlierItem.EntityId, Assert.Single(stored.OrderItems, item => item.DeliveredAt != null).Id);
+            Assert.Equal(laterItem.Id, Assert.Single(stored.OrderItems, item => item.IsCancelled).Id);
+            Assert.Equal(VolumeStatus.Received, Assert.Single(stored.Volumes).Status);
+
+            Assert.Equal(stored.Orders, projected.Orders);
+            Assert.Equal(stored.OrderItems.Select(WithoutTime), projected.OrderItems.Select(WithoutTime));
+            Assert.Equal(stored.Volumes.Select(WithoutTime), projected.Volumes.Select(WithoutTime));
+
+            Assert.True(await second.SyncService.PullAsync());
+
+            var seen = new CollectionSnapshot(second.Store);
+
+            Assert.Equal(stored.Orders, seen.Orders);
+            Assert.Equal(stored.OrderItems, seen.OrderItems);
+            Assert.Equal(stored.Volumes, seen.Volumes);
+        }
+    }
+
+    /// <summary>
+    /// Replaces the point in time of a delivery, for which client and server use their own clocks, and keeps whether it is set
+    /// </summary>
+    /// <param name="item">Order item</param>
+    /// <returns>The comparable item</returns>
+    private static OrderItemDto WithoutTime(OrderItemDto item)
+    {
+        return item with
+                    {
+                        DeliveredAt = item.DeliveredAt == null ? null : DateTimeOffset.UnixEpoch
+                    };
+    }
+
+    /// <summary>
+    /// Replaces the point in time of a receipt, for which client and server use their own clocks, and keeps whether it is set
+    /// </summary>
+    /// <param name="volume">Volume</param>
+    /// <returns>The comparable volume</returns>
+    private static VolumeDto WithoutTime(VolumeDto volume)
+    {
+        return volume with
+                      {
+                          ReceivedAt = volume.ReceivedAt == null ? null : DateTimeOffset.UnixEpoch
+                      };
     }
 
     /// <summary>

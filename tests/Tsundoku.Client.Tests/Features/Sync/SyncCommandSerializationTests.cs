@@ -32,7 +32,12 @@ public sealed class SyncCommandSerializationTests
             var json = JsonSerializer.Serialize(command, JsonSerializerOptions.Web);
 
             Assert.StartsWith($"{{\"$type\":\"{command.GetType().Name[..^"Command".Length]}\"", json, StringComparison.Ordinal);
-            Assert.Equal(command, JsonSerializer.Deserialize<SyncCommand>(json, JsonSerializerOptions.Web));
+
+            var deserialized = JsonSerializer.Deserialize<SyncCommand>(json, JsonSerializerOptions.Web);
+
+            // The equality of a record compares a list by its reference, so the values are compared instead.
+            Assert.Equal(command.GetType(), deserialized?.GetType());
+            Assert.Equivalent(command, deserialized, strict: true);
         }
     }
 

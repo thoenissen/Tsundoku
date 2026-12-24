@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -175,6 +176,42 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets all orders
+    /// </summary>
+    /// <returns>The orders in no particular order</returns>
+    public IReadOnlyList<OrderDto> GetOrders()
+    {
+        return _view.Orders
+                    .Values
+                    .Where(order => order.IsDeleted == false)
+                    .ToList();
+    }
+
+    /// <summary>
+    /// Finds an order
+    /// </summary>
+    /// <param name="id">Identifier of the order</param>
+    /// <returns>The order, or <see langword="null"/> if it does not exist or is deleted</returns>
+    public OrderDto? FindOrder(Guid id)
+    {
+        return Find(_view.Orders, id);
+    }
+
+    /// <summary>
+    /// Gets the items of an order
+    /// </summary>
+    /// <param name="orderId">Identifier of the order</param>
+    /// <returns>The items ordered by their creation</returns>
+    public IReadOnlyList<OrderItemDto> GetOrderItems(Guid orderId)
+    {
+        return _view.OrderItems
+                    .Values
+                    .Where(item => item.IsDeleted == false && item.OrderId == orderId)
+                    .OrderBy(item => item.Id)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Adds dispatched commands, whose changes are visible at once
     /// </summary>
     /// <param name="commands">Commands</param>
@@ -245,6 +282,8 @@ public sealed class CollectionStore
         Upsert(_confirmed.Series, changes.Series);
         Upsert(_confirmed.Editions, changes.Editions);
         Upsert(_confirmed.Volumes, changes.Volumes);
+        Upsert(_confirmed.Orders, changes.Orders);
+        Upsert(_confirmed.OrderItems, changes.OrderItems);
 
         _pending.RemoveAll(pending => pending.IsAcknowledged);
 

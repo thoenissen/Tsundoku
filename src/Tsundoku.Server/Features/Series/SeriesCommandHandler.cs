@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Tsundoku.Data;
+using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
@@ -24,6 +25,11 @@ public sealed class SeriesCommandHandler
     /// </summary>
     private readonly TsundokuDbContext _context;
 
+    /// <summary>
+    /// Adapts the order items of the volumes
+    /// </summary>
+    private readonly OrderItemUpdater _orderItemUpdater;
+
     #endregion // Fields
 
     #region Constructor
@@ -32,9 +38,11 @@ public sealed class SeriesCommandHandler
     /// Initializes a new instance of the <see cref="SeriesCommandHandler"/> class
     /// </summary>
     /// <param name="context">Database context</param>
-    public SeriesCommandHandler(TsundokuDbContext context)
+    /// <param name="orderItemUpdater">Adapts the order items of the volumes</param>
+    public SeriesCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater)
     {
         _context = context;
+        _orderItemUpdater = orderItemUpdater;
     }
 
     #endregion // Constructor
@@ -106,7 +114,7 @@ public sealed class SeriesCommandHandler
     }
 
     /// <summary>
-    /// Deletes a series with its editions and volumes
+    /// Deletes a series with its editions, volumes and their order items
     /// </summary>
     /// <param name="command">Command</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
@@ -133,6 +141,8 @@ public sealed class SeriesCommandHandler
         var volumes = await _context.Volumes
                                     .Where(volume => editionIds.Contains(volume.EditionId))
                                     .ToListAsync(cancellationToken);
+
+        await _orderItemUpdater.RemoveItemsAsync(volumes.ConvertAll(volume => volume.Id), cancellationToken);
 
         _context.Volumes.RemoveRange(volumes);
         _context.Editions.RemoveRange(editions);

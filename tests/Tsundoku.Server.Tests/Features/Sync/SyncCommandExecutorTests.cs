@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Versioning;
+using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Server.Features.Volumes;
@@ -104,10 +105,13 @@ public sealed class SyncCommandExecutorTests : IClassFixture<PostgreSqlFixture>
     /// <returns>The executor</returns>
     private static SyncCommandExecutor CreateExecutor(TsundokuDbContext context)
     {
+        var orderItemUpdater = new OrderItemUpdater(context);
+
         return new SyncCommandExecutor(context,
-                                       new SeriesCommandHandler(context),
-                                       new EditionCommandHandler(context),
-                                       new VolumeCommandHandler(context, TimeProvider.System),
+                                       new SeriesCommandHandler(context, orderItemUpdater),
+                                       new EditionCommandHandler(context, orderItemUpdater),
+                                       new VolumeCommandHandler(context, orderItemUpdater, TimeProvider.System),
+                                       new OrderCommandHandler(context),
                                        TimeProvider.System,
                                        new FixedAuditUserProvider(),
                                        NullLogger<SyncCommandExecutor>.Instance);

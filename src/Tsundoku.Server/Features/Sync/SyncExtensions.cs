@@ -1,3 +1,4 @@
+using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Volumes;
 
@@ -22,6 +23,8 @@ public static class SyncExtensions
         services.AddScoped<SeriesCommandHandler>();
         services.AddScoped<EditionCommandHandler>();
         services.AddScoped<VolumeCommandHandler>();
+        services.AddScoped<OrderCommandHandler>();
+        services.AddScoped<OrderItemUpdater>();
 
         return services;
     }
