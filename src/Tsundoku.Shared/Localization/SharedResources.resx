@@ -371,6 +371,12 @@
   <data name="SeriesDetail.OpenAniList" xml:space="preserve">
     <value>View on AniList</value>
   </data>
+  <data name="SeriesDetail.VolumeCount" xml:space="preserve">
+    <value>Volumes according to AniList: {0}</value>
+  </data>
+  <data name="SeriesDetail.PublicationStatus" xml:space="preserve">
+    <value>Publication status: {0}</value>
+  </data>
   <data name="SeriesDetail.NotFound" xml:space="preserve">
     <value>This series is not part of the collection.</value>
   </data>

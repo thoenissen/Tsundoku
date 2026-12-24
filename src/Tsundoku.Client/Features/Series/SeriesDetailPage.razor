@@ -57,6 +57,14 @@ else
                         <span class="media-summary__detail">@title</span>
                     }
                     <span class="media-summary__detail">@L[$"SeriesType.{Series.Type}"]</span>
+                    @if (Series.AniListVolumeCount != null)
+                    {
+                        <span class="media-summary__detail">@L["SeriesDetail.VolumeCount", Series.AniListVolumeCount]</span>
+                    }
+                    @if (Series.PublicationStatus != null)
+                    {
+                        <span class="media-summary__detail">@L["SeriesDetail.PublicationStatus", L[$"PublicationStatus.{Series.PublicationStatus}"]]</span>
+                    }
                     <a href="https://anilist.co/manga/@Series.AniListMediaId" target="_blank" rel="noopener noreferrer">@L["SeriesDetail.OpenAniList"]</a>
                 </div>
             </div>
