@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Features.Sync;
@@ -512,6 +513,44 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A photo above the limit of the server is stored as the browser has scaled it down, then assigned like every other cover
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LargePhotoIsStoredScaledDown()
+    {
+        JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction, _ => true).SetResult(_image);
+
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut, new byte[CoverLimits.MaxImageSize + 1], "image/png");
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("img")));
+
+        var upload = Assert.Single(Uploads);
+        var command = GetSentCommand<SetVolumeCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal("image/jpeg", upload.ContentType);
+        Assert.Equal((_volume.Id, 4, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal($"api/covers/{command.CoverImageId}", cut.Find("img").GetAttribute("src"));
+        AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// The hint tells which files can be chosen and what happens to large ones
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverHintIsShown()
+    {
+        var cut = await RenderPageAsync();
+
+        Assert.Equal("JPEG, PNG or WebP. Images above 5 MB are scaled down.", cut.Find("#volume-detail-cover-hint").TextContent);
+    }
+
+    /// <summary>
     /// Every chosen file is a new image, because browsers keep a stored one
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -618,6 +657,44 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A large photo is also scaled down, stored and assigned if the user leaves the page while the browser scales it down
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LargePhotoChosenBeforeLeavingIsAssigned()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scaling = JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction,
+                                               _ =>
+                                               {
+                                                   requested.TrySetResult();
+
+                                                   return true;
+                                               });
+
+        var cut = await RenderPageAsync();
+        var upload = StartUpload(cut, new byte[CoverLimits.MaxImageSize + 1], "image/jpeg");
+
+        await WaitForRequestAsync(requested.Task);
+
+        await DisposeComponentsAsync();
+
+        Assert.Empty(Uploads);
+
+        scaling.SetResult(_image);
+
+        await upload;
+
+        var request = Assert.Single(Uploads);
+        var command = GetSentCommand<SetVolumeCoverCommand>();
+
+        Assert.NotNull(request.Content);
+        Assert.Equal(_image, request.Content);
+        Assert.Equal((_volume.Id, 4, GetCoverId(request)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id)?.CoverImageId);
+    }
+
+    /// <summary>
     /// A chosen cover is assigned to the volume for which it was chosen, and the volume shown by then is not disturbed
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -713,7 +790,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A file that cannot be a cover is reported and not assigned; an obvious one is not even sent
+    /// A file that cannot be a cover is reported and not assigned; an obvious one, or a large one the browser cannot read as an image, is not even sent
     /// </summary>
     /// <param name="size">Size of the file</param>
     /// <param name="contentType">Content type reported by the browser</param>
@@ -728,6 +805,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     public async Task RefusedCoverIsNotAssigned(int size, string contentType, HttpStatusCode statusCode, int expectedUploads)
     {
         Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(statusCode));
+        JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction, _ => true).SetResult(null);
 
         var cut = await RenderPageAsync();
 
@@ -1179,14 +1257,26 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     /// <returns>A <see cref="Task"/> that ends when the page has finished the change</returns>
     private static Task StartUpload(IRenderedComponent<VolumeDetailPage> cut)
     {
-        // The method of the test library blocks until the page has handled the event completely.
-        return Task.Run(() => ChooseCover(cut), Xunit.TestContext.Current.CancellationToken);
+        return StartUpload(cut, _image, "image/jpeg");
     }
 
     /// <summary>
-    /// Waits until the server has received a request, and fails instead of waiting forever if it is not sent
+    /// Chooses a file as cover without waiting for the outcome
     /// </summary>
-    /// <param name="requested">Task that ends when the server has received the request</param>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="content">Content of the file</param>
+    /// <param name="contentType">Content type reported by the browser</param>
+    /// <returns>A <see cref="Task"/> that ends when the page has finished the change</returns>
+    private static Task StartUpload(IRenderedComponent<VolumeDetailPage> cut, byte[] content, string contentType)
+    {
+        // The method of the test library blocks until the page has handled the event completely.
+        return Task.Run(() => ChooseCover(cut, content, contentType), Xunit.TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Waits until the server or the browser has received a request, and fails instead of waiting forever if it is not sent
+    /// </summary>
+    /// <param name="requested">Task that ends when the request has been received</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private static Task WaitForRequestAsync(Task requested)
     {
