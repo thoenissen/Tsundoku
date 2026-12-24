@@ -20,7 +20,7 @@ The maintainer accepted every recommendation of `01-planner.md`:
 
 ## Follow-up candidates
 - Delete an order entered by mistake (`01-planner.md`): undecided.
-- Deletion questions do not mention order items, only with Q2 = A (`01-planner.md`): undecided.
+- Deletion questions do not mention order items, applies with Q2 = A (`01-planner.md`): undecided.
 
 ## Next step
-Planner folds the answers into `02-planner.md`; then the plan review (`03-plan-reviewer.md`).
+The plan review asks for a revision (first of two). Waits for the maintainer's answers to the two `Maintainer questions` of `03-plan-reviewer.md`; then the planner writes `04-planner.md` addressing all findings.
