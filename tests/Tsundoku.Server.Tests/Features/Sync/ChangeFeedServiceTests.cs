@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Sync;
+using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Server.Tests.Data.Versioning;
 using Tsundoku.Server.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Series;
@@ -66,13 +68,14 @@ public sealed class ChangeFeedServiceTests : IClassFixture<PostgreSqlFixture>
         SyncChangesResponse first;
         SyncChangesResponse second;
 
-        await using (var context = CreateContext(connectionString, interceptor))
-        {
-            var service = new ChangeFeedService(context);
+        using (var options = new OptionsMonitor<GeneralOptions>(new OptionsFactory<GeneralOptions>([], []), [], new OptionsCache<GeneralOptions>()))
+            await using (var context = CreateContext(connectionString, interceptor))
+            {
+                var service = new ChangeFeedService(context, options);
 
-            first = await service.GetChangesAsync(0, TestContext.Current.CancellationToken);
-            second = await service.GetChangesAsync(first.Cursor, TestContext.Current.CancellationToken);
-        }
+                first = await service.GetChangesAsync(0, TestContext.Current.CancellationToken);
+                second = await service.GetChangesAsync(first.Cursor, TestContext.Current.CancellationToken);
+            }
 
         Assert.True(hasCommitted);
         Assert.Single(first.Series.Concat(second.Series));

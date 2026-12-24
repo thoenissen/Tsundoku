@@ -198,6 +198,35 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// A pre-ordered volume is marked until its release date, while the button of its status stays pressed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task PreOrderedVolumeIsMarked()
+    {
+        _timeProvider.SetUtcNow(new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero));
+
+        _collection.Store(_volume with
+                                  {
+                                      Status = VolumeStatus.Ordered,
+                                      ReleaseDate = new DateOnly(2026, 12, 15)
+                                  });
+
+        var cut = await RenderPageAsync();
+        var icon = cut.Find(".volume-status svg").InnerHtml;
+
+        Assert.Equal("Pre-ordered", cut.Find(".volume-status").TextContent.Trim());
+        Assert.Equal("true", FindButton(cut, "Ordered").GetAttribute("aria-pressed"));
+
+        _timeProvider.Advance(TimeSpan.FromDays(1));
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("Ordered", cut.Find(".volume-status").TextContent.Trim()));
+        Assert.NotEqual(icon, cut.Find(".volume-status svg").InnerHtml);
+    }
+
+    /// <summary>
     /// The date of the receipt is the one at the place of the user
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

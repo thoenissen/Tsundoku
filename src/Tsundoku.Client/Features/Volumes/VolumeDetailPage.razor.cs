@@ -64,9 +64,20 @@ public partial class VolumeDetailPage
     public required CoverClient CoverClient { get; set; }
 
     /// <summary>
+    /// Decides whether the volume is pre-ordered
+    /// </summary>
+    [Inject]
+    public required CollectionCalendar Calendar { get; set; }
+
+    /// <summary>
     /// Volume, or <see langword="null"/> if it is not part of the collection
     /// </summary>
     private VolumeDto? Volume => Store.FindVolume(Id);
+
+    /// <summary>
+    /// Whether the volume is pre-ordered, which is shown instead of its status
+    /// </summary>
+    private bool IsPreOrdered => Volume is { } volume && Calendar.IsPreOrdered(volume);
 
     /// <summary>
     /// Edition of the volume

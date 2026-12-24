@@ -104,7 +104,9 @@ Orders and the status of their volumes depend on each other (see [7.1 of the con
 
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The store takes them over as confirmed entities, keeps the new cursor and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting returned to clients. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+
+`CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 
 A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
 

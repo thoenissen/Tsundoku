@@ -47,6 +47,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<SyncClient>();
         Services.AddScoped<CollectionStore>();
+        Services.AddScoped<CollectionCalendar>();
         Services.AddScoped<SyncService>();
         Services.AddScoped<CommandDispatcher>();
         Services.AddScoped<SeriesFilter>();

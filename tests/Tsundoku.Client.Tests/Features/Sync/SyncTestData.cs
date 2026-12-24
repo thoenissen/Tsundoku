@@ -17,6 +17,11 @@ public static class SyncTestData
     /// </summary>
     public const string Isbn = "9783551790019";
 
+    /// <summary>
+    /// Time zone configured on the server unless a test chooses another one
+    /// </summary>
+    public const string TimeZone = "Europe/Berlin";
+
     #endregion // Constants
 
     #region Methods
@@ -116,6 +121,18 @@ public static class SyncTestData
     /// <returns>The response</returns>
     public static SyncChangesResponse CreateChanges(long cursor, params SyncEntityDto[] entities)
     {
+        return CreateChangesInTimeZone(TimeZone, cursor, entities);
+    }
+
+    /// <summary>
+    /// Creates a response of the change feed of a server with another time zone
+    /// </summary>
+    /// <param name="timeZone">Configured time zone</param>
+    /// <param name="cursor">New cursor</param>
+    /// <param name="entities">Changed entities</param>
+    /// <returns>The response</returns>
+    public static SyncChangesResponse CreateChangesInTimeZone(string timeZone, long cursor, params SyncEntityDto[] entities)
+    {
         return new SyncChangesResponse
                {
                    Series = entities.OfType<SeriesDto>().ToList(),
@@ -123,7 +140,8 @@ public static class SyncTestData
                    Volumes = entities.OfType<VolumeDto>().ToList(),
                    Orders = entities.OfType<OrderDto>().ToList(),
                    OrderItems = entities.OfType<OrderItemDto>().ToList(),
-                   Cursor = cursor
+                   Cursor = cursor,
+                   TimeZone = timeZone
                };
     }
 

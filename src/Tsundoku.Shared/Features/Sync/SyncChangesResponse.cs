@@ -5,7 +5,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Shared.Features.Sync;
 
 /// <summary>
-/// Entities changed since a cursor, including deleted ones
+/// Entities changed since a cursor, including deleted ones, and the configured time zone
 /// </summary>
 public sealed class SyncChangesResponse
 {
@@ -40,6 +40,14 @@ public sealed class SyncChangesResponse
     /// Cursor of the next request, which then returns only later changes
     /// </summary>
     public required long Cursor { get; init; }
+
+    /// <summary>
+    /// IANA identifier of the configured time zone, which decides about the current date of the collection
+    /// </summary>
+    /// <remarks>
+    /// It is the only setting returned to clients. Every response contains it, because a changed setting does not move the cursor.
+    /// </remarks>
+    public required string TimeZone { get; init; }
 
     #endregion // Properties
 }

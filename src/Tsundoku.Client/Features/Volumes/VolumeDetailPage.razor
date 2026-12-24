@@ -62,8 +62,8 @@ else
                         <span class="media-summary__detail">@Edition.Name</span>
                     }
                     <span class="volume-status">
-                        <VolumeStatusIcon Status="Volume.Status" />
-                        <span>@L[$"VolumeStatus.{Volume.Status}"]</span>
+                        <VolumeStatusIcon Status="Volume.Status" IsPreOrdered="IsPreOrdered" />
+                        <span>@(IsPreOrdered ? L["VolumeStatus.PreOrdered"] : L[$"VolumeStatus.{Volume.Status}"])</span>
                     </span>
                     @if (ReceivedOn is { } receivedOn)
                     {

@@ -42,6 +42,7 @@ builder.Services.AddScoped<CoverClient>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SyncClient>();
 builder.Services.AddScoped<CollectionStore>();
+builder.Services.AddScoped<CollectionCalendar>();
 builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<CommandDispatcher>();
 builder.Services.AddScoped<SeriesFilter>();

@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
 
+using Microsoft.Extensions.DependencyInjection;
+
 using Tsundoku.Data.Entities;
+using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Features.Sync;
@@ -141,7 +144,27 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
     }
 
     /// <summary>
-    /// The feed contains neither users nor cover images
+    /// Every response contains the configured time zone, so a changed one arrives although the cursor stays the same
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task TimeZoneIsReturned()
+    {
+        var first = await GetChangesAsync();
+
+        Assert.Equal(GeneralOptions.DefaultTimeZone, first.TimeZone);
+
+        await Factory.Services
+                     .GetRequiredService<SystemSettingsService>()
+                     .SetAsync(SystemSettingKeys.GeneralTimeZone, "Asia/Tokyo", false, TestContext.Current.CancellationToken);
+
+        var second = await GetChangesAsync(first.Cursor);
+
+        Assert.Equal((first.Cursor, "Asia/Tokyo"), (second.Cursor, second.TimeZone));
+    }
+
+    /// <summary>
+    /// The feed contains neither users nor cover images, and no setting except the time zone
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -163,7 +186,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         {
             var root = document.RootElement;
 
-            Assert.Equal(["cursor", "editions", "orderItems", "orders", "series", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(["cursor", "editions", "orderItems", "orders", "series", "timeZone", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             Assert.Equal(0, root.GetProperty("cursor").GetInt64());
         }
     }

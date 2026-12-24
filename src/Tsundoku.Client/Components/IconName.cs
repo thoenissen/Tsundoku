@@ -53,5 +53,10 @@ public enum IconName
     /// <summary>
     /// Volume that was received
     /// </summary>
-    Received
+    Received,
+
+    /// <summary>
+    /// Ordered volume that is not released yet
+    /// </summary>
+    PreOrdered
 }

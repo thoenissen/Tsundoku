@@ -62,6 +62,24 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// The configured time zone is taken over from every response, also from one without entities, and is known when the pages are notified
+    /// </summary>
+    [Fact]
+    public void TimeZoneIsTakenOver()
+    {
+        var observed = new List<string?>();
+
+        _store.Changed += () => observed.Add(_store.TimeZone);
+
+        Assert.Null(_store.TimeZone);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, SyncTestData.CreateSeries()), []);
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("Asia/Tokyo", 1), []);
+
+        Assert.Equal([SyncTestData.TimeZone, "Asia/Tokyo"], observed);
+    }
+
+    /// <summary>
     /// Changes add new entities, replace known ones and move the cursor
     /// </summary>
     [Fact]

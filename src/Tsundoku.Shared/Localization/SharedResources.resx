@@ -368,6 +368,9 @@
   <data name="VolumeStatus.Received" xml:space="preserve">
     <value>Received</value>
   </data>
+  <data name="VolumeStatus.PreOrdered" xml:space="preserve">
+    <value>Pre-ordered</value>
+  </data>
   <data name="SeriesDetail.OpenAniList" xml:space="preserve">
     <value>View on AniList</value>
   </data>
