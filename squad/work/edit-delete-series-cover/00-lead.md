@@ -17,6 +17,7 @@ Verdict: running
 |---|---|---|
 | Work on branch `claude/gifted-pasteur-23fxa3` | The session designates it | Lead |
 | #83 excludes the cover because #78 covers it; the run delivers both in one pull request | Both issues are named in the prompt | #78, #83 |
+| Adopt the five notes of `03-plan-reviewer.md` in the implementation, without a plan revision. Note 5: drop the planned `SyncCommandApiTests.DeletedSeriesCanBeAddedAgain`, keep `AddSeriesPageTests.DeletedSeriesCanBeAddedAgain` | None changes the approach; the server behavior already has a test | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -24,4 +25,4 @@ Verdict: running
 
 ## Next step
 
-The planner folds the answer into `02-planner.md`, then a fresh plan reviewer writes `03-plan-reviewer.md`.
+The implementer implements `02-planner.md` and writes `04-implementer.md`, then a fresh reviewer writes `05-reviewer.md`.
