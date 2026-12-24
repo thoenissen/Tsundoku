@@ -9,7 +9,7 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+- Q1 of `01-planner.md` (#78), how a user takes a cover from AniList for an existing series: option A, one tap that assigns the current cover of the linked AniList medium, without a preview, with the new endpoint `GET /api/anilist/media/{id}`.
 
 ## Decisions
 
@@ -24,4 +24,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answer to Q1 of `01-planner.md` (#78): how a user takes a cover from AniList for an existing series (A one tap from the linked medium, B search in the form, C upload only). Then the planner folds it into `02-planner.md`, and the plan reviewer follows.
+The planner folds the answer into `02-planner.md`, then a fresh plan reviewer writes `03-plan-reviewer.md`.
