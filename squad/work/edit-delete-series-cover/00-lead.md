@@ -18,6 +18,7 @@ Verdict: running
 | Work on branch `claude/gifted-pasteur-23fxa3` | The session designates it | Lead |
 | #83 excludes the cover because #78 covers it; the run delivers both in one pull request | Both issues are named in the prompt | #78, #83 |
 | Adopt the five notes of `03-plan-reviewer.md` in the implementation, without a plan revision. Note 5: drop the planned `SyncCommandApiTests.DeletedSeriesCanBeAddedAgain`, keep `AddSeriesPageTests.DeletedSeriesCanBeAddedAgain` | None changes the approach; the server behavior already has a test | `03-plan-reviewer.md` |
+| Repair round 1 covers finding 1 (blocking) and finding 2 (note) of `05-reviewer.md` | The note is a small correction in the area the change introduces | `05-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -25,4 +26,4 @@ Verdict: running
 
 ## Next step
 
-The implementation is done (`04-implementer.md`). A fresh reviewer writes `05-reviewer.md`.
+Repair round 1: the implementer writes `06-implementer.md`, then a fresh reviewer writes `07-reviewer.md`.
