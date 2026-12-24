@@ -23,6 +23,8 @@ Verdict: running
 | Separate `SetVolumeCoverCommand` instead of a cover on `UpdateVolumeCommand` | An update replaces every value it carries; same reasoning as #78 | `01-planner.md` |
 | Extract `CollectionPage` from `SeriesDetailPage`, `SeriesDetailPageTests` unmodified | Avoids duplicating the retry and lock logic | `01-planner.md` |
 | Route the blocking finding and both notes of `03-plan-reviewer.md` to the planner (revision 1 of 2) | The finding follows from maintainer answer 2; the notes concern whether the tests prove what they claim | `03-plan-reviewer.md` |
+| Route finding 4 (cancelled file chooser) to the planner (revision 2 of 2) | Reproduced by the plan reviewer; the user would see an error for a cancel | `05-plan-reviewer.md` |
+| Finding 5 (a failure after leaving the page is not reported) changes nothing in the plan; name it under `Review notes` in the pull request | Matches every other change today; the maintainer could overrule it | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -30,4 +32,4 @@ Verdict: running
 
 ## Next step
 
-A fresh planner writes `04-planner.md` (revision 1 of 2), then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The planner writes `06-planner.md` (revision 2 of 2), then a fresh plan reviewer writes `07-plan-reviewer.md`. If that still does not approve, ask the maintainer.
