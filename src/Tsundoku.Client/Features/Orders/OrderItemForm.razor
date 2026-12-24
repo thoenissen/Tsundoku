@@ -1,0 +1,18 @@
+<form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="form__field">
+        <label for="order-item-form-price">@L["OrderItemFields.Price"]</label>
+        <input id="order-item-form-price" type="text" inputmode="decimal" autocomplete="off" @bind="_input.Price" />
+        @if (_isValidated && _input.IsPriceValid == false)
+        {
+            <p class="form__error" role="alert">@L["VolumeFields.ListPriceInvalid"]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="order-item-form-expected-delivery-date">@L["OrderItemFields.ExpectedDeliveryDate"]</label>
+        <input id="order-item-form-expected-delivery-date" type="date" max="9999-12-31" @bind="_input.ExpectedDeliveryDate" />
+    </div>
+    <div class="form__actions">
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["Common.Save"]</button>
+    </div>
+</form>

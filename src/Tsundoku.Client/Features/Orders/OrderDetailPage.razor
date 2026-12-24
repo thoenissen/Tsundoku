@@ -1,3 +1,100 @@
 @page "/orders/{Id:guid}"
+@using Tsundoku.Client.Features.Sync
+@inherits CollectionPage
 
-<PlaceholderPage Title="@L["Pages.Order"]" />
+<PageTitle>@L["Common.PageTitle", Order == null ? L["Pages.Order"].Value : Order.Shop]</PageTitle>
+
+@if (Store.IsLoaded == false)
+{
+    <h1>@L["Pages.Order"]</h1>
+
+    if (Store.HasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["Collection.LoadFailed"]</p>
+            <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+        </section>
+    }
+    else
+    {
+        <LoadingIndicator />
+    }
+}
+else if (Order == null)
+{
+    <h1>@L["Pages.Order"]</h1>
+    <p>@L["OrderDetail.NotFound"]</p>
+    <a class="button button--primary" href="orders">@L["OrderDetail.BackToOrders"]</a>
+}
+else
+{
+    var items = Items;
+    var editor = GetOpenEditor();
+
+    <h1 class="order-title">@Order.Shop</h1>
+
+    <fieldset class="fieldset" disabled="@(CanSubmit == false)">
+        <section class="card">
+            <dl class="volume-values">
+                @foreach (var (label, value) in GetValues(OrderOverview.CreateEntry(Order, items)))
+                {
+                    <div>
+                        <dt>@label</dt>
+                        <dd>@value</dd>
+                    </div>
+                }
+            </dl>
+            @if (Order.Url != null)
+            {
+                <p class="order-shop-link">
+                    <a href="@Order.Url" target="_blank" rel="noopener noreferrer">@L["OrderDetail.OpenShop"]</a>
+                </p>
+            }
+        </section>
+
+        @if (editor == OrderDetailEditor.EditOrder)
+        {
+            <section class="card">
+                <h2>@L["OrderDetail.Edit"]</h2>
+                <OrderForm Order="Order" IsLocked="IsLocked" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
+            </section>
+        }
+        else if (editor == OrderDetailEditor.None)
+        {
+            <p>
+                <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.EditOrder, null)">@L["OrderDetail.Edit"]</button>
+            </p>
+        }
+
+        <h2>@L["OrderFields.Items"]</h2>
+        @if (items.Count == 0)
+        {
+            <p>@L["OrderDetail.NoItems"]</p>
+        }
+        @foreach (var item in items)
+        {
+            <section @key="item.Id" id="order-item-@item.Id" class="card order-item">
+                <OrderItemEntry Item="item"
+                                Editor="_editorItemId == item.Id ? editor : OrderDetailEditor.None"
+                                HasActions="editor == OrderDetailEditor.None"
+                                IsLocked="IsLocked"
+                                OnEditorOpened="newEditor => OpenEditor(newEditor, item.Id)"
+                                OnEditorClosed="CloseEditor"
+                                OnSubmitted="SubmitAsync" />
+            </section>
+        }
+    </fieldset>
+
+    @if (ProblemText != null)
+    {
+        <div class="action-bar">
+            <div class="action-bar__problem">
+                <p id="order-detail-problem" class="form__error" role="alert">@ProblemText</p>
+                @if (_problem == OrderDetailProblem.Unconfirmed)
+                {
+                    <button type="button" class="button button--primary" @onclick="RetryAsync">@L["Common.TryAgain"]</button>
+                }
+            </div>
+        </div>
+    }
+}

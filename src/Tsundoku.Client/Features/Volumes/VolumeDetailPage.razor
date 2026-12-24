@@ -1,5 +1,6 @@
 @page "/volumes/{Id:guid}"
 @using Microsoft.AspNetCore.Components.Forms
+@using Tsundoku.Client.Features.Orders
 @using Tsundoku.Client.Features.Sync
 @using Tsundoku.Shared.Features.Covers
 @inherits CollectionPage
@@ -67,7 +68,7 @@ else
                     </span>
                     @if (ReceivedOn is { } receivedOn)
                     {
-                        <span class="media-summary__detail">@L["VolumeDetail.ReceivedOn", FormatDate(receivedOn)]</span>
+                        <span class="media-summary__detail">@L["VolumeDetail.ReceivedOn", ValueText.FormatDate(receivedOn)]</span>
                     }
                 </div>
             </div>
@@ -122,6 +123,12 @@ else
             </div>
         }
     </fieldset>
+
+    @* The section follows all buttons, so that it moves none of them when it appears. *@
+    @if (OrderHistory is { Count: > 0 } orderHistory)
+    {
+        <VolumeOrderHistory Volume="Volume" Orders="orderHistory" />
+    }
 
     @if (ProblemText != null)
     {

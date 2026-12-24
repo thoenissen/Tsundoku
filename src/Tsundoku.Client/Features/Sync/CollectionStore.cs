@@ -229,6 +229,20 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the order items of a volume
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns>The items ordered by their creation</returns>
+    public IReadOnlyList<OrderItemDto> GetOrderItemsOfVolume(Guid volumeId)
+    {
+        return _view.OrderItems
+                    .Values
+                    .Where(item => item.IsDeleted == false && item.VolumeId == volumeId)
+                    .OrderBy(item => item.Id)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Adds dispatched commands, whose changes are visible at once
     /// </summary>
     /// <param name="commands">Commands</param>

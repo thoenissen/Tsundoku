@@ -241,6 +241,27 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// The order items of a volume are found in all orders and ordered by their creation, without deleted ones
+    /// </summary>
+    [Fact]
+    public void OrderItemsOfVolumeAreFound()
+    {
+        var volumeId = Guid.CreateVersion7();
+        var items = Enumerable.Range(1, 3)
+                              .Select(day => SyncTestData.CreateOrderItem(SyncTestData.CreateOrder().Id, volumeId, Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(day))))
+                              .ToList();
+        var deleted = SyncTestData.CreateOrderItem(items[0].OrderId, volumeId) with
+                                                                               {
+                                                                                   IsDeleted = true
+                                                                               };
+        var other = SyncTestData.CreateOrderItem(items[0].OrderId, Guid.CreateVersion7());
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [deleted, other, .. items.AsEnumerable().Reverse()]), []);
+
+        Assert.Equal(items, _store.GetOrderItemsOfVolume(volumeId));
+    }
+
+    /// <summary>
     /// Volumes are ordered by their number, not by their text
     /// </summary>
     [Fact]

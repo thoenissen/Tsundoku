@@ -227,6 +227,66 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The page shows every order of the volume with the state of its item, starting with the newest
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OrderHistoryIsShown()
+    {
+        var older = SyncTestData.CreateOrder() with
+                                               {
+                                                   Shop = "Older shop",
+                                                   OrderDate = new DateOnly(2026, 11, 1)
+                                               };
+        var newer = SyncTestData.CreateOrder() with
+                                               {
+                                                   Shop = "Newer shop",
+                                                   OrderDate = new DateOnly(2026, 12, 1)
+                                               };
+
+        _collection.Store(_volume with
+                                  {
+                                      Status = VolumeStatus.Ordered
+                                  },
+                          older,
+                          newer,
+                          SyncTestData.CreateOrderItem(newer.Id, _volume.Id) with
+                                                                             {
+                                                                                 Price = 7.5m
+                                                                             },
+                          SyncTestData.CreateOrderItem(older.Id, _volume.Id) with
+                                                                             {
+                                                                                 IsCancelled = true
+                                                                             });
+
+        var cut = await RenderPageAsync();
+        var entries = cut.FindAll(".order-history a");
+
+        Assert.Equal("Order history", cut.Find(".order-history h2").TextContent);
+        Assert.Equal([$"orders/{newer.Id}", $"orders/{older.Id}"], entries.Select(entry => entry.GetAttribute("href")));
+        Assert.Equal(["Newer shop", "Older shop"], entries.Select(entry => entry.QuerySelector(".media-summary__title")?.TextContent));
+        Assert.Equal([FormatDate(newer.OrderDate), CultureFormatting.FormatCurrency(7.5m, CultureInfo.CurrentCulture), FormatDate(older.OrderDate), "–"],
+                     entries.SelectMany(entry => entry.QuerySelectorAll(".media-summary__detail")).Select(element => element.TextContent));
+        Assert.Equal(["Ordered", "Cancelled"], entries.Select(entry => entry.QuerySelector(".volume-status")?.TextContent.Trim()));
+    }
+
+    /// <summary>
+    /// The history is left out if the volume was never ordered
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OrderHistoryIsLeftOutWithoutOrders()
+    {
+        var order = SyncTestData.CreateOrder();
+
+        _collection.Store(order, SyncTestData.CreateOrderItem(order.Id, _other.Id));
+
+        var cut = await RenderPageAsync();
+
+        Assert.Empty(cut.FindAll(".order-history"));
+    }
+
+    /// <summary>
     /// The date of the receipt is the one at the place of the user
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

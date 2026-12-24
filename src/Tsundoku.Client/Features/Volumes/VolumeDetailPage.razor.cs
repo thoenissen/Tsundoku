@@ -3,13 +3,14 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 
+using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Covers;
+using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
-using Tsundoku.Shared.Localization;
 
 namespace Tsundoku.Client.Features.Volumes;
 
@@ -21,15 +22,6 @@ namespace Tsundoku.Client.Features.Volumes;
 /// </remarks>
 public partial class VolumeDetailPage
 {
-    #region Constants
-
-    /// <summary>
-    /// Text shown instead of a missing value
-    /// </summary>
-    private const string MissingValue = "–";
-
-    #endregion // Constants
-
     #region Fields
 
     /// <summary>
@@ -112,11 +104,34 @@ public partial class VolumeDetailPage
     /// </summary>
     private IEnumerable<(string Label, string Value)> Values => [
                                                                     (L["VolumeFields.Number"], FormatNumber(Volume?.Number)),
-                                                                    (L["VolumeFields.Label"], GetTextOrPlaceholder(Volume?.Label)),
-                                                                    (L["VolumeFields.Isbn"], GetTextOrPlaceholder(Volume?.Isbn)),
-                                                                    (L["VolumeFields.ReleaseDate"], FormatDate(Volume?.ReleaseDate)),
-                                                                    (L["VolumeFields.ListPrice"], FormatPrice(Volume?.ListPrice))
+                                                                    (L["VolumeFields.Label"], ValueText.GetTextOrPlaceholder(Volume?.Label)),
+                                                                    (L["VolumeFields.Isbn"], ValueText.GetTextOrPlaceholder(Volume?.Isbn)),
+                                                                    (L["VolumeFields.ReleaseDate"], ValueText.FormatDate(Volume?.ReleaseDate)),
+                                                                    (L["VolumeFields.ListPrice"], ValueText.FormatPrice(Volume?.ListPrice))
                                                                 ];
+
+    /// <summary>
+    /// Order items of the volume with their orders, starting with the newest order
+    /// </summary>
+    private IReadOnlyList<(OrderItemDto Item, OrderDto Order)> OrderHistory
+    {
+        get
+        {
+            var history = new List<(OrderItemDto Item, OrderDto Order)>();
+
+            foreach (var item in Store.GetOrderItemsOfVolume(Id))
+            {
+                if (Store.FindOrder(item.OrderId) is { } order)
+                {
+                    history.Add((item, order));
+                }
+            }
+
+            return history.OrderByDescending(entry => entry.Order.OrderDate)
+                          .ThenByDescending(entry => entry.Order.Id)
+                          .ToList();
+        }
+    }
 
     /// <summary>
     /// Text describing why the last change did not succeed, or <see langword="null"/> if there is nothing to describe
@@ -136,18 +151,6 @@ public partial class VolumeDetailPage
     #region Methods
 
     /// <summary>
-    /// Gets a text to show
-    /// </summary>
-    /// <param name="text">Text</param>
-    /// <returns>The text, or a placeholder if it is blank</returns>
-    private static string GetTextOrPlaceholder(string? text)
-    {
-        return string.IsNullOrWhiteSpace(text)
-                   ? MissingValue
-                   : text;
-    }
-
-    /// <summary>
     /// Formats a number
     /// </summary>
     /// <param name="number">Number</param>
@@ -155,32 +158,8 @@ public partial class VolumeDetailPage
     private static string FormatNumber(decimal? number)
     {
         return number == null
-                   ? MissingValue
+                   ? ValueText.MissingValue
                    : VolumeText.FormatNumber(number.Value, CultureInfo.CurrentCulture);
-    }
-
-    /// <summary>
-    /// Formats a date
-    /// </summary>
-    /// <param name="date">Date</param>
-    /// <returns>The formatted date, or a placeholder if it is missing</returns>
-    private static string FormatDate(DateOnly? date)
-    {
-        return date == null
-                   ? MissingValue
-                   : CultureFormatting.FormatDate(date.Value, CultureInfo.CurrentCulture);
-    }
-
-    /// <summary>
-    /// Formats a price
-    /// </summary>
-    /// <param name="price">Price</param>
-    /// <returns>The formatted price, or a placeholder if it is missing</returns>
-    private static string FormatPrice(decimal? price)
-    {
-        return price == null
-                   ? MissingValue
-                   : CultureFormatting.FormatCurrency(price.Value, CultureInfo.CurrentCulture);
     }
 
     /// <summary>

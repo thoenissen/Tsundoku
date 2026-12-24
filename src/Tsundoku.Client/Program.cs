@@ -7,6 +7,7 @@ using Tsundoku.Client;
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
+using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Setup;
 using Tsundoku.Client.Features.Sync;
@@ -46,6 +47,7 @@ builder.Services.AddScoped<CollectionCalendar>();
 builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<CommandDispatcher>();
 builder.Services.AddScoped<SeriesFilter>();
+builder.Services.AddScoped<OrderFilter>();
 builder.Services.AddSingleton<CultureService>();
 builder.Services.AddSingleton<ConnectivityService>();
 

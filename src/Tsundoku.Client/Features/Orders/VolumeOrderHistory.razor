@@ -1,0 +1,18 @@
+<section class="order-history">
+    <h2>@L["VolumeDetail.OrderHistory"]</h2>
+    <ul class="order-list">
+        @foreach (var (item, order) in Orders)
+        {
+            <li @key="item.Id">
+                <a class="order-list__item" href="orders/@order.Id">
+                    <span class="media-summary__text">
+                        <span class="media-summary__title">@order.Shop</span>
+                        <span class="media-summary__detail">@ValueText.FormatDate(order.OrderDate)</span>
+                        <span class="media-summary__detail">@ValueText.FormatPrice(item.Price)</span>
+                        <OrderItemStatus Item="item" Volume="Volume" />
+                    </span>
+                </a>
+            </li>
+        }
+    </ul>
+</section>

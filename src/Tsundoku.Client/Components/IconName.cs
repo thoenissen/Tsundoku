@@ -58,5 +58,10 @@ public enum IconName
     /// <summary>
     /// Ordered volume that is not released yet
     /// </summary>
-    PreOrdered
+    PreOrdered,
+
+    /// <summary>
+    /// Cancelled order item
+    /// </summary>
+    Cancelled
 }
