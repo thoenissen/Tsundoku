@@ -59,8 +59,7 @@ public sealed class SeriesCommandHandler
             return SyncCommandOutcome.Rejected(SyncCommandError.DuplicateAniListMediaId);
         }
 
-        if (command.CoverImageId != null
-            && await _context.CoverImages.AnyAsync(image => image.Id == command.CoverImageId, cancellationToken) == false)
+        if (await IsCoverMissingAsync(command.CoverImageId, cancellationToken))
         {
             return SyncCommandOutcome.Rejected(SyncCommandError.CoverNotFound);
         }
@@ -82,7 +81,7 @@ public sealed class SeriesCommandHandler
     }
 
     /// <summary>
-    /// Replaces the editable values of a series
+    /// Replaces the editable values of a series except its cover
     /// </summary>
     /// <param name="command">Command</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
@@ -140,6 +139,43 @@ public sealed class SeriesCommandHandler
         _context.Series.Remove(series);
 
         return SyncCommandOutcome.Changed(command, series);
+    }
+
+    /// <summary>
+    /// Assigns, replaces or removes the cover of a series
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The outcome</returns>
+    public async Task<SyncCommandOutcome> SetCoverAsync(SetSeriesCoverCommand command, CancellationToken cancellationToken)
+    {
+        var series = await _context.Series.FindIncludingDeletedAsync(command.EntityId, cancellationToken);
+
+        if (series == null || series.IsDeleted)
+        {
+            return SyncCommandOutcome.Unavailable(series);
+        }
+
+        if (await IsCoverMissingAsync(command.CoverImageId, cancellationToken))
+        {
+            return SyncCommandOutcome.Rejected(SyncCommandError.CoverNotFound);
+        }
+
+        series.CoverImageId = command.CoverImageId;
+
+        return SyncCommandOutcome.Changed(command, series);
+    }
+
+    /// <summary>
+    /// Checks whether a command refers to a cover that is not stored or deleted
+    /// </summary>
+    /// <param name="coverImageId">Identifier of the cover image, or <see langword="null"/> if the command assigns none</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns><see langword="true"/> if the cover cannot be assigned</returns>
+    private async Task<bool> IsCoverMissingAsync(Guid? coverImageId, CancellationToken cancellationToken)
+    {
+        return coverImageId != null
+               && await _context.CoverImages.AnyAsync(image => image.Id == coverImageId, cancellationToken) == false;
     }
 
     #endregion // Methods

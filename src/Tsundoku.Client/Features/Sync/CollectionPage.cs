@@ -176,7 +176,8 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// <param name="showFailure">Shows that there are no commands; not called if the visit has ended</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     /// <remarks>
-    /// The lock is not regarded, because a preparation is not started by a tap that could be the second one of a double tap.
+    /// The lock is not regarded, because choosing a file is not a tap that could be the second one of a double tap. A page that starts a
+    /// preparation with a tap has to check <see cref="IsLocked"/> itself.
     /// </remarks>
     protected async Task PrepareAndSubmitAsync(Func<Task<IReadOnlyList<SyncCommand>?>> prepare, Action showFailure)
     {

@@ -434,6 +434,18 @@
   <data name="SeriesDetail.EditSeries" xml:space="preserve">
     <value>Serie bearbeiten</value>
   </data>
+  <data name="SeriesDetail.ChangeCover" xml:space="preserve">
+    <value>Cover ändern</value>
+  </data>
+  <data name="SeriesDetail.UseAniListCover" xml:space="preserve">
+    <value>Cover von AniList verwenden</value>
+  </data>
+  <data name="SeriesDetail.CoverUnavailable" xml:space="preserve">
+    <value>AniList stellt für diese Serie derzeit kein verwendbares Cover bereit.</value>
+  </data>
+  <data name="SeriesDetail.CoverNotLoaded" xml:space="preserve">
+    <value>Das Cover konnte nicht von AniList geladen werden. Bitte versuche es in Kürze erneut.</value>
+  </data>
   <data name="SeriesDetail.DeleteSeries" xml:space="preserve">
     <value>Serie löschen</value>
   </data>

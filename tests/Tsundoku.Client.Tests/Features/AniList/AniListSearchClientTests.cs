@@ -27,6 +27,11 @@ public sealed class AniListSearchClientTests : ClientTestContext
     /// </summary>
     private const string CoverPath = "/api/anilist/covers/large/bx1.jpg";
 
+    /// <summary>
+    /// Path of a medium
+    /// </summary>
+    private const string MediaPath = "/api/anilist/media/7";
+
     #endregion // Constants
 
     #region Properties
@@ -170,6 +175,107 @@ public sealed class AniListSearchClientTests : ClientTestContext
         var request = Assert.Single(Server.Requests);
 
         Assert.Equal((HttpMethod.Put, $"{CoverPath}/{id}", null), (request.Method, request.Path, request.Body));
+    }
+
+    /// <summary>
+    /// The current cover of a medium is looked up and stored under the identifier
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverOfMediaIsStored()
+    {
+        var id = Guid.CreateVersion7();
+
+        Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.OK, CreateMedia(CoverPath));
+        Server.Respond(HttpMethod.Put, $"{CoverPath}/{id}", HttpStatusCode.Created);
+
+        Assert.Equal(CoverStoreStatus.Stored, await Client.StoreCoverOfMediaAsync(7, id));
+        Assert.Equal([(HttpMethod.Get, MediaPath), (HttpMethod.Put, $"{CoverPath}/{id}")], Server.Requests.Select(request => (request.Method, request.Path)));
+    }
+
+    /// <summary>
+    /// If AniList does not know the medium or has no cover for it, there is nothing to store
+    /// </summary>
+    /// <param name="isKnown">Whether AniList knows the medium</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingCoverOfMediaIsUnavailable(bool isKnown)
+    {
+        if (isKnown)
+        {
+            Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.OK, CreateMedia(null));
+        }
+        else
+        {
+            Server.Respond(HttpMethod.Get, MediaPath, HttpStatusCode.NotFound);
+        }
+
+        Assert.Equal(CoverStoreStatus.Unavailable, await Client.StoreCoverOfMediaAsync(7, Guid.CreateVersion7()));
+        Assert.Equal(HttpMethod.Get, Assert.Single(Server.Requests).Method);
+    }
+
+    /// <summary>
+    /// A failed lookup says nothing about the cover, so it is reported as a failure and nothing is stored
+    /// </summary>
+    /// <param name="statusCode">Status code of the answer</param>
+    /// <param name="body">Body of the answer</param>
+    /// <param name="mediaType">Media type of the answer</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "", "text/plain")]
+    [InlineData(HttpStatusCode.BadGateway, "", "text/plain")]
+    [InlineData(HttpStatusCode.OK, "<html></html>", "application/json")]
+    [InlineData(HttpStatusCode.OK, "<html></html>", "text/html")]
+    [InlineData(HttpStatusCode.OK, "null", "application/json")]
+    public async Task FailedLookupIsReported(HttpStatusCode statusCode, string body, string mediaType)
+    {
+        Server.Respond(HttpMethod.Get,
+                       MediaPath,
+                       _ => new HttpResponseMessage(statusCode)
+                            {
+                                Content = new StringContent(body, null, mediaType)
+                            });
+
+        Assert.Equal(CoverStoreStatus.Failed, await Client.StoreCoverOfMediaAsync(7, Guid.CreateVersion7()));
+        Assert.Equal(HttpMethod.Get, Assert.Single(Server.Requests).Method);
+    }
+
+    /// <summary>
+    /// A missing answer and a timeout of the lookup are reported as a failure, and nothing is stored
+    /// </summary>
+    /// <param name="isTimeout">Whether the request times out</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnansweredLookupIsReported(bool isTimeout)
+    {
+        Server.Respond(HttpMethod.Get,
+                       MediaPath,
+                       _ => throw (isTimeout
+                                       ? new TaskCanceledException()
+                                       : new HttpRequestException("The server cannot be reached.")));
+
+        Assert.Equal(CoverStoreStatus.Failed, await Client.StoreCoverOfMediaAsync(7, Guid.CreateVersion7()));
+        Assert.Equal(HttpMethod.Get, Assert.Single(Server.Requests).Method);
+    }
+
+    /// <summary>
+    /// Creates the answer to a lookup
+    /// </summary>
+    /// <param name="coverImageUrl">Path of the cover, or <see langword="null"/> if there is none</param>
+    /// <returns>The medium</returns>
+    private static AniListMediaResponse CreateMedia(string? coverImageUrl)
+    {
+        return new AniListMediaResponse
+               {
+                   Id = 7,
+                   Type = SeriesType.Manga,
+                   Format = AniListMediaFormat.Manga,
+                   CoverImageUrl = coverImageUrl
+               };
     }
 
     #endregion // Methods

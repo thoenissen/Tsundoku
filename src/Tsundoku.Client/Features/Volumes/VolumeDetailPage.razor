@@ -1,6 +1,7 @@
 @page "/volumes/{Id:guid}"
 @using Microsoft.AspNetCore.Components.Forms
 @using Tsundoku.Client.Features.Sync
+@using Tsundoku.Shared.Features.Covers
 @inherits CollectionPage
 
 <PageTitle>@L["Common.PageTitle", Volume == null ? L["Pages.Volume"].Value : Title]</PageTitle>
@@ -113,7 +114,7 @@ else
                         <button type="button" class="button" disabled="@IsLocked" @onclick="() => SubmitAsync([VolumeCommands.SetCover(Volume, null)])">@L["VolumeDetail.RemoveCover"]</button>
                     }
                 </div>
-                <small id="volume-detail-cover-hint" class="form__hint">@L["VolumeDetail.CoverHint", MaxCoverMegabytes]</small>
+                <small id="volume-detail-cover-hint" class="form__hint">@L["VolumeDetail.CoverHint", CoverLimits.MaxImageMegabytes]</small>
             </section>
             <div class="edition__actions">
                 <button type="button" class="button" @onclick="() => OpenEditor(VolumeDetailEditor.Edit)">@L["VolumeDetail.Edit"]</button>

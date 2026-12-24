@@ -36,6 +36,11 @@ public enum SeriesDetailEditor
     EditSeries,
 
     /// <summary>
+    /// Assigns, replaces or removes the cover of the series
+    /// </summary>
+    EditCover,
+
+    /// <summary>
     /// Asks for confirmation before the series is deleted
     /// </summary>
     DeleteSeries

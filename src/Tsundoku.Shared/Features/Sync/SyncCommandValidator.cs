@@ -37,6 +37,7 @@ public static class SyncCommandValidator
                {
                    CreateSeriesCommand create => create.AniListMediaId > 0 && create.CoverImageId != Guid.Empty && AreSeriesValuesValid(create),
                    SeriesDataCommand data => AreSeriesValuesValid(data),
+                   SetSeriesCoverCommand cover => cover.CoverImageId != Guid.Empty,
                    CreateEditionCommand create => create.SeriesId != Guid.Empty && AreEditionValuesValid(create),
                    EditionDataCommand data => AreEditionValuesValid(data),
                    CreateVolumeCommand create => create.EditionId != Guid.Empty && AreVolumeValuesValid(create),

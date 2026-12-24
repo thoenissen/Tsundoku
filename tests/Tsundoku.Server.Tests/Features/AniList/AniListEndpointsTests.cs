@@ -18,6 +18,20 @@ namespace Tsundoku.Server.Tests.Features.AniList;
 /// </summary>
 public sealed class AniListEndpointsTests : IAsyncLifetime
 {
+    #region Constants
+
+    /// <summary>
+    /// Path and query string of a search
+    /// </summary>
+    private const string SearchPath = "/api/anilist/search?query=text";
+
+    /// <summary>
+    /// Path of a medium
+    /// </summary>
+    private const string MediaPath = "/api/anilist/media/42";
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
@@ -107,15 +121,59 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// The caller learns how long the rate limit lasts
+    /// A medium is requested by its identifier and returned with the path of its cover
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task RateLimitIsReported()
+    public async Task MediaIsReturned()
+    {
+        _server.Respond(200, """{ "data": { "Media": { "id": 42, "format": "MANGA", "title": { "romaji": "Romaji" }, "coverImage": { "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx42-AbC123.jpg" } } } }""");
+
+        using (var response = await GetAsync(MediaPath))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+            Assert.Equal(42, result.GetProperty("id").GetInt32());
+            Assert.Equal("/api/anilist/covers/large/bx42-AbC123.jpg", result.GetProperty("coverImageUrl").GetString());
+        }
+
+        var request = Assert.Single(_server.Requests);
+
+        Assert.Contains("\"id\":42", request.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A medium AniList does not know is not found, which is not a failure of AniList
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnknownMediaIsNotFound()
+    {
+        _server.Respond(404, """{ "errors": [{ "message": "Not Found.", "status": 404 }], "data": { "Media": null } }""");
+
+        using (var response = await GetAsync(MediaPath))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        Assert.Single(_server.Requests);
+    }
+
+    /// <summary>
+    /// The caller learns how long the rate limit lasts
+    /// </summary>
+    /// <param name="path">Path and query string of the request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(SearchPath)]
+    [InlineData(MediaPath)]
+    public async Task RateLimitIsReported(string path)
     {
         _server.RespondTooManyRequests("300");
 
-        using (var response = await SearchAsync("?query=text"))
+        using (var response = await GetAsync(path))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
             Assert.Equal(TimeSpan.FromSeconds(300), response.Headers.RetryAfter?.Delta);
@@ -123,22 +181,25 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// A fraction of a second is rounded up, so the caller does not repeat the search before the rate limit ends
+    /// A fraction of a second is rounded up, so the caller does not repeat the request before the rate limit ends
     /// </summary>
+    /// <param name="path">Path and query string of the request</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task RemainingRateLimitIsRoundedUp()
+    [Theory]
+    [InlineData(SearchPath)]
+    [InlineData(MediaPath)]
+    public async Task RemainingRateLimitIsRoundedUp(string path)
     {
         _server.RespondTooManyRequests("300");
 
-        using (var response = await SearchAsync("?query=text"))
+        using (var response = await GetAsync(path))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         }
 
         _timeProvider.Advance(TimeSpan.FromMilliseconds(10_700));
 
-        using (var response = await SearchAsync("?query=text"))
+        using (var response = await GetAsync(path))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
             Assert.Equal(TimeSpan.FromSeconds(290), response.Headers.RetryAfter?.Delta);
@@ -150,13 +211,16 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
     /// <summary>
     /// Any other failure of AniList is reported as a failure of the upstream server
     /// </summary>
+    /// <param name="path">Path and query string of the request</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task AniListFailureIsReported()
+    [Theory]
+    [InlineData(SearchPath)]
+    [InlineData(MediaPath)]
+    public async Task AniListFailureIsReported(string path)
     {
         _server.Respond(400, string.Empty);
 
-        using (var response = await SearchAsync("?query=text"))
+        using (var response = await GetAsync(path))
         {
             Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
             Assert.Null(response.Headers.RetryAfter);
@@ -168,11 +232,21 @@ public sealed class AniListEndpointsTests : IAsyncLifetime
     /// </summary>
     /// <param name="queryString">Query string of the request</param>
     /// <returns>The response</returns>
-    private async Task<HttpResponseMessage> SearchAsync(string queryString)
+    private Task<HttpResponseMessage> SearchAsync(string queryString)
+    {
+        return GetAsync("/api/anilist/search" + queryString);
+    }
+
+    /// <summary>
+    /// Calls an endpoint
+    /// </summary>
+    /// <param name="path">Path and query string of the request</param>
+    /// <returns>The response</returns>
+    private async Task<HttpResponseMessage> GetAsync(string path)
     {
         using (var client = _application.GetTestClient())
         {
-            return await client.GetAsync("/api/anilist/search" + queryString, TestContext.Current.CancellationToken);
+            return await client.GetAsync(path, TestContext.Current.CancellationToken);
         }
     }
 

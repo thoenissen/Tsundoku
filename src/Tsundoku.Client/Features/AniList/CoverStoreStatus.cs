@@ -1,7 +1,7 @@
 namespace Tsundoku.Client.Features.AniList;
 
 /// <summary>
-/// Outcome of storing the cover of a search result
+/// Outcome of storing a cover from AniList
 /// </summary>
 public enum CoverStoreStatus
 {

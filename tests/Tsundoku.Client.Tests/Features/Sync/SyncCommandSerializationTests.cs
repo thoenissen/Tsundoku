@@ -51,16 +51,25 @@ public sealed class SyncCommandSerializationTests
     /// <summary>
     /// A cover is only removed on purpose: a command that does not mention it is malformed
     /// </summary>
-    [Fact]
-    public void CoverMustBeMentioned()
+    /// <param name="type">Discriminator of the command</param>
+    [Theory]
+    [InlineData("SetVolumeCover")]
+    [InlineData("SetSeriesCover")]
+    public void CoverMustBeMentioned(string type)
     {
         var identifiers = $"\"commandId\":\"{Guid.CreateVersion7()}\",\"entityId\":\"{Guid.CreateVersion7()}\",\"baseVersion\":1";
 
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SyncCommand>($"{{\"$type\":\"SetVolumeCover\",{identifiers}}}", JsonSerializerOptions.Web));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SyncCommand>($"{{\"$type\":\"{type}\",{identifiers}}}", JsonSerializerOptions.Web));
 
-        var command = JsonSerializer.Deserialize<SyncCommand>($"{{\"$type\":\"SetVolumeCover\",{identifiers},\"coverImageId\":null}}", JsonSerializerOptions.Web);
+        var command = JsonSerializer.Deserialize<SyncCommand>($"{{\"$type\":\"{type}\",{identifiers},\"coverImageId\":null}}", JsonSerializerOptions.Web);
 
-        Assert.Null(Assert.IsType<SetVolumeCoverCommand>(command).CoverImageId);
+        Assert.Equal($"{type}Command", command?.GetType().Name);
+        Assert.Null(command switch
+                    {
+                        SetVolumeCoverCommand volumeCover => volumeCover.CoverImageId,
+                        SetSeriesCoverCommand seriesCover => seriesCover.CoverImageId,
+                        _ => Guid.Empty
+                    });
     }
 
     /// <summary>

@@ -74,6 +74,25 @@ public sealed class SeriesCommandsTests
     }
 
     /// <summary>
+    /// Changing the cover of a series is based on the version of the series
+    /// </summary>
+    /// <param name="hasCover">Whether a cover is assigned instead of removed</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetCoverRefersToSeries(bool hasCover)
+    {
+        var series = CreateSeries();
+        Guid? coverImageId = hasCover
+                                 ? Guid.CreateVersion7()
+                                 : null;
+        var command = SeriesCommands.SetCover(series, coverImageId);
+
+        Assert.Equal((series.Id, 4L, coverImageId), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Null(SyncCommandValidator.Validate(command));
+    }
+
+    /// <summary>
     /// Deleting a series is based on the version of the series
     /// </summary>
     [Fact]

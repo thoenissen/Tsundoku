@@ -197,6 +197,7 @@ public sealed class SyncCommandExecutor
                    CreateSeriesCommand create => _seriesHandler.CreateAsync(create, cancellationToken),
                    UpdateSeriesCommand update => _seriesHandler.UpdateAsync(update, cancellationToken),
                    DeleteSeriesCommand delete => _seriesHandler.DeleteAsync(delete, cancellationToken),
+                   SetSeriesCoverCommand cover => _seriesHandler.SetCoverAsync(cover, cancellationToken),
                    CreateEditionCommand create => _editionHandler.CreateAsync(create, cancellationToken),
                    UpdateEditionCommand update => _editionHandler.UpdateAsync(update, cancellationToken),
                    DeleteEditionCommand delete => _editionHandler.DeleteAsync(delete, cancellationToken),

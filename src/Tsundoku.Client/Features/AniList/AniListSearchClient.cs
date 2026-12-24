@@ -7,7 +7,7 @@ using Tsundoku.Shared.Features.AniList;
 namespace Tsundoku.Client.Features.AniList;
 
 /// <summary>
-/// Searches AniList through the server and stores the covers of the search results
+/// Searches AniList through the server and stores the covers of search results and of media that are already linked
 /// </summary>
 /// <remarks>
 /// Search results are not part of the collection, so pages may use this class. Storing a cover does not change the collection
@@ -21,6 +21,11 @@ public sealed class AniListSearchClient
     /// Path of the search
     /// </summary>
     private const string SearchPath = "api/anilist/search";
+
+    /// <summary>
+    /// Path of the media
+    /// </summary>
+    private const string MediaPath = "api/anilist/media";
 
     #endregion // Constants
 
@@ -101,9 +106,9 @@ public sealed class AniListSearchClient
     }
 
     /// <summary>
-    /// Stores the cover of a search result on the server, so that a command can refer to it
+    /// Stores a cover from AniList on the server, so that a command can refer to it
     /// </summary>
-    /// <param name="coverImageUrl">Path of the cover returned by the search</param>
+    /// <param name="coverImageUrl">Path of the cover returned by the search or by the lookup of a medium</param>
     /// <param name="id">Identifier (UUID v7) of the stored cover; repeating the call with the same identifier stores the cover only once</param>
     /// <returns>The outcome</returns>
     public async Task<CoverStoreStatus> StoreCoverAsync(string coverImageUrl, Guid id)
@@ -129,6 +134,57 @@ public sealed class AniListSearchClient
             // The timeout of the client cancels the request.
             return CoverStoreStatus.Failed;
         }
+    }
+
+    /// <summary>
+    /// Stores the cover AniList currently has for a medium on the server, so that a command can refer to it
+    /// </summary>
+    /// <param name="mediaId">Identifier of the medium on AniList</param>
+    /// <param name="id">Identifier (UUID v7) of the stored cover</param>
+    /// <returns>The outcome; <see cref="CoverStoreStatus.Unavailable"/> also if AniList does not know the medium or has no cover for it</returns>
+    public async Task<CoverStoreStatus> StoreCoverOfMediaAsync(int mediaId, Guid id)
+    {
+        string? coverImageUrl;
+
+        try
+        {
+            using (var response = await _client.GetAsync($"{MediaPath}/{mediaId}"))
+            {
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return CoverStoreStatus.Unavailable;
+                }
+
+                if (response.IsSuccessStatusCode == false
+                    || await response.Content.ReadFromJsonAsync<AniListMediaResponse>() is not { } media)
+                {
+                    return CoverStoreStatus.Failed;
+                }
+
+                coverImageUrl = media.CoverImageUrl;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            return CoverStoreStatus.Failed;
+        }
+        catch (OperationCanceledException)
+        {
+            // The timeout of the client cancels the request.
+            return CoverStoreStatus.Failed;
+        }
+        catch (JsonException)
+        {
+            return CoverStoreStatus.Failed;
+        }
+        catch (NotSupportedException)
+        {
+            return CoverStoreStatus.Failed;
+        }
+
+        return coverImageUrl == null
+                   ? CoverStoreStatus.Unavailable
+                   : await StoreCoverAsync(coverImageUrl, id);
     }
 
     /// <summary>

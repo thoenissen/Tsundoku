@@ -154,6 +154,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
 
         SyncCommand[] changes = [
                                     SyncCommandFactory.UpdateSeries(series.EntityId, 1),
+                                    SyncCommandFactory.SetSeriesCover(series.EntityId, 1, null),
                                     SyncCommandFactory.UpdateEdition(edition.EntityId, 1),
                                     SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
                                     SyncCommandFactory.SetStatus(volume.EntityId, 1, VolumeStatus.Received),
@@ -243,6 +244,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         var id = Guid.CreateVersion7();
 
         var results = await SendAsync(SyncCommandFactory.UpdateSeries(id, 1),
+                                      SyncCommandFactory.SetSeriesCover(id, 1, null),
                                       SyncCommandFactory.DeleteSeries(id),
                                       SyncCommandFactory.UpdateEdition(id, 1),
                                       SyncCommandFactory.DeleteEdition(id),
@@ -449,6 +451,76 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// An existing series keeps its cover if the new one is unknown or deleted. The request does not end as a server error, and the other
+    /// commands are applied
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnknownCoverOfExistingSeriesIsRejected()
+    {
+        var series = SyncCommandFactory.CreateSeries();
+        var independent = SyncCommandFactory.CreateSeries(2);
+        var coverId = await UploadCoverAsync();
+        var deletedCoverId = await UploadCoverAsync();
+
+        await ApplyAsync(series, SyncCommandFactory.SetSeriesCover(series.EntityId, 1, coverId));
+
+        await UseContextAsync(async context =>
+                              {
+                                  context.CoverImages.Remove(await context.CoverImages.SingleAsync(image => image.Id == deletedCoverId, TestContext.Current.CancellationToken));
+
+                                  return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                              });
+
+        var results = await SendAsync(SyncCommandFactory.SetSeriesCover(series.EntityId, 2, Guid.CreateVersion7()),
+                                      SyncCommandFactory.SetSeriesCover(series.EntityId, 2, deletedCoverId),
+                                      independent);
+
+        AssertRejected(SyncCommandError.CoverNotFound, results[0]);
+        AssertRejected(SyncCommandError.CoverNotFound, results[1]);
+
+        Assert.Equal(SyncCommandStatus.Applied, results[2].Status);
+
+        var changes = await GetChangesAsync();
+        var stored = changes.Series.Single(entity => entity.Id == series.EntityId);
+
+        Assert.Equal((2, coverId), (stored.Version, stored.CoverImageId));
+        Assert.Contains(changes.Series, entity => entity.Id == independent.EntityId);
+    }
+
+    /// <summary>
+    /// The cover of a series is assigned, replaced and removed without changing its other values, and the change feed returns every step
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesCoverIsAssignedReplacedAndRemoved()
+    {
+        await ApplyAsync(SyncCommandFactory.CreateSeries() with
+                                                           {
+                                                               TitleEnglish = "English",
+                                                               AniListVolumeCount = 12,
+                                                               PublicationStatus = PublicationStatus.Hiatus
+                                                           });
+
+        var created = Assert.Single((await GetChangesAsync()).Series);
+        var version = created.Version;
+
+        foreach (var coverId in new Guid?[] { await UploadCoverAsync(), await UploadCoverAsync(), null })
+        {
+            await ApplyAsync(SyncCommandFactory.SetSeriesCover(created.Id, version, coverId));
+
+            version++;
+
+            Assert.Equal(created with
+                                 {
+                                     Version = version,
+                                     CoverImageId = coverId
+                                 },
+                         Assert.Single((await GetChangesAsync()).Series));
+        }
+    }
+
+    /// <summary>
     /// Invalid values are rejected instead of ending as a server error
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -491,6 +563,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         SyncCommand[] commands = [
                                      series,
                                      SyncCommandFactory.UpdateSeries(series.EntityId, 1),
+                                     SyncCommandFactory.SetSeriesCover(series.EntityId, 2, coverId),
                                      edition,
                                      SyncCommandFactory.UpdateEdition(edition.EntityId, 1),
                                      volume,
@@ -499,7 +572,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                      SyncCommandFactory.SetCover(volume.EntityId, 3, coverId),
                                      SyncCommandFactory.DeleteVolume(volume.EntityId, 4),
                                      SyncCommandFactory.DeleteEdition(edition.EntityId, 2),
-                                     SyncCommandFactory.DeleteSeries(series.EntityId, 2)
+                                     SyncCommandFactory.DeleteSeries(series.EntityId, 3)
                                  ];
 
         var registeredTypes = typeof(SyncCommand).GetCustomAttributes(typeof(JsonDerivedTypeAttribute), false)

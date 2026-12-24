@@ -34,6 +34,22 @@ public static class SeriesCommands
     }
 
     /// <summary>
+    /// Creates the command that assigns, replaces or removes the cover of a series
+    /// </summary>
+    /// <param name="series">Series in the version the user has seen</param>
+    /// <param name="coverImageId">Identifier of a stored cover image, or <see langword="null"/> to remove the cover</param>
+    /// <returns>The command</returns>
+    public static SetSeriesCoverCommand SetCover(SeriesDto series, Guid? coverImageId)
+    {
+        return new SetSeriesCoverCommand
+               {
+                   EntityId = series.Id,
+                   BaseVersion = series.Version,
+                   CoverImageId = coverImageId
+               };
+    }
+
+    /// <summary>
     /// Creates the command that deletes a series with its editions and volumes
     /// </summary>
     /// <param name="series">Series in the version the user has seen</param>

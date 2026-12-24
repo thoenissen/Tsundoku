@@ -80,6 +80,11 @@ public sealed class SyncCommandValidatorTests
                                                     {
                                                         CoverImageId = Guid.Empty
                                                     });
+        AssertValidity(false,
+                       Get<SetSeriesCoverCommand>() with
+                                                    {
+                                                        CoverImageId = Guid.Empty
+                                                    });
     }
 
     /// <summary>
@@ -145,6 +150,11 @@ public sealed class SyncCommandValidatorTests
                                                   });
         AssertValidity(true,
                        Get<SetVolumeCoverCommand>() with
+                                                    {
+                                                        CoverImageId = null
+                                                    });
+        AssertValidity(true,
+                       Get<SetSeriesCoverCommand>() with
                                                     {
                                                         CoverImageId = null
                                                     });

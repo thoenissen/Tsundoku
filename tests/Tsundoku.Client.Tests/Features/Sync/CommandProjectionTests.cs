@@ -346,6 +346,38 @@ public sealed class CommandProjectionTests
     }
 
     /// <summary>
+    /// The cover of a series is assigned, replaced and removed without changing its other values
+    /// </summary>
+    [Fact]
+    public void SeriesCoverIsAssignedReplacedAndRemoved()
+    {
+        var version = _series.Version;
+
+        foreach (var coverImageId in new Guid?[] { Guid.CreateVersion7(), Guid.CreateVersion7(), null })
+        {
+            var command = new SetSeriesCoverCommand
+                          {
+                              EntityId = _series.Id,
+                              BaseVersion = version,
+                              CoverImageId = coverImageId
+                          };
+
+            Apply(command);
+
+            version++;
+
+            Assert.Equal(_series with
+                                 {
+                                     Version = version,
+                                     CoverImageId = coverImageId
+                                 },
+                         _state.Series[_series.Id]);
+
+            AssertNoEffect(command);
+        }
+    }
+
+    /// <summary>
     /// A command that keeps all values does not raise the version
     /// </summary>
     [Fact]
