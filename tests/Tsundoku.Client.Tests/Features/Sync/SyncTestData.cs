@@ -198,6 +198,12 @@ public static class SyncTestData
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 8,
                        Status = VolumeStatus.Received
+                   },
+                   new SetVolumeCoverCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 9,
+                       CoverImageId = Guid.CreateVersion7()
                    }
                ];
     }

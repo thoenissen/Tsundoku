@@ -1,0 +1,11 @@
+@using Tsundoku.Shared.Features.Volumes
+
+<div class="volume-status-buttons" role="group" aria-label="@L["SeriesDetail.SetStatus"]">
+    @foreach (var status in Enum.GetValues<VolumeStatus>())
+    {
+        <button type="button" class="button" disabled="@IsDisabled" aria-pressed="@GetPressed(status)" @onclick="() => OnStatusSelected.InvokeAsync(status)">
+            <VolumeStatusIcon Status="status" />
+            <span>@L[$"VolumeStatus.{status}"]</span>
+        </button>
+    }
+</div>

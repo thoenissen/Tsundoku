@@ -1,0 +1,1356 @@
+using System.Globalization;
+using System.Net;
+
+using AngleSharp.Dom;
+
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+using Tsundoku.Client.Components;
+using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Features.Volumes;
+using Tsundoku.Client.Tests.Features.Sync;
+using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Covers;
+using Tsundoku.Shared.Features.Series;
+using Tsundoku.Shared.Features.Sync;
+using Tsundoku.Shared.Features.Volumes;
+using Tsundoku.Shared.Localization;
+
+namespace Tsundoku.Client.Tests.Features.Volumes;
+
+/// <summary>
+/// Tests the page showing and changing a volume
+/// </summary>
+public sealed class VolumeDetailPageTests : ClientTestContext
+{
+    #region Constants
+
+    /// <summary>
+    /// Start of the path of a cover
+    /// </summary>
+    private const string CoversPath = "/api/covers/";
+
+    /// <summary>
+    /// Text shown if the server did not answer
+    /// </summary>
+    private const string UnconfirmedText = "It is not certain that everything was saved. Try again; nothing will be applied twice.";
+
+    /// <summary>
+    /// Text shown if a change was refused
+    /// </summary>
+    private const string NotSavedText = "The change could not be saved.";
+
+    /// <summary>
+    /// Text shown if another volume has the ISBN
+    /// </summary>
+    private const string DuplicateIsbnText = "Another volume already has this ISBN.";
+
+    /// <summary>
+    /// Text shown if a file cannot be used as cover
+    /// </summary>
+    private const string CoverRefusedText = "This file cannot be used as cover. Choose a JPEG, PNG or WebP image of at most 5 MB.";
+
+    /// <summary>
+    /// Text shown if the upload of a cover failed
+    /// </summary>
+    private const string CoverNotUploadedText = "The cover could not be uploaded. Please choose the image again.";
+
+    #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Time for which commands are locked after the controls have been replaced
+    /// </summary>
+    private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Time after which a test fails if an expected request was not sent
+    /// </summary>
+    private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Start of a JPEG file, which is no valid UTF-8
+    /// </summary>
+    private static readonly byte[] _image = [0xFF, 0xD8, 0x80, 0x00, 0x41];
+
+    /// <summary>
+    /// Provides the time, which only passes when a test advances it
+    /// </summary>
+    private readonly FakeTimeProvider _timeProvider = new();
+
+    /// <summary>
+    /// Server storing the collection
+    /// </summary>
+    private readonly CollectionServerStub _collection;
+
+    /// <summary>
+    /// Series of the volumes
+    /// </summary>
+    private readonly SeriesDto _series = SyncTestData.CreateSeries();
+
+    /// <summary>
+    /// Volume shown by the page
+    /// </summary>
+    private readonly VolumeDto _volume;
+
+    /// <summary>
+    /// Another volume of the same edition
+    /// </summary>
+    private readonly VolumeDto _other;
+
+    #endregion // Fields
+
+    #region Constructor
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VolumeDetailPageTests"/> class
+    /// </summary>
+    public VolumeDetailPageTests()
+    {
+        Services.AddSingleton<TimeProvider>(_timeProvider);
+
+        var edition = SyncTestData.CreateEdition(_series);
+
+        _volume = SyncTestData.CreateVolume(edition, 2.5m) with
+                                                           {
+                                                               Version = 4
+                                                           };
+        _other = SyncTestData.CreateVolume(edition, 7);
+
+        _collection = new CollectionServerStub(Server);
+        _collection.Store(_series, edition, _volume, _other);
+
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.Created));
+    }
+
+    #endregion // Constructor
+
+    #region Properties
+
+    /// <summary>
+    /// Requests that uploaded a cover
+    /// </summary>
+    private IReadOnlyList<RecordedRequest> Uploads => Server.Requests.Where(request => request.Method == HttpMethod.Put).ToList();
+
+    #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// The page shows all values of the volume with its status, its cover and the way to its series
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task PageShowsVolume()
+    {
+        var volume = _volume with
+                             {
+                                 Label = "Special",
+                                 Isbn = SyncTestData.Isbn,
+                                 ReleaseDate = new DateOnly(2026, 12, 15),
+                                 ListPrice = 7.5m,
+                                 CoverImageId = Guid.CreateVersion7(),
+                                 Status = VolumeStatus.Received,
+                                 ReceivedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)
+                             };
+
+        _collection.Store(volume);
+
+        var cut = await RenderPageAsync();
+        var summary = cut.Find(".media-summary");
+
+        Assert.Equal("Special", cut.Find("h1").TextContent);
+        Assert.Equal($"api/covers/{volume.CoverImageId}", cut.Find("img").GetAttribute("src"));
+        Assert.Equal(($"series/{_series.Id}", "Series"), (summary.QuerySelector("a")?.GetAttribute("href"), summary.QuerySelector("a")?.TextContent));
+        Assert.Equal(["Edition", $"Received on {FormatDate(new DateOnly(2026, 12, 20))}"], summary.QuerySelectorAll(".media-summary__detail").Select(element => element.TextContent));
+        Assert.Equal("Received", summary.QuerySelector(".volume-status")?.TextContent.Trim());
+        Assert.Equal([
+                         VolumeText.FormatNumber(2.5m, CultureInfo.CurrentCulture),
+                         "Special",
+                         SyncTestData.Isbn,
+                         FormatDate(new DateOnly(2026, 12, 15)),
+                         CultureFormatting.FormatCurrency(7.5m, CultureInfo.CurrentCulture)
+                     ],
+                     GetValues(cut));
+        Assert.Equal("true", FindButton(cut, "Received").GetAttribute("aria-pressed"));
+    }
+
+    /// <summary>
+    /// Missing values are marked, the number replaces the label, and there is an empty box instead of a broken image
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task MissingValuesAreMarked()
+    {
+        var cut = await RenderPageAsync();
+        var number = VolumeText.FormatNumber(2.5m, CultureInfo.CurrentCulture);
+
+        Assert.Equal($"Volume {number}", cut.Find("h1").TextContent);
+        Assert.Equal([number, "–", "–", "–", "–"], GetValues(cut));
+        Assert.Empty(cut.FindAll("img"));
+        Assert.Single(cut.FindAll(".media-summary__cover"));
+        Assert.DoesNotContain("Received on", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Remove cover");
+    }
+
+    /// <summary>
+    /// The date of the receipt is the one at the place of the user
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DateOfReceiptIsShownInLocalTime()
+    {
+        _timeProvider.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(2), "Test", "Test"));
+
+        _collection.Store(_volume with
+                                  {
+                                      Status = VolumeStatus.Received,
+                                      ReceivedAt = new DateTimeOffset(2026, 3, 14, 23, 30, 0, TimeSpan.Zero)
+                                  });
+
+        var cut = await RenderPageAsync();
+
+        Assert.Contains($"Received on {FormatDate(new DateOnly(2026, 3, 15))}", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The page waits for the first pull and then shows the volume without a new navigation
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task PageWaitsForCollection()
+    {
+        var cut = Render<VolumeDetailPage>(parameters => parameters.Add(page => page.Id, _volume.Id));
+
+        Assert.Single(cut.FindComponents<LoadingIndicator>());
+        Assert.Equal("Volume", cut.Find("h1").TextContent);
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".media-summary")));
+        Assert.Empty(cut.FindComponents<LoadingIndicator>());
+    }
+
+    /// <summary>
+    /// A failed load is reported with a button that reloads the application, until a later pull succeeds
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LoadFailureOffersReload()
+    {
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
+
+        var cut = Render<VolumeDetailPage>(parameters => parameters.Add(page => page.Id, _volume.Id));
+
+        Assert.False(await Services.GetRequiredService<SyncService>().PullAsync());
+
+        cut.WaitForAssertion(() => Assert.StartsWith("The collection could not be loaded", cut.Find("[role='alert']").TextContent, StringComparison.Ordinal));
+
+        ClickButton(cut, "Try again");
+
+        Assert.True(Navigation.History.First().Options.ForceLoad);
+
+        _collection.StubChanges();
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".media-summary")));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+    }
+
+    /// <summary>
+    /// A volume that does not exist or is deleted is reported
+    /// </summary>
+    /// <param name="isStored">Whether the server stores the volume as deleted</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnknownVolumeIsReported(bool isStored)
+    {
+        _collection.Store(_volume with
+                                  {
+                                      IsDeleted = true
+                                  });
+
+        await PullAsync();
+
+        var id = isStored
+                     ? _volume.Id
+                     : Guid.CreateVersion7();
+        var cut = Render<VolumeDetailPage>(parameters => parameters.Add(page => page.Id, id));
+
+        Assert.Contains("This volume is not part of the collection.", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal("series", cut.Find("a").GetAttribute("href"));
+        Assert.Empty(cut.FindAll("button"));
+    }
+
+    /// <summary>
+    /// The form contains the values of the volume and saves all of them with one command
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumeIsEdited()
+    {
+        _collection.Store(_volume with
+                                  {
+                                      Label = "Before",
+                                      ReleaseDate = new DateOnly(2026, 1, 2)
+                                  });
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit volume");
+
+        Assert.Equal("Before", cut.Find("#volume-form-label").GetAttribute("value"));
+        Assert.Equal("2026-01-02", cut.Find("#volume-form-release-date").GetAttribute("value"));
+
+        // While the form is open, other changes would turn it into a conflict with the user's own change.
+        Assert.Equal(["Cancel", "Save"], cut.FindAll("button").Select(button => button.TextContent.Trim()));
+        Assert.Empty(cut.FindComponents<InputFile>());
+
+        cut.Find("#volume-form-number").Change("3,5");
+        cut.Find("#volume-form-label").Change(" After ");
+        cut.Find("#volume-form-isbn").Change("978-3-551-79001-9");
+        cut.Find("#volume-form-release-date").Change("2026-12-15");
+        cut.Find("#volume-form-list-price").Change("7,50");
+
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Empty(cut.FindAll("form"));
+
+        var command = GetSentCommand<UpdateVolumeCommand>();
+
+        Assert.Equal((_volume.Id, 4), (command.EntityId, command.BaseVersion));
+        Assert.Equal((3.5m, "After", SyncTestData.Isbn, new DateOnly(2026, 12, 15), 7.5m), (command.Number, command.Label, command.Isbn, command.ReleaseDate, command.ListPrice));
+        Assert.Equal("After", cut.Find("h1").TextContent);
+        AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// An edit is based on the values the user has seen, even if another user changes the volume while the form is open
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EditIsBasedOnVersionShown()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit volume");
+
+        _collection.Store(_volume with
+                                  {
+                                      Version = 9,
+                                      Label = "Other user"
+                                  });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("Other user", cut.Find("h1").TextContent));
+
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        var command = GetSentCommand<UpdateVolumeCommand>();
+
+        Assert.Equal((4, null), (command.BaseVersion, command.Label));
+    }
+
+    /// <summary>
+    /// Invalid values are reported at their field and not sent
+    /// </summary>
+    /// <param name="field">Name of the field</param>
+    /// <param name="value">Entered value</param>
+    /// <param name="repetitions">Number of times the value is repeated</param>
+    /// <param name="expected">Expected message</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("number", "-1", 1, "Enter a number of 0 or more, for example 3 or 2.5.")]
+    [InlineData("label", "a", VolumeLimits.LabelLength + 1, "Enter a label with at most 200 characters.")]
+    [InlineData("isbn", "9783551790018", 1, "Enter a valid ISBN with 13 digits. Check it for typing errors.")]
+    [InlineData("list-price", "7.505", 1, "Enter an amount with at most two decimals, for example 7.50.")]
+    public async Task InvalidInputIsNotSent(string field, string value, int repetitions, string expected)
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit volume");
+        await WaitForUnlockAsync(cut);
+
+        cut.Find($"#volume-form-{field}").Change(string.Concat(Enumerable.Repeat(value, repetitions)));
+
+        Assert.Empty(cut.FindAll(".form__error"));
+
+        await cut.Find("form").SubmitAsync();
+
+        var error = Assert.Single(cut.FindAll(".form__error"));
+
+        Assert.Equal(expected, error.TextContent);
+        Assert.NotNull(error.ParentElement?.QuerySelector($"#volume-form-{field}"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// If another volume has the ISBN, the user can correct it without entering the other values again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DuplicateIsbnKeepsInput()
+    {
+        _collection.StubCommands(command => command is UpdateVolumeCommand { Isbn: SyncTestData.Isbn }
+                                                ? SyncCommandError.DuplicateIsbn
+                                                : null);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit volume");
+        cut.Find("#volume-form-label").Change("Changed");
+        cut.Find("#volume-form-isbn").Change(SyncTestData.Isbn);
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        AssertProblem(cut, DuplicateIsbnText);
+        Assert.Equal("Changed", cut.Find("#volume-form-label").GetAttribute("value"));
+
+        cut.Find("#volume-form-isbn").Change("9791234567896");
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        AssertNoProblem(cut);
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Equal(["Changed", "9791234567896"], GetValues(cut).Skip(1).Take(2));
+    }
+
+    /// <summary>
+    /// A change of a volume another user has deleted ends with the notice that the volume does not exist
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumeDeletedInMeantimeIsReported()
+    {
+        var cut = await RenderPageAsync();
+
+        _collection.Store(_volume with
+                                  {
+                                      IsDeleted = true
+                                  });
+        _collection.StubCommands(_ => SyncCommandError.Deleted);
+
+        await FindButton(cut, "Received").ClickAsync();
+
+        Assert.Contains("This volume is not part of the collection.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A rejected change is undone and reported
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedChangeIsReported()
+    {
+        _collection.StubCommands(_ => SyncCommandError.CoverNotFound);
+
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut);
+
+        AssertProblem(cut, NotSavedText);
+        Assert.Empty(cut.FindAll("img"));
+    }
+
+    /// <summary>
+    /// One tap changes the status, and the page shows the new one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task StatusIsChanged()
+    {
+        var cut = await RenderPageAsync();
+
+        Assert.Equal(["true", "false", "false", "false"], GetPressedStatuses(cut));
+
+        await FindButton(cut, "Received").ClickAsync();
+
+        var command = GetSentCommand<SetVolumeStatusCommand>();
+
+        Assert.Equal((_volume.Id, 4, VolumeStatus.Received), (command.EntityId, command.BaseVersion, command.Status));
+        Assert.Equal("true", FindButton(cut, "Received").GetAttribute("aria-pressed"));
+        Assert.Single(GetPressedStatuses(cut), "true");
+        Assert.Contains($"Received on {FormatDate(new DateOnly(1970, 1, 1))}", cut.Markup, StringComparison.Ordinal);
+        AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// A chosen file is stored as it is, then assigned by a command and shown
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UploadedCoverIsAssigned()
+    {
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut);
+
+        var upload = Assert.Single(Uploads);
+        var command = GetSentCommand<SetVolumeCoverCommand>();
+
+        Assert.NotNull(upload.Content);
+        Assert.Equal(_image, upload.Content);
+        Assert.Equal("image/jpeg", upload.ContentType);
+        Assert.Equal((_volume.Id, 4, GetCoverId(upload)), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal([HttpMethod.Put, HttpMethod.Post], Server.Requests.Where(request => request.Method != HttpMethod.Get).Select(request => request.Method));
+        Assert.Equal($"api/covers/{command.CoverImageId}", cut.Find("img").GetAttribute("src"));
+        AssertNoProblem(cut);
+
+        // The button has just appeared, so it is locked like every other replaced control.
+        Assert.True(FindButton(cut, "Remove cover").HasAttribute("disabled"));
+
+        await WaitForUnlockAsync(cut);
+    }
+
+    /// <summary>
+    /// Every chosen file is a new image, because browsers keep a stored one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReplacedCoverHasNewIdentifier()
+    {
+        var cut = await RenderPageAsync();
+
+        Assert.Equal("Upload cover", cut.Find(".file-button").TextContent.Trim());
+
+        ChooseCover(cut);
+
+        Assert.Equal("Replace cover", cut.Find(".file-button").TextContent.Trim());
+
+        ChooseCover(cut);
+
+        Assert.Equal(2, Uploads.Select(GetCoverId).Distinct().Count());
+        Assert.Equal($"api/covers/{GetCoverId(Uploads[1])}", cut.Find("img").GetAttribute("src"));
+    }
+
+    /// <summary>
+    /// The cover can be removed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverIsRemoved()
+    {
+        _collection.Store(_volume with
+                                  {
+                                      CoverImageId = Guid.CreateVersion7()
+                                  });
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Remove cover").ClickAsync();
+
+        var command = GetSentCommand<SetVolumeCoverCommand>();
+
+        Assert.Equal((_volume.Id, 4, null), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Empty(cut.FindAll("img"));
+        Assert.Empty(Uploads);
+    }
+
+    /// <summary>
+    /// Cancelling the file chooser raises the same event as choosing a file, but must not change anything
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CancelledFileChooserChangesNothing()
+    {
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge));
+
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut);
+        AssertProblem(cut, CoverRefusedText);
+        await WaitForUnlockAsync(cut);
+
+        var markup = cut.Markup;
+
+        await cut.InvokeAsync(() => cut.FindComponent<InputFile>().Instance.OnChange.InvokeAsync(new InputFileChangeEventArgs([])));
+
+        cut.MarkupMatches(markup);
+        AssertProblem(cut, CoverRefusedText);
+        AssertEnabled(cut);
+        Assert.Single(Uploads);
+        Assert.Empty(_collection.SentCommands);
+
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.Created));
+
+        ChooseCover(cut);
+
+        AssertNoProblem(cut);
+        Assert.Equal(GetCoverId(Uploads[1]), GetSentCommand<SetVolumeCoverCommand>().CoverImageId);
+    }
+
+    /// <summary>
+    /// A chosen cover is also assigned if the user leaves the page during the upload
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverChosenBeforeLeavingIsAssigned()
+    {
+        var (uploadRequested, answer) = DelayUpload();
+
+        var cut = await RenderPageAsync();
+        var upload = StartUpload(cut);
+
+        await WaitForRequestAsync(uploadRequested);
+
+        var address = Navigation.Uri;
+
+        await DisposeComponentsAsync();
+
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+
+        await upload;
+
+        var command = GetSentCommand<SetVolumeCoverCommand>();
+
+        Assert.Equal((_volume.Id, 4, GetCoverId(Assert.Single(Uploads))), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id)?.CoverImageId);
+        Assert.Equal(address, Navigation.Uri);
+    }
+
+    /// <summary>
+    /// A chosen cover is assigned to the volume for which it was chosen, and the volume shown by then is not disturbed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverChosenBeforeOpeningOtherVolumeIsAssigned()
+    {
+        var (uploadRequested, uploadAnswer) = DelayUpload();
+        var (commandRequested, commandAnswer) = DelayCommands();
+
+        var cut = await RenderPageAsync();
+        var upload = StartUpload(cut);
+
+        await WaitForRequestAsync(uploadRequested);
+
+        await EditOtherVolumeAsync(cut);
+
+        uploadAnswer.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+
+        await WaitForRequestAsync(commandRequested);
+        await FlushAsync(cut);
+
+        AssertOtherVolumeIsEdited(cut);
+
+        var command = GetSentCommand<SetVolumeCoverCommand>();
+
+        commandAnswer.SetResult(_collection.CreateResponse([command], _ => null));
+
+        await upload;
+
+        AssertOtherVolumeIsEdited(cut);
+        Assert.Equal((_volume.Id, 4, GetCoverId(Assert.Single(Uploads))), (command.EntityId, command.BaseVersion, command.CoverImageId));
+        Assert.Single(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A cover that could not be uploaded or assigned is not reported on the page of another volume
+    /// </summary>
+    /// <param name="statusCode">Status code of the answer to the upload; the answer to the command is lost if the cover is stored</param>
+    /// <param name="expectedCommands">Expected number of commands</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, 0)]
+    [InlineData(HttpStatusCode.InternalServerError, 0)]
+    [InlineData(HttpStatusCode.Created, 1)]
+    public async Task FailedCoverForOtherVolumeIsIgnored(HttpStatusCode statusCode, int expectedCommands)
+    {
+        var (uploadRequested, answer) = DelayUpload();
+
+        var cut = await RenderPageAsync();
+
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var upload = StartUpload(cut);
+
+        await WaitForRequestAsync(uploadRequested);
+
+        await EditOtherVolumeAsync(cut);
+
+        answer.SetResult(new HttpResponseMessage(statusCode));
+
+        await upload;
+
+        AssertOtherVolumeIsEdited(cut);
+        Assert.Equal(expectedCommands, _collection.SentCommands.Count);
+    }
+
+    /// <summary>
+    /// While a cover is uploaded, nothing else can be changed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RunningUploadBlocksFurtherChanges()
+    {
+        var (uploadRequested, answer) = DelayUpload();
+
+        var cut = await RenderPageAsync();
+        var upload = StartUpload(cut);
+
+        cut.WaitForAssertion(() => Assert.True(cut.Find("fieldset").HasAttribute("disabled")));
+
+        await WaitForRequestAsync(uploadRequested);
+
+        await FindButton(cut, "Received").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+
+        await upload;
+
+        GetSentCommand<SetVolumeCoverCommand>();
+        AssertEnabled(cut);
+    }
+
+    /// <summary>
+    /// A file that cannot be a cover is reported and not assigned; an obvious one is not even sent
+    /// </summary>
+    /// <param name="size">Size of the file</param>
+    /// <param name="contentType">Content type reported by the browser</param>
+    /// <param name="statusCode">Status code of the answer</param>
+    /// <param name="expectedUploads">Expected number of requests</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(CoverLimits.MaxImageSize + 1, "image/jpeg", HttpStatusCode.Created, 0)]
+    [InlineData(5, "", HttpStatusCode.Created, 0)]
+    [InlineData(CoverLimits.MaxImageSize, "image/jpeg", HttpStatusCode.RequestEntityTooLarge, 1)]
+    [InlineData(5, "text/plain", HttpStatusCode.UnsupportedMediaType, 1)]
+    public async Task RefusedCoverIsNotAssigned(int size, string contentType, HttpStatusCode statusCode, int expectedUploads)
+    {
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(statusCode));
+
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut, new byte[size], contentType);
+
+        AssertProblem(cut, CoverRefusedText);
+        AssertEnabled(cut);
+        Assert.Equal(expectedUploads, Uploads.Count);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A failed upload is reported, and the volume keeps its cover
+    /// </summary>
+    /// <param name="isAnswered">Whether the server answers with an error instead of not answering</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FailedUploadIsReported(bool isAnswered)
+    {
+        Server.RespondToPrefix(HttpMethod.Put,
+                               CoversPath,
+                               _ => isAnswered
+                                        ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                                        : throw new HttpRequestException("The server cannot be reached."));
+
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut);
+
+        AssertProblem(cut, CoverNotUploadedText);
+        AssertEnabled(cut);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A volume is deleted only after a confirmation, which then opens its series
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumeIsDeletedAfterConfirmation()
+    {
+        var cut = await RenderPageAsync();
+        var title = cut.Find("h1").TextContent;
+
+        ClickButton(cut, "Delete volume");
+
+        Assert.Contains($"Delete \"{title}\"? This cannot be undone.", cut.Find("fieldset").TextContent, StringComparison.Ordinal);
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        var command = GetSentCommand<DeleteVolumeCommand>();
+
+        Assert.Equal((_volume.Id, 4), (command.EntityId, command.BaseVersion));
+        Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The volume is hidden before the server has confirmed its deletion, which must not be reported as a missing volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RunningDeletionShowsLoadingIndicator()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var cut = await RenderPageAsync();
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+
+        var click = FindButton(cut, "Delete volume").ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<LoadingIndicator>()));
+        Assert.DoesNotContain("This volume is not part of the collection.", cut.Markup, StringComparison.Ordinal);
+
+        answer.SetResult(_collection.CreateResponse(_collection.SentCommands[^1], _ => null));
+
+        await click;
+
+        Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The confirmation can be closed without deleting the volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionCanBeCancelled()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete volume");
+        ClickButton(cut, "Cancel");
+
+        FindButton(cut, "Edit volume");
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A change the server did not answer blocks others until the same command was sent again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredChangeIsRepeated()
+    {
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Wishlist").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Equal("true", FindButton(cut, "Wishlist").GetAttribute("aria-pressed"));
+        AssertNoProblem(cut);
+        AssertEnabled(cut);
+    }
+
+    /// <summary>
+    /// If the answer to a deletion is lost, but the collection already shows it, there is nothing to repeat
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOpensSeries()
+    {
+        _collection.LoseAnswers();
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        GetSentCommand<DeleteVolumeCommand>();
+        Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// If a deletion did not reach the server, the volume still exists, so the page stays until the repeated deletion succeeds
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOfStoredVolumeIsRepeated()
+    {
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+        var address = Navigation.Uri;
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.Single(cut.FindAll(".media-summary"));
+        Assert.Equal(address, Navigation.Uri);
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.IsType<DeleteVolumeCommand>(Assert.Single(_collection.SentCommands[0]));
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Null(Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id));
+        Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// If the server rejects a deletion, the volume still exists, so the page stays and reports it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedDeletionIsReported()
+    {
+        _collection.StubCommands(_ => SyncCommandError.Invalid);
+
+        var cut = await RenderPageAsync();
+        var address = Navigation.Uri;
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        GetSentCommand<DeleteVolumeCommand>();
+        AssertProblem(cut, NotSavedText);
+        Assert.Single(cut.FindAll(".media-summary"));
+        AssertEnabled(cut);
+        Assert.Equal(address, Navigation.Uri);
+    }
+
+    /// <summary>
+    /// The page can appear under the finger that tapped a volume, so a double tap must not change its status
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapThatOpensPageDoesNotChangeStatus()
+    {
+        await PullAsync();
+
+        var cut = Render<VolumeDetailPage>(parameters => parameters.Add(page => page.Id, _volume.Id));
+
+        Assert.True(FindButton(cut, "Received").HasAttribute("disabled"));
+
+        await FindButton(cut, "Received").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Received").ClickAsync();
+
+        GetSentCommand<SetVolumeStatusCommand>();
+    }
+
+    /// <summary>
+    /// The confirmation can appear under the finger that asked for the deletion, so a double tap must not delete the volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotDeleteVolume()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete volume");
+
+        Assert.True(FindButton(cut, "Delete volume").HasAttribute("disabled"));
+
+        await FindButton(cut, "Delete volume").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// Showing another volume closes the form and removes the problem
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OtherVolumeResetsPage()
+    {
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Edit volume");
+        await WaitForUnlockAsync(cut);
+        await cut.Find("form").SubmitAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.Single(cut.FindAll("form"));
+
+        ShowVolume(cut, _other);
+
+        Assert.Equal("Volume 7", cut.Find("h1").TextContent);
+        Assert.Empty(cut.FindAll("form"));
+        AssertNoProblem(cut);
+        AssertEnabled(cut);
+    }
+
+    /// <summary>
+    /// The outcome of a request does not change the page if another volume is shown by now
+    /// </summary>
+    /// <param name="isAnswered">Whether the server answers the request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OutcomeForOtherVolumeIsIgnored(bool isAnswered)
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var cut = await RenderPageAsync();
+        var address = Navigation.Uri;
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+
+        ClickButton(cut, "Delete volume");
+        await WaitForUnlockAsync(cut);
+
+        var click = FindButton(cut, "Delete volume").ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(_collection.SentCommands));
+
+        await EditOtherVolumeAsync(cut);
+
+        if (isAnswered)
+        {
+            answer.SetResult(_collection.CreateResponse(_collection.SentCommands[^1], _ => null));
+        }
+        else
+        {
+            answer.SetException(new HttpRequestException("The answer is lost."));
+        }
+
+        await click;
+
+        AssertOtherVolumeIsEdited(cut);
+        Assert.Equal(address, Navigation.Uri);
+    }
+
+    /// <summary>
+    /// The end of a request for another volume does not allow changes while the request for the volume shown by now is still running
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EndOfRequestForOtherVolumeKeepsChangesBlocked()
+    {
+        var (commandRequested, commandAnswer) = DelayCommands();
+        var (uploadRequested, uploadAnswer) = DelayUpload();
+
+        var cut = await RenderPageAsync();
+        var click = FindButton(cut, "Received").ClickAsync();
+
+        await WaitForRequestAsync(commandRequested);
+
+        ShowVolume(cut, _other);
+        AssertEnabled(cut);
+
+        // Commands wait for earlier ones, but an upload does not, so it is still running when the command is answered.
+        var upload = StartUpload(cut);
+
+        await WaitForRequestAsync(uploadRequested);
+
+        commandAnswer.SetResult(_collection.CreateResponse(_collection.SentCommands[0], _ => null));
+
+        await click;
+        await FlushAsync(cut);
+
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        uploadAnswer.SetResult(new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge));
+
+        await upload;
+
+        AssertProblem(cut, CoverRefusedText);
+        AssertEnabled(cut);
+    }
+
+    /// <summary>
+    /// Formats a date the way the page shows it
+    /// </summary>
+    /// <param name="date">Date</param>
+    /// <returns>The formatted date</returns>
+    private static string FormatDate(DateOnly date)
+    {
+        return CultureFormatting.FormatDate(date, CultureInfo.CurrentCulture);
+    }
+
+    /// <summary>
+    /// Gets the shown values
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>Number, label, ISBN, release date and list price</returns>
+    private static IReadOnlyList<string> GetValues(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        return cut.FindAll(".volume-values dd")
+                  .Select(element => element.TextContent)
+                  .ToList();
+    }
+
+    /// <summary>
+    /// Gets which buttons of the statuses are pressed
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>The values of the attributes in the order of the buttons</returns>
+    private static IReadOnlyList<string?> GetPressedStatuses(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        return cut.FindAll(".volume-status-buttons button")
+                  .Select(button => button.GetAttribute("aria-pressed"))
+                  .ToList();
+    }
+
+    /// <summary>
+    /// Gets the identifier under which a cover was uploaded
+    /// </summary>
+    /// <param name="upload">Request</param>
+    /// <returns>The identifier</returns>
+    private static Guid? GetCoverId(RecordedRequest upload)
+    {
+        return Guid.Parse(upload.Path[CoversPath.Length..]);
+    }
+
+    /// <summary>
+    /// Finds the only button of the page with a text
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="text">Text</param>
+    /// <returns>The button</returns>
+    private static IElement FindButton(IRenderedComponent<VolumeDetailPage> cut, string text)
+    {
+        return cut.FindAll("button").Single(button => button.TextContent.Trim() == text);
+    }
+
+    /// <summary>
+    /// Clicks the only button of the page with a text
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="text">Text</param>
+    private static void ClickButton(IRenderedComponent<VolumeDetailPage> cut, string text)
+    {
+        FindButton(cut, text).Click();
+    }
+
+    /// <summary>
+    /// Shows another volume without leaving the page
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="volume">Volume</param>
+    private static void ShowVolume(IRenderedComponent<VolumeDetailPage> cut, VolumeDto volume)
+    {
+        cut.Render(parameters => parameters.Add(page => page.Id, volume.Id));
+    }
+
+    /// <summary>
+    /// Chooses an image as cover and waits until it is saved or refused
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    private static void ChooseCover(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        ChooseCover(cut, _image, "image/jpeg");
+    }
+
+    /// <summary>
+    /// Chooses a file as cover and waits until it is saved or refused
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="content">Content of the file</param>
+    /// <param name="contentType">Content type reported by the browser</param>
+    private static void ChooseCover(IRenderedComponent<VolumeDetailPage> cut, byte[] content, string contentType)
+    {
+        cut.FindComponent<InputFile>()
+           .UploadFiles(InputFileContent.CreateFromBinary(content, "cover.jpg", contentType: contentType));
+    }
+
+    /// <summary>
+    /// Chooses an image as cover without waiting for the outcome
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> that ends when the page has finished the change</returns>
+    private static Task StartUpload(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        // The method of the test library blocks until the page has handled the event completely.
+        return Task.Run(() => ChooseCover(cut), Xunit.TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Waits until the server has received a request, and fails instead of waiting forever if it is not sent
+    /// </summary>
+    /// <param name="requested">Task that ends when the server has received the request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static Task WaitForRequestAsync(Task requested)
+    {
+        return requested.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Waits until the page has finished everything that has already been triggered
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static Task FlushAsync(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        // The page continues on its dispatcher, which processes the calls in their order.
+        return cut.InvokeAsync(() =>
+                               {
+                               });
+    }
+
+    /// <summary>
+    /// Asserts the text describing why the last change did not succeed
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="expected">Expected text</param>
+    private static void AssertProblem(IRenderedComponent<VolumeDetailPage> cut, string expected)
+    {
+        cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find("#volume-detail-problem").TextContent));
+    }
+
+    /// <summary>
+    /// Asserts that no problem is shown
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    private static void AssertNoProblem(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        Assert.Empty(cut.FindAll("#volume-detail-problem"));
+    }
+
+    /// <summary>
+    /// Asserts that a new change can be made
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    private static void AssertEnabled(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Asserts that the page still shows what <see cref="EditOtherVolumeAsync"/> has left behind
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    private static void AssertOtherVolumeIsEdited(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        Assert.Equal("Volume 7", cut.Find("h1").TextContent);
+        Assert.Equal("Entered", cut.Find("#volume-form-label").GetAttribute("value"));
+        Assert.False(FindButton(cut, "Save").HasAttribute("disabled"));
+        AssertNoProblem(cut);
+        AssertEnabled(cut);
+    }
+
+    /// <summary>
+    /// Lets the upload of covers wait for its answer
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that ends when the server has received an upload, and the answer</returns>
+    private (Task Requested, TaskCompletionSource<HttpResponseMessage> Answer) DelayUpload()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Server.RespondToPrefixAsync(HttpMethod.Put,
+                                    CoversPath,
+                                    _ =>
+                                    {
+                                        requested.TrySetResult();
+
+                                        return answer.Task;
+                                    });
+
+        return (requested.Task, answer);
+    }
+
+    /// <summary>
+    /// Lets commands wait for their answer
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that ends when the server has received commands, and the answer</returns>
+    private (Task Requested, TaskCompletionSource<HttpResponseMessage> Answer) DelayCommands()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Server.RespondAsync(HttpMethod.Post,
+                            CollectionServerStub.CommandsPath,
+                            _ =>
+                            {
+                                requested.TrySetResult();
+
+                                return answer.Task;
+                            });
+
+        return (requested.Task, answer);
+    }
+
+    /// <summary>
+    /// Shows another volume and enters a label for it without saving it
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task EditOtherVolumeAsync(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        ShowVolume(cut, _other);
+        AssertEnabled(cut);
+        ClickButton(cut, "Edit volume");
+        cut.Find("#volume-form-label").Change("Entered");
+
+        await WaitForUnlockAsync(cut);
+    }
+
+    /// <summary>
+    /// Gets the only sent command
+    /// </summary>
+    /// <typeparam name="TCommand">Expected type of the command</typeparam>
+    /// <returns>The command</returns>
+    private TCommand GetSentCommand<TCommand>()
+        where TCommand : SyncCommand
+    {
+        return Assert.IsType<TCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+    }
+
+    /// <summary>
+    /// Lets the time pass for which commands are locked
+    /// </summary>
+    /// <param name="cut">Rendered page, on which no button is disabled for another reason</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task WaitForUnlockAsync(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        await cut.InvokeAsync(() => _timeProvider.Advance(_lockDuration));
+        await FlushAsync(cut);
+
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Loads the changes of the server
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task PullAsync()
+    {
+        Assert.True(await Services.GetRequiredService<SyncService>().PullAsync());
+    }
+
+    /// <summary>
+    /// Loads the collection, opens the page of the volume and waits until commands can be sent
+    /// </summary>
+    /// <returns>The rendered page</returns>
+    private async Task<IRenderedComponent<VolumeDetailPage>> RenderPageAsync()
+    {
+        await PullAsync();
+
+        var cut = Render<VolumeDetailPage>(parameters => parameters.Add(page => page.Id, _volume.Id));
+
+        await WaitForUnlockAsync(cut);
+
+        return cut;
+    }
+
+    #endregion // Methods
+}

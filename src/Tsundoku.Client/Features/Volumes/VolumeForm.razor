@@ -1,0 +1,46 @@
+@using Tsundoku.Shared.Features.Volumes
+
+<form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="form__field">
+        <label for="volume-form-number">@L["VolumeFields.Number"]</label>
+        @* A field of the type "number" reports a text it cannot read as empty, and the browser decides which decimal separator it accepts. *@
+        <input id="volume-form-number" type="text" inputmode="decimal" autocomplete="off" required @bind="_input.Number" />
+        @if (_isValidated && _input.IsNumberValid == false)
+        {
+            <p class="form__error" role="alert">@L["VolumeFields.NumberInvalid"]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="volume-form-label">@L["VolumeFields.Label"]</label>
+        <input id="volume-form-label" type="text" autocomplete="off" maxlength="@VolumeLimits.LabelLength" @bind="_input.Label" />
+        <small class="form__hint">@L["VolumeFields.LabelHint"]</small>
+        @if (_isValidated && _input.IsLabelValid == false)
+        {
+            <p class="form__error" role="alert">@L["VolumeFields.LabelInvalid", VolumeLimits.LabelLength]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="volume-form-isbn">@L["VolumeFields.Isbn"]</label>
+        <input id="volume-form-isbn" type="text" inputmode="numeric" autocomplete="off" @bind="_input.Isbn" />
+        @if (_isValidated && _input.IsIsbnValid == false)
+        {
+            <p class="form__error" role="alert">@L["VolumeFields.IsbnInvalid"]</p>
+        }
+    </div>
+    <div class="form__field">
+        <label for="volume-form-release-date">@L["VolumeFields.ReleaseDate"]</label>
+        <input id="volume-form-release-date" type="date" max="9999-12-31" @bind="_input.ReleaseDate" />
+    </div>
+    <div class="form__field">
+        <label for="volume-form-list-price">@L["VolumeFields.ListPrice"]</label>
+        <input id="volume-form-list-price" type="text" inputmode="decimal" autocomplete="off" @bind="_input.ListPrice" />
+        @if (_isValidated && _input.IsListPriceValid == false)
+        {
+            <p class="form__error" role="alert">@L["VolumeFields.ListPriceInvalid"]</p>
+        }
+    </div>
+    <div class="form__actions">
+        <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+        <button type="submit" class="button button--primary" disabled="@IsLocked">@L["Common.Save"]</button>
+    </div>
+</form>

@@ -13,35 +13,14 @@ namespace Tsundoku.Client.Features.Series;
 /// <remarks>
 /// The components of the page only raise events. The page sends all commands, so that it never sends new ones while others are unanswered.
 /// </remarks>
-public partial class SeriesDetailPage : IDisposable
+public partial class SeriesDetailPage
 {
     #region Fields
-
-    /// <summary>
-    /// Time for which commands are locked after the controls have been replaced, which is longer than the pause between the taps of a
-    /// double tap
-    /// </summary>
-    private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// Ends the lock when the page is closed
-    /// </summary>
-    private readonly CancellationTokenSource _closed = new();
 
     /// <summary>
     /// Identifiers of the selected volumes, which may include volumes deleted in the meantime
     /// </summary>
     private readonly HashSet<Guid> _selectedVolumeIds = [];
-
-    /// <summary>
-    /// Identifier of the series the state of the page belongs to
-    /// </summary>
-    private Guid _shownId;
-
-    /// <summary>
-    /// Marks the time in which the same series is shown, so that the outcome of an earlier request can be ignored
-    /// </summary>
-    private object _visit = new();
 
     /// <summary>
     /// Whether a tap on a volume selects it
@@ -59,33 +38,9 @@ public partial class SeriesDetailPage : IDisposable
     private Guid? _editorEditionId;
 
     /// <summary>
-    /// Commands the server did not answer, or <see langword="null"/> if there are none
-    /// </summary>
-    /// <remarks>
-    /// The same instances have to be sent again, so that the server recognizes the ones it has already applied. New commands would add
-    /// volumes twice, because the server accepts several volumes with the same number.
-    /// </remarks>
-    private IReadOnlyList<SyncCommand>? _unconfirmedCommands;
-
-    /// <summary>
     /// Reason why the last change did not succeed
     /// </summary>
     private SeriesDetailProblem _problem;
-
-    /// <summary>
-    /// Whether a request is in progress
-    /// </summary>
-    private bool _isBusy;
-
-    /// <summary>
-    /// State of the page that decided which controls were rendered last, or <see langword="null"/> before the first rendering
-    /// </summary>
-    private object? _renderedControls;
-
-    /// <summary>
-    /// Marks the running lock, or <see langword="null"/> if commands are not locked
-    /// </summary>
-    private object? _lock;
 
     #endregion // Fields
 
@@ -96,30 +51,6 @@ public partial class SeriesDetailPage : IDisposable
     /// </summary>
     [Parameter]
     public Guid Id { get; set; }
-
-    /// <summary>
-    /// Collection containing the series
-    /// </summary>
-    [Inject]
-    public required CollectionStore Store { get; set; }
-
-    /// <summary>
-    /// Changes the collection
-    /// </summary>
-    [Inject]
-    public required CommandDispatcher Dispatcher { get; set; }
-
-    /// <summary>
-    /// Measures the lock
-    /// </summary>
-    [Inject]
-    public required TimeProvider TimeProvider { get; set; }
-
-    /// <summary>
-    /// Loads the application again
-    /// </summary>
-    [Inject]
-    public required NavigationManager Navigation { get; set; }
 
     /// <summary>
     /// Series, or <see langword="null"/> if it is not part of the collection
@@ -147,20 +78,6 @@ public partial class SeriesDetailPage : IDisposable
     /// Selected volumes that still exist
     /// </summary>
     private IReadOnlyList<VolumeDto> SelectedVolumes => Volumes.Where(volume => _selectedVolumeIds.Contains(volume.Id)).ToList();
-
-    /// <summary>
-    /// Whether new commands can be sent
-    /// </summary>
-    private bool CanSubmit => _isBusy == false && _unconfirmedCommands == null;
-
-    /// <summary>
-    /// Whether commands are locked, because the controls have just been replaced
-    /// </summary>
-    /// <remarks>
-    /// Controls are replaced in place, so a button can appear under the finger that caused the change. Without the lock, the second tap
-    /// of a double tap would send a command the user has not chosen.
-    /// </remarks>
-    private bool IsLocked => _lock != null || GetControls().Equals(_renderedControls) == false;
 
     /// <summary>
     /// Text describing why the last change did not succeed, or <see langword="null"/> if there is nothing to describe
@@ -207,18 +124,6 @@ public partial class SeriesDetailPage : IDisposable
     private bool HasActions()
     {
         return _isSelecting == false && GetOpenEditor() == SeriesDetailEditor.None;
-    }
-
-    /// <summary>
-    /// Gets the state of the page that decides which controls are shown
-    /// </summary>
-    /// <returns>The state, which can be compared with another one</returns>
-    /// <remarks>
-    /// The volumes are not part of it, so that several volumes can be added with one tap each.
-    /// </remarks>
-    private object GetControls()
-    {
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, _isSelecting, _problem);
     }
 
     /// <summary>
@@ -297,190 +202,69 @@ public partial class SeriesDetailPage : IDisposable
                                           .ToList());
     }
 
-    /// <summary>
-    /// Checks and sends new commands unless others are running or unanswered or the controls have just been replaced
-    /// </summary>
-    /// <param name="commands">Commands</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task SubmitAsync(IReadOnlyList<SyncCommand> commands)
-    {
-        // A second tap can arrive before the controls are rendered as disabled.
-        if (CanSubmit == false || IsLocked)
-        {
-            return;
-        }
-
-        // The server commits every command on its own, so one invalid command would leave an incomplete change behind.
-        if (commands.Any(command => SyncCommandValidator.Validate(command) != null))
-        {
-            _problem = SeriesDetailProblem.NotSaved;
-
-            return;
-        }
-
-        await DispatchAsync(commands);
-    }
-
-    /// <summary>
-    /// Sends the commands the server did not answer again
-    /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task RetryAsync()
-    {
-        if (_isBusy == false && _unconfirmedCommands != null)
-        {
-            await DispatchAsync(_unconfirmedCommands);
-        }
-    }
-
-    /// <summary>
-    /// Sends commands, and closes the form and ends the selection as soon as the server has answered
-    /// </summary>
-    /// <param name="commands">Commands</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task DispatchAsync(IReadOnlyList<SyncCommand> commands)
-    {
-        var visit = _visit;
-
-        _isBusy = true;
-        _problem = SeriesDetailProblem.None;
-
-        try
-        {
-            var results = await Dispatcher.DispatchAsync(commands);
-
-            if (visit == _visit)
-            {
-                ShowOutcome(commands, results);
-            }
-        }
-        finally
-        {
-            if (visit == _visit)
-            {
-                _isBusy = false;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Shows the outcome of a request
-    /// </summary>
-    /// <param name="commands">Sent commands</param>
-    /// <param name="results">Results of the commands, or <see langword="null"/> if the server did not answer</param>
-    private void ShowOutcome(IReadOnlyList<SyncCommand> commands, IReadOnlyList<SyncCommandResult>? results)
-    {
-        if (results == null)
-        {
-            _unconfirmedCommands = commands;
-            _problem = SeriesDetailProblem.Unconfirmed;
-
-            return;
-        }
-
-        _unconfirmedCommands = null;
-
-        CloseEditor();
-        EndSelection();
-
-        if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
-        {
-            _problem = SeriesDetailProblem.Incomplete;
-        }
-    }
-
-    /// <summary>
-    /// Loads the application again, which repeats the failed load of the collection
-    /// </summary>
-    private void Reload()
-    {
-        Navigation.Refresh(true);
-    }
-
-    /// <summary>
-    /// Renders the page after the collection has changed
-    /// </summary>
-    private void OnCollectionChanged()
-    {
-        InvokeAsync(StateHasChanged);
-    }
-
     #endregion // Methods
 
     #region ComponentBase
 
     /// <inheritdoc/>
-    protected override void OnInitialized()
-    {
-        Store.Changed += OnCollectionChanged;
-    }
-
-    /// <inheritdoc/>
     protected override void OnParametersSet()
     {
-        if (_shownId == Id)
+        if (StartVisit(Id))
         {
-            return;
-        }
-
-        // The component is kept when the user moves between two series in the history of the browser.
-        _shownId = Id;
-        _visit = new object();
-        _unconfirmedCommands = null;
-        _isBusy = false;
-
-        CloseEditor();
-        EndSelection();
-    }
-
-    /// <inheritdoc/>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var controls = GetControls();
-
-        if (controls.Equals(_renderedControls))
-        {
-            return;
-        }
-
-        var currentLock = new object();
-
-        _renderedControls = controls;
-        _lock = currentLock;
-
-        // The lock starts after the rendering, because rendering many volumes can take longer than a double tap.
-        try
-        {
-            await Task.Delay(_lockDuration, TimeProvider, _closed.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        // The controls may have been replaced again in the meantime, which has started another lock.
-        if (_lock == currentLock)
-        {
-            _lock = null;
-
-            StateHasChanged();
+            CloseEditor();
+            EndSelection();
         }
     }
 
     #endregion // ComponentBase
 
-    #region IDisposable
+    #region CollectionPage
 
     /// <inheritdoc/>
-    public void Dispose()
+    /// <remarks>
+    /// The volumes are not part of it, so that several volumes can be added with one tap each.
+    /// </remarks>
+    protected override object GetControls()
     {
-        Store.Changed -= OnCollectionChanged;
-
-        _closed.Cancel();
-        _closed.Dispose();
-
-        GC.SuppressFinalize(this);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, _isSelecting, _problem);
     }
 
-    #endregion // IDisposable
+    /// <inheritdoc/>
+    protected override void ShowOutcome(SubmissionOutcome outcome, IReadOnlyList<SyncCommand> commands, IReadOnlyList<SyncCommandResult> results)
+    {
+        switch (outcome)
+        {
+            case SubmissionOutcome.Invalid:
+                {
+                    _problem = SeriesDetailProblem.NotSaved;
+                }
+                break;
+
+            case SubmissionOutcome.Unanswered:
+                {
+                    _problem = SeriesDetailProblem.Unconfirmed;
+                }
+                break;
+
+            case SubmissionOutcome.Answered:
+                {
+                    CloseEditor();
+                    EndSelection();
+
+                    if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+                    {
+                        _problem = SeriesDetailProblem.Incomplete;
+                    }
+                }
+                break;
+
+            default:
+                {
+                    _problem = SeriesDetailProblem.None;
+                }
+                break;
+        }
+    }
+
+    #endregion // CollectionPage
 }

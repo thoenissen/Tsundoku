@@ -18,7 +18,7 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     /// <summary>
     /// Responses by method and start of the path, used if <see cref="_responses"/> has none for the exact path
     /// </summary>
-    private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _prefixResponses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<HttpRequestMessage, Task<HttpResponseMessage>>> _prefixResponses = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Recorded requests
@@ -92,6 +92,17 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     /// <param name="response">Creates the response</param>
     public void RespondToPrefix(HttpMethod method, string pathPrefix, Func<HttpRequestMessage, HttpResponseMessage> response)
     {
+        RespondToPrefixAsync(method, pathPrefix, request => Task.FromResult(response(request)));
+    }
+
+    /// <summary>
+    /// Answers requests to all paths with a common start with a response that may complete later
+    /// </summary>
+    /// <param name="method">HTTP method</param>
+    /// <param name="pathPrefix">Start of the absolute path; the response to an exact path takes precedence</param>
+    /// <param name="response">Creates the response</param>
+    public void RespondToPrefixAsync(HttpMethod method, string pathPrefix, Func<HttpRequestMessage, Task<HttpResponseMessage>> response)
+    {
         _prefixResponses[$"{method} {pathPrefix}"] = response;
     }
 
@@ -115,13 +126,18 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
         var body = request.Content == null
                        ? null
                        : await request.Content.ReadAsStringAsync(cancellationToken);
+        var content = request.Content == null
+                          ? null
+                          : await request.Content.ReadAsByteArrayAsync(cancellationToken);
 
         _requests.Add(new RecordedRequest
                       {
                           Method = request.Method,
                           Path = request.RequestUri?.AbsolutePath ?? string.Empty,
                           Headers = request.Headers.ToDictionary(header => header.Key, header => string.Join(",", header.Value), StringComparer.OrdinalIgnoreCase),
-                          Body = body
+                          Body = body,
+                          Content = content,
+                          ContentType = request.Content?.Headers.ContentType?.ToString()
                       });
 
         var endpoint = $"{request.Method} {request.RequestUri?.AbsolutePath}";
@@ -135,7 +151,7 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
 
         if (prefix != null)
         {
-            return _prefixResponses[prefix](request);
+            return await _prefixResponses[prefix](request);
         }
 
         return new HttpResponseMessage(HttpStatusCode.NotFound);

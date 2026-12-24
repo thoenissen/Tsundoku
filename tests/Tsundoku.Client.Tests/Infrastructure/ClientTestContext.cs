@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.AniList;
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Setup;
 using Tsundoku.Client.Features.Sync;
@@ -42,6 +43,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<AccountService>();
         Services.AddScoped<SetupClient>();
         Services.AddScoped<AniListSearchClient>();
+        Services.AddScoped<CoverClient>();
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<SyncClient>();
         Services.AddScoped<CollectionStore>();

@@ -42,6 +42,7 @@ public static class SyncCommandValidator
                    CreateVolumeCommand create => create.EditionId != Guid.Empty && AreVolumeValuesValid(create),
                    VolumeDataCommand data => AreVolumeValuesValid(data),
                    SetVolumeStatusCommand status => Enum.IsDefined(status.Status),
+                   SetVolumeCoverCommand cover => cover.CoverImageId != Guid.Empty,
                    DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand => true,
                    _ => false
                };
@@ -116,15 +117,14 @@ public static class SyncCommandValidator
     }
 
     /// <summary>
-    /// Checks the format of an ISBN
+    /// Checks an ISBN
     /// </summary>
     /// <param name="isbn">ISBN</param>
-    /// <returns><see langword="true"/> if the ISBN is missing or consists of 13 digits</returns>
+    /// <returns><see langword="true"/> if the ISBN is missing or a valid ISBN-13</returns>
     private static bool IsIsbnValid(string? isbn)
     {
         return isbn == null
-               || (isbn.Length == VolumeLimits.IsbnLength
-                   && isbn.All(char.IsAsciiDigit));
+               || Isbn13.IsValid(isbn);
     }
 
     /// <summary>

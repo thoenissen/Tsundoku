@@ -1,3 +1,5 @@
+using Tsundoku.Shared.Features.Covers;
+
 namespace Tsundoku.Server.Features.Covers;
 
 /// <summary>
@@ -10,7 +12,7 @@ public static class CoverExtensions
     /// <summary>
     /// Maximum size of a cover image in bytes
     /// </summary>
-    public const int MaxImageSize = 5 * 1024 * 1024;
+    public const int MaxImageSize = CoverLimits.MaxImageSize;
 
     /// <summary>
     /// Timeout of a download including the body

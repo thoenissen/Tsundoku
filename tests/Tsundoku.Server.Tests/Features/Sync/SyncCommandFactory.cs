@@ -179,5 +179,22 @@ public static class SyncCommandFactory
                };
     }
 
+    /// <summary>
+    /// Creates a command that assigns, replaces or removes the cover of a volume
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <param name="coverImageId">Identifier of the cover image, or <see langword="null"/> to remove the cover</param>
+    /// <returns>The command</returns>
+    public static SetVolumeCoverCommand SetCover(Guid volumeId, long baseVersion, Guid? coverImageId)
+    {
+        return new SetVolumeCoverCommand
+               {
+                   EntityId = volumeId,
+                   BaseVersion = baseVersion,
+                   CoverImageId = coverImageId
+               };
+    }
+
     #endregion // Methods
 }

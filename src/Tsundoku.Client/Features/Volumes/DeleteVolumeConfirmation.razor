@@ -1,0 +1,5 @@
+<p>@L["VolumeDetail.DeleteQuestion", Title]</p>
+<div class="form__actions">
+    <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+    <button type="button" class="button button--danger" disabled="@IsLocked" @onclick="OnConfirmed">@L["VolumeDetail.Delete"]</button>
+</div>

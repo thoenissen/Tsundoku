@@ -1,3 +1,137 @@
 @page "/volumes/{Id:guid}"
+@using Microsoft.AspNetCore.Components.Forms
+@using Tsundoku.Client.Features.Sync
+@inherits CollectionPage
 
-<PlaceholderPage Title="@L["Pages.Volume"]" />
+<PageTitle>@L["Common.PageTitle", Volume == null ? L["Pages.Volume"].Value : Title]</PageTitle>
+
+@if (Store.IsLoaded == false)
+{
+    <h1>@L["Pages.Volume"]</h1>
+
+    if (Store.HasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["Collection.LoadFailed"]</p>
+            <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+        </section>
+    }
+    else
+    {
+        <LoadingIndicator />
+    }
+}
+else if (Volume == null)
+{
+    <h1>@L["Pages.Volume"]</h1>
+
+    @* A deletion hides the volume before the server has answered. *@
+    if (IsBusy)
+    {
+        <LoadingIndicator />
+    }
+    else
+    {
+        <p>@L["VolumeDetail.NotFound"]</p>
+        <a class="button button--primary" href="series">@L["SeriesDetail.BackToCollection"]</a>
+    }
+}
+else
+{
+    <h1 class="volume-title">@Title</h1>
+
+    <fieldset class="fieldset" disabled="@(CanSubmit == false)">
+        <section class="card">
+            <div class="media-summary">
+                @if (Volume.CoverImageId == null)
+                {
+                    <span class="media-summary__cover media-summary__cover--large"></span>
+                }
+                else
+                {
+                    <img class="media-summary__cover media-summary__cover--large" src="api/covers/@Volume.CoverImageId" alt="" width="128" height="192" />
+                }
+                <div class="media-summary__text">
+                    @if (Series != null)
+                    {
+                        <a class="media-summary__title" href="series/@Series.Id">@Series.TitleRomaji</a>
+                    }
+                    @if (Edition != null)
+                    {
+                        <span class="media-summary__detail">@Edition.Name</span>
+                    }
+                    <span class="volume-status">
+                        <VolumeStatusIcon Status="Volume.Status" />
+                        <span>@L[$"VolumeStatus.{Volume.Status}"]</span>
+                    </span>
+                    @if (ReceivedOn is { } receivedOn)
+                    {
+                        <span class="media-summary__detail">@L["VolumeDetail.ReceivedOn", FormatDate(receivedOn)]</span>
+                    }
+                </div>
+            </div>
+            <dl class="volume-values">
+                @foreach (var (label, value) in Values)
+                {
+                    <div>
+                        <dt>@label</dt>
+                        <dd>@value</dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        @if (_editor == VolumeDetailEditor.Edit)
+        {
+            <section class="card">
+                <h2>@L["VolumeDetail.Edit"]</h2>
+                <VolumeForm Volume="Volume" IsLocked="IsLocked" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
+            </section>
+        }
+        else if (_editor == VolumeDetailEditor.Delete)
+        {
+            <section class="card">
+                <h2>@L["VolumeDetail.Delete"]</h2>
+                <DeleteVolumeConfirmation Title="@Title" IsLocked="IsLocked" OnConfirmed="() => DeleteAsync(Volume)" OnCancelled="CloseEditor" />
+            </section>
+        }
+        else
+        {
+            <section class="card">
+                <h2>@L["SeriesDetail.SetStatus"]</h2>
+                <VolumeStatusButtons Selected="Volume.Status" IsDisabled="IsLocked" OnStatusSelected="status => SubmitAsync([VolumeCommands.SetStatus(Volume, status)])" />
+            </section>
+            <section class="card">
+                <h2>@L["VolumeDetail.Cover"]</h2>
+                <div class="edition__actions">
+                    <label class="button file-button">
+                        <span>@(Volume.CoverImageId == null ? L["VolumeDetail.UploadCover"] : L["VolumeDetail.ReplaceCover"])</span>
+                        <InputFile id="volume-detail-cover" class="visually-hidden" accept="image/jpeg,image/png,image/webp" aria-describedby="volume-detail-cover-hint" OnChange="UploadCoverAsync" />
+                    </label>
+                    @if (Volume.CoverImageId != null)
+                    {
+                        <button type="button" class="button" disabled="@IsLocked" @onclick="() => SubmitAsync([VolumeCommands.SetCover(Volume, null)])">@L["VolumeDetail.RemoveCover"]</button>
+                    }
+                </div>
+                <small id="volume-detail-cover-hint" class="form__hint">@L["VolumeDetail.CoverHint", MaxCoverMegabytes]</small>
+            </section>
+            <div class="edition__actions">
+                <button type="button" class="button" @onclick="() => OpenEditor(VolumeDetailEditor.Edit)">@L["VolumeDetail.Edit"]</button>
+                <button type="button" class="button" @onclick="() => OpenEditor(VolumeDetailEditor.Delete)">@L["VolumeDetail.Delete"]</button>
+            </div>
+        }
+    </fieldset>
+
+    @if (ProblemText != null)
+    {
+        <div class="action-bar">
+            <div class="action-bar__problem">
+                <p id="volume-detail-problem" class="form__error" role="alert">@ProblemText</p>
+                @if (_problem == VolumeDetailProblem.Unconfirmed)
+                {
+                    <button type="button" class="button button--primary" @onclick="RetryAsync">@L["Common.TryAgain"]</button>
+                }
+            </div>
+        </div>
+    }
+}
