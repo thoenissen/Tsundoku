@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 
 using Tsundoku.Client.Components;
+using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Covers;
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -39,6 +41,11 @@ public partial class VolumeDetailPage
     /// </summary>
     private Guid? _seriesIdOfDeletion;
 
+    /// <summary>
+    /// Identifier of the signed-in user, or <see langword="null"/> as long as it is not known
+    /// </summary>
+    private Guid? _userId;
+
     #endregion // Fields
 
     #region Properties
@@ -60,6 +67,12 @@ public partial class VolumeDetailPage
     /// </summary>
     [Inject]
     public required CollectionCalendar Calendar { get; set; }
+
+    /// <summary>
+    /// Provides the signed-in user
+    /// </summary>
+    [Inject]
+    public required AccountService AccountService { get; set; }
 
     /// <summary>
     /// Volume, or <see langword="null"/> if it is not part of the collection
@@ -84,6 +97,12 @@ public partial class VolumeDetailPage
     private SeriesDto? Series => Edition is { } edition
                                      ? Store.FindSeries(edition.SeriesId)
                                      : null;
+
+    /// <summary>
+    /// Read state the signed-in user has set manually, or <see langword="null"/> if there is none
+    /// </summary>
+    private VolumeReadOverrideDto? ReadOverride => Store.GetVolumeReadOverrides()
+                                                        .FirstOrDefault(readOverride => readOverride.UserId == _userId && readOverride.VolumeId == Id);
 
     /// <summary>
     /// Label of the volume, or a text with its number
@@ -181,6 +200,21 @@ public partial class VolumeDetailPage
     }
 
     /// <summary>
+    /// Sets, changes or removes the manual read state of the signed-in user, unless the chosen one already applies
+    /// </summary>
+    /// <param name="volume">Volume shown to the user</param>
+    /// <param name="isRead">Whether the user has read the volume, or <see langword="null"/> to use the progress on AniList again</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task SetReadOverrideAsync(VolumeDto volume, bool? isRead)
+    {
+        var current = ReadOverride;
+
+        return _userId is { } userId && current?.IsRead != isRead
+                   ? SubmitAsync([VolumeCommands.SetReadOverride(volume, userId, current, isRead)])
+                   : Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Deletes the volume
     /// </summary>
     /// <param name="volume">Volume shown to the user</param>
@@ -268,6 +302,14 @@ public partial class VolumeDetailPage
     #region ComponentBase
 
     /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await AccountService.GetCurrentUserAsync();
+
+        _userId = result.User?.Id;
+    }
+
+    /// <inheritdoc/>
     protected override void OnParametersSet()
     {
         if (StartVisit(Id))
@@ -281,9 +323,12 @@ public partial class VolumeDetailPage
     #region CollectionPage
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// The number of users is part of it, because the list of their read states moves the buttons below it.
+    /// </remarks>
     protected override object GetControls()
     {
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Volume != null, _editor, Volume?.CoverImageId != null, _problem);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Volume != null, _editor, Volume?.CoverImageId != null, _problem, _userId != null, Store.GetUsers().Count);
     }
 
     /// <inheritdoc/>

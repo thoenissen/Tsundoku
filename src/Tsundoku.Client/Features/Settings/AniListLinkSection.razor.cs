@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.AniList;
+using Tsundoku.Client.Features.Progress;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Infrastructure.Controls;
@@ -10,7 +11,7 @@ using Tsundoku.Shared.Features.AniList;
 namespace Tsundoku.Client.Features.Settings;
 
 /// <summary>
-/// Links the signed-in user with an AniList account and shows the linked one
+/// Links the signed-in user with an AniList account, shows the linked one and synchronizes its reading progress
 /// </summary>
 /// <remarks>
 /// AniList returns the user to the settings page with the outcome in the query string. Anybody can create such an address, so the outcome
@@ -40,6 +41,16 @@ public partial class AniListLinkSection : IDisposable
     /// </summary>
     private const string UnlinkFailedMessage = "AniListLink.UnlinkFailed";
 
+    /// <summary>
+    /// Start of the resource keys of the results of a synchronization
+    /// </summary>
+    private const string SyncPrefix = "AniListLink.Sync.";
+
+    /// <summary>
+    /// Resource key of the message after the reading progress was synchronized
+    /// </summary>
+    private const string SynchronizedMessage = SyncPrefix + nameof(ProgressSyncStatus.Synchronized);
+
     #endregion // Constants
 
     #region Fields
@@ -65,6 +76,11 @@ public partial class AniListLinkSection : IDisposable
     private bool _isBusy;
 
     /// <summary>
+    /// Whether the request in progress synchronizes the reading progress
+    /// </summary>
+    private bool _isSyncing;
+
+    /// <summary>
     /// Whether the user is asked to confirm that the link is removed
     /// </summary>
     private bool _isConfirming;
@@ -73,6 +89,11 @@ public partial class AniListLinkSection : IDisposable
     /// Resource key of the message about the last action, or <see langword="null"/> if there is none
     /// </summary>
     private string? _message;
+
+    /// <summary>
+    /// Number of seconds the user has to wait, which is only part of some messages
+    /// </summary>
+    private int _waitingSeconds;
 
     /// <summary>
     /// Number of times AniList was opened
@@ -97,6 +118,12 @@ public partial class AniListLinkSection : IDisposable
     /// </summary>
     [Inject]
     public required AniListLinkClient LinkClient { get; set; }
+
+    /// <summary>
+    /// Synchronizes the reading progress
+    /// </summary>
+    [Inject]
+    public required ReadingProgressClient ProgressClient { get; set; }
 
     /// <summary>
     /// Knows whether the device is online
@@ -144,6 +171,11 @@ public partial class AniListLinkSection : IDisposable
     private bool IsLocked => _controlLock.IsLocked(GetControls());
 
     /// <summary>
+    /// Whether an account is linked and the link has not expired
+    /// </summary>
+    private bool HasUsableLink => _link?.Account is { } account && IsExpired(account) == false;
+
+    /// <summary>
     /// Resource key of the message to show, or <see langword="null"/> if there is none
     /// </summary>
     private string? VisibleMessage => _message == LinkedMessage && _link?.Account == null
@@ -155,12 +187,22 @@ public partial class AniListLinkSection : IDisposable
     #region Methods
 
     /// <summary>
+    /// Checks whether a message reports a success
+    /// </summary>
+    /// <param name="message">Resource key of the message</param>
+    /// <returns><see langword="true"/> for a success; <see langword="false"/> for a failure</returns>
+    private static bool IsSuccess(string message)
+    {
+        return message is LinkedMessage or SynchronizedMessage;
+    }
+
+    /// <summary>
     /// Gets the state of the section that decides which controls are shown
     /// </summary>
     /// <returns>The state, which can be compared with another one</returns>
     private object GetControls()
     {
-        return (_link != null, _hasLoadFailed, _link?.IsConfigured, _link?.Account != null, _isConfirming, _message, _startedLinks);
+        return (_link != null, _hasLoadFailed, _link?.IsConfigured, _link?.Account != null, _isConfirming, _message, _startedLinks, HasUsableLink);
     }
 
     /// <summary>
@@ -281,6 +323,53 @@ public partial class AniListLinkSection : IDisposable
         _startedLinks++;
 
         Navigation.NavigateTo(url, forceLoad: true);
+    }
+
+    /// <summary>
+    /// Synchronizes the reading progress and reports the result
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    /// <remarks>
+    /// If the link can no longer be used, the section loads it again: it may have been removed, replaced or marked as expired.
+    /// </remarks>
+    private async Task SyncAsync()
+    {
+        // A second tap can arrive before the buttons are rendered as disabled.
+        if (CanInteract == false || IsLocked)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _isSyncing = true;
+        _message = null;
+
+        ProgressSyncResult result;
+
+        try
+        {
+            result = await ProgressClient.SyncAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+            _isSyncing = false;
+        }
+
+        if (_isClosed)
+        {
+            return;
+        }
+
+        _waitingSeconds = (int)Math.Ceiling(result.RetryAfter?.TotalSeconds ?? 0);
+        _message = SyncPrefix + result.Status;
+
+        if (result.Status == ProgressSyncStatus.NotLinked)
+        {
+            _link = null;
+
+            await LoadAsync();
+        }
     }
 
     /// <summary>

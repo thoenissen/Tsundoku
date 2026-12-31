@@ -4,9 +4,11 @@ using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Orders;
+using Tsundoku.Server.Features.Progress;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Volumes;
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -50,6 +52,11 @@ public sealed class SyncCommandExecutor
     private readonly OrderCommandHandler _orderHandler;
 
     /// <summary>
+    /// Executes the commands of manual read states
+    /// </summary>
+    private readonly VolumeReadOverrideCommandHandler _readOverrideHandler;
+
+    /// <summary>
     /// Provides the point in time at which a command is applied
     /// </summary>
     private readonly TimeProvider _timeProvider;
@@ -76,6 +83,7 @@ public sealed class SyncCommandExecutor
     /// <param name="editionHandler">Executes the commands of editions</param>
     /// <param name="volumeHandler">Executes the commands of volumes</param>
     /// <param name="orderHandler">Executes the commands of orders</param>
+    /// <param name="readOverrideHandler">Executes the commands of manual read states</param>
     /// <param name="timeProvider">Provides the point in time at which a command is applied</param>
     /// <param name="auditUserProvider">Provides the user written to the log</param>
     /// <param name="logger">Logger of the executor</param>
@@ -84,6 +92,7 @@ public sealed class SyncCommandExecutor
                                EditionCommandHandler editionHandler,
                                VolumeCommandHandler volumeHandler,
                                OrderCommandHandler orderHandler,
+                               VolumeReadOverrideCommandHandler readOverrideHandler,
                                TimeProvider timeProvider,
                                IAuditUserProvider auditUserProvider,
                                ILogger<SyncCommandExecutor> logger)
@@ -93,6 +102,7 @@ public sealed class SyncCommandExecutor
         _editionHandler = editionHandler;
         _volumeHandler = volumeHandler;
         _orderHandler = orderHandler;
+        _readOverrideHandler = readOverrideHandler;
         _timeProvider = timeProvider;
         _auditUserProvider = auditUserProvider;
         _logger = logger;
@@ -217,6 +227,7 @@ public sealed class SyncCommandExecutor
                    SetVolumeStatusCommand status => _volumeHandler.SetStatusAsync(status, cancellationToken),
                    SetVolumeCoverCommand cover => _volumeHandler.SetCoverAsync(cover, cancellationToken),
                    MarkVolumeReceivedCommand received => _volumeHandler.MarkReceivedAsync(received, cancellationToken),
+                   SetVolumeReadOverrideCommand readOverride => _readOverrideHandler.SetAsync(readOverride, cancellationToken),
                    CreateOrderCommand create => _orderHandler.CreateAsync(create, cancellationToken),
                    UpdateOrderCommand update => _orderHandler.UpdateAsync(update, cancellationToken),
                    DeleteOrderCommand delete => _orderHandler.DeleteAsync(delete, cancellationToken),

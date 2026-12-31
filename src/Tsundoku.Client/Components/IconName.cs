@@ -63,5 +63,10 @@ public enum IconName
     /// <summary>
     /// Cancelled order item
     /// </summary>
-    Cancelled
+    Cancelled,
+
+    /// <summary>
+    /// Volume a user is currently reading
+    /// </summary>
+    Reading
 }

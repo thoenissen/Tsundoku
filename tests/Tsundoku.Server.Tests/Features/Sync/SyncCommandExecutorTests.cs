@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Tsundoku.Data;
 using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Orders;
+using Tsundoku.Server.Features.Progress;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Server.Features.Volumes;
@@ -106,14 +107,17 @@ public sealed class SyncCommandExecutorTests : IClassFixture<PostgreSqlFixture>
     private static SyncCommandExecutor CreateExecutor(TsundokuDbContext context)
     {
         var orderItemUpdater = new OrderItemUpdater(context);
+        var readOverrideUpdater = new VolumeReadOverrideUpdater(context);
+        var auditUserProvider = new FixedAuditUserProvider();
 
         return new SyncCommandExecutor(context,
-                                       new SeriesCommandHandler(context, orderItemUpdater),
-                                       new EditionCommandHandler(context, orderItemUpdater),
-                                       new VolumeCommandHandler(context, orderItemUpdater, TimeProvider.System),
+                                       new SeriesCommandHandler(context, orderItemUpdater, readOverrideUpdater),
+                                       new EditionCommandHandler(context, orderItemUpdater, readOverrideUpdater),
+                                       new VolumeCommandHandler(context, orderItemUpdater, readOverrideUpdater, TimeProvider.System),
                                        new OrderCommandHandler(context),
+                                       new VolumeReadOverrideCommandHandler(context, auditUserProvider),
                                        TimeProvider.System,
-                                       new FixedAuditUserProvider(),
+                                       auditUserProvider,
                                        NullLogger<SyncCommandExecutor>.Instance);
     }
 

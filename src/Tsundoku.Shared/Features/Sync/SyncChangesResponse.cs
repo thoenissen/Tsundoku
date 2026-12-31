@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
@@ -41,6 +42,16 @@ public sealed class SyncChangesResponse
     /// Changed reading progress of all users
     /// </summary>
     public required IReadOnlyList<ReadingProgressDto> ReadingProgress { get; init; }
+
+    /// <summary>
+    /// Changed manual read states of all users
+    /// </summary>
+    public required IReadOnlyList<VolumeReadOverrideDto> VolumeReadOverrides { get; init; }
+
+    /// <summary>
+    /// Changed users
+    /// </summary>
+    public required IReadOnlyList<UserDto> Users { get; init; }
 
     /// <summary>
     /// Cursor of the next request, which then returns only later changes

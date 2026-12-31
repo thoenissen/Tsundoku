@@ -1,11 +1,12 @@
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Server.Tests.Features.Sync;
 
 /// <summary>
-/// Copy of the volumes and orders a store shows at one point in time
+/// Copy of the volumes, orders and manual read states a store shows at one point in time
 /// </summary>
 public sealed class CollectionSnapshot
 {
@@ -25,6 +26,9 @@ public sealed class CollectionSnapshot
                       .ToList();
         OrderItems = Orders.SelectMany(order => store.GetOrderItems(order.Id))
                            .ToList();
+        VolumeReadOverrides = store.GetVolumeReadOverrides()
+                                   .OrderBy(readOverride => readOverride.Id)
+                                   .ToList();
     }
 
     #endregion // Constructor
@@ -45,6 +49,11 @@ public sealed class CollectionSnapshot
     /// Order items ordered by their order and their creation
     /// </summary>
     public IReadOnlyList<OrderItemDto> OrderItems { get; }
+
+    /// <summary>
+    /// Manual read states of all users ordered by their creation
+    /// </summary>
+    public IReadOnlyList<VolumeReadOverrideDto> VolumeReadOverrides { get; }
 
     #endregion // Properties
 }

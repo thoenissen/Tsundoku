@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 
 using AngleSharp.Dom;
 
@@ -63,6 +64,26 @@ public sealed class AniListLinkSectionTests : ClientTestContext
     /// </summary>
     private const string UnlinkFailedText = "The link could not be removed. Please try again.";
 
+    /// <summary>
+    /// Path of the manual synchronization
+    /// </summary>
+    private const string SyncPath = "/api/anilist/sync";
+
+    /// <summary>
+    /// Text of the button that synchronizes the reading progress
+    /// </summary>
+    private const string SyncText = "Sync reading progress";
+
+    /// <summary>
+    /// Message after a successful synchronization
+    /// </summary>
+    private const string SynchronizedText = "Your reading progress is up to date.";
+
+    /// <summary>
+    /// Message after a synchronization without a usable link
+    /// </summary>
+    private const string NotLinkedText = "The link to AniList can no longer be used, so nothing was synchronized. Check the link and link your account again if necessary.";
+
     #endregion // Constants
 
     #region Fields
@@ -86,6 +107,8 @@ public sealed class AniListLinkSectionTests : ClientTestContext
         Services.AddSingleton<TimeProvider>(_timeProvider);
 
         Server.Respond(HttpMethod.Delete, LinkPath, HttpStatusCode.NoContent);
+        Server.Respond(HttpMethod.Post, SyncPath, HttpStatusCode.NoContent);
+        Server.Respond(HttpMethod.Get, CollectionServerStub.ChangesPath, HttpStatusCode.OK, SyncTestData.CreateChanges(1));
         Server.Respond(HttpMethod.Post,
                        LinkPath,
                        HttpStatusCode.OK,
@@ -140,7 +163,7 @@ public sealed class AniListLinkSectionTests : ClientTestContext
         Assert.Equal("Alice", cut.Find(".anilist-account__name").TextContent);
         Assert.Equal($"api/covers/{account.AvatarImageId}", cut.Find("img").GetAttribute("src"));
         Assert.Equal("Valid until 12/31/2027", cut.Find(".anilist-account__detail").TextContent);
-        Assert.Equal([UnlinkText, LinkAgainText], GetButtons(cut));
+        Assert.Equal([UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
         Assert.Empty(cut.FindAll("[role=alert], [role=status], a"));
     }
 
@@ -173,21 +196,21 @@ public sealed class AniListLinkSectionTests : ClientTestContext
 
         Assert.Equal(isExpired, cut.Markup.Contains("The link expired on 12/31/2026. Link your account again.", StringComparison.Ordinal));
         Assert.Equal(isExpired == false, cut.Markup.Contains("Valid until 12/31/2026", StringComparison.Ordinal));
-        Assert.Equal([UnlinkText, LinkAgainText], GetButtons(cut));
+        Assert.Equal(isExpired ? [UnlinkText, LinkAgainText] : [UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
     }
 
     /// <summary>
-    /// If the API client was removed, a linked account can still be unlinked
+    /// If the API client was removed, a linked account can still be synchronized and unlinked, but not linked again
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task LinkedAccountWithoutApiClientCanOnlyBeUnlinked()
+    public async Task LinkedAccountWithoutApiClientCannotBeLinkedAgain()
     {
         var cut = await RenderSectionAsync(CreateLink(CreateAccount(), false));
 
         Assert.Equal("Alice", cut.Find(".anilist-account__name").TextContent);
         Assert.Contains("needs an AniList API client", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal([UnlinkText], GetButtons(cut));
+        Assert.Equal([UnlinkText, SyncText], GetButtons(cut));
 
         await UnlinkAsync(cut);
 
@@ -261,9 +284,11 @@ public sealed class AniListLinkSectionTests : ClientTestContext
 
         await FindButton(cut, LinkAgainText).ClickAsync();
         await FindButton(cut, UnlinkText).ClickAsync();
+        await FindButton(cut, SyncText).ClickAsync();
 
-        Assert.Equal([UnlinkText, LinkAgainText], GetButtons(cut));
+        Assert.Equal([UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
         Assert.Equal(0, CountRequests(HttpMethod.Post));
+        Assert.Equal(0, CountSyncs());
 
         connectivity.OnConnectivityChanged(true);
 
@@ -378,7 +403,7 @@ public sealed class AniListLinkSectionTests : ClientTestContext
 
         await FindButton(cut, CancelText).ClickAsync();
 
-        Assert.Equal([UnlinkText, LinkAgainText], GetButtons(cut));
+        Assert.Equal([UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
         Assert.Equal(0, CountRequests(HttpMethod.Delete));
 
         await UnlinkAsync(cut);
@@ -482,7 +507,7 @@ public sealed class AniListLinkSectionTests : ClientTestContext
         await FindButton(cut, CancelText).ClickAsync();
 
         Assert.Empty(cut.FindAll("[role=alert]"));
-        Assert.Equal([UnlinkText, LinkAgainText], GetButtons(cut));
+        Assert.Equal([UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
     }
 
     /// <summary>
@@ -588,6 +613,238 @@ public sealed class AniListLinkSectionTests : ClientTestContext
     }
 
     /// <summary>
+    /// The synchronization is only offered while the link can be used, whether an API client is configured or not
+    /// </summary>
+    /// <param name="seconds">Seconds until the expiry, or <see langword="null"/> if no account is linked</param>
+    /// <param name="isConfigured">Whether an API client is configured</param>
+    /// <param name="isOffered">Whether the synchronization is expected to be offered</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(null, true, false)]
+    [InlineData(-60, true, false)]
+    [InlineData(-60, false, false)]
+    [InlineData(60, true, true)]
+    [InlineData(60, false, true)]
+    public async Task SyncIsOnlyOfferedForUsableLink(int? seconds, bool isConfigured, bool isOffered)
+    {
+        var account = seconds is { } value ? CreateAccount(_timeProvider.GetUtcNow().AddSeconds(value)) : null;
+        var cut = await RenderSectionAsync(CreateLink(account, isConfigured));
+
+        Assert.Equal(isOffered, GetButtons(cut).Contains(SyncText));
+    }
+
+    /// <summary>
+    /// After a synchronization, the new progress is part of the collection
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SyncLoadsNewProgress()
+    {
+        var progress = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        Server.Respond(HttpMethod.Get, CollectionServerStub.ChangesPath, HttpStatusCode.OK, SyncTestData.CreateChanges(1, progress));
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal([progress], Services.GetRequiredService<CollectionStore>().GetReadingProgress());
+        Assert.Equal(SynchronizedText, cut.Find(".form__success[role=status]").TextContent);
+        Assert.Empty(cut.FindAll("[role=alert]"));
+        Assert.Equal([UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
+
+        await WaitForUnlockAsync(cut);
+    }
+
+    /// <summary>
+    /// Every failure of the server has its own message, with the waiting time if the server names one
+    /// </summary>
+    /// <param name="statusCode">Status code of the answer</param>
+    /// <param name="retryAfter">Seconds in the header <c>Retry-After</c></param>
+    /// <param name="expected">Expected message</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, null, NotLinkedText)]
+    [InlineData(HttpStatusCode.TooManyRequests, 42, "The last synchronization was less than a minute ago. Try again in 42 s.")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 300, "AniList is currently limiting requests. Try again in 300 s.")]
+    [InlineData(HttpStatusCode.BadGateway, null, "AniList did not provide your reading progress. Please try again later.")]
+    [InlineData(HttpStatusCode.InternalServerError, null, "Your reading progress could not be synchronized. Please try again.")]
+    [InlineData(null, null, "Your reading progress could not be synchronized. Please try again.")]
+    public async Task FailureOfSyncIsReported(HttpStatusCode? statusCode, int? retryAfter, string expected)
+    {
+        Server.Respond(HttpMethod.Post,
+                       SyncPath,
+                       _ =>
+                       {
+                           var response = new HttpResponseMessage(statusCode ?? throw new HttpRequestException("The server cannot be reached."));
+
+                           if (retryAfter is { } seconds)
+                           {
+                               response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));
+                           }
+
+                           return response;
+                       });
+
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal(expected, cut.Find("[role=alert]").TextContent);
+        Assert.Empty(cut.FindAll("[role=status]"));
+
+        await WaitForUnlockAsync(cut);
+    }
+
+    /// <summary>
+    /// If the new progress could not be loaded, the message says that it was synchronized nevertheless
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedPullAfterSyncIsReported()
+    {
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
+
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal("Your reading progress was synchronized, but the app could not load it. Reload the app to see it.", cut.Find("[role=alert]").TextContent);
+    }
+
+    /// <summary>
+    /// If the link can no longer be used, the section shows its current state together with the message
+    /// </summary>
+    /// <param name="state">State of the link on the server</param>
+    /// <param name="expected">Expected buttons</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Expired", new[] { UnlinkText, LinkAgainText })]
+    [InlineData("Unlinked", new[] { LinkText })]
+    [InlineData("Unknown", new[] { "Try again" })]
+    public async Task NotLinkedShowsCurrentState(string state, string[] expected)
+    {
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        Server.Respond(HttpMethod.Post, SyncPath, HttpStatusCode.Conflict);
+
+        if (state == "Unknown")
+        {
+            Server.Fail(HttpMethod.Get, LinkPath);
+        }
+        else
+        {
+            RespondLink(CreateLink(state == "Expired" ? CreateAccount(_timeProvider.GetUtcNow()) : null));
+        }
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal(NotLinkedText, cut.FindAll("[role=alert]")[0].TextContent);
+        Assert.Equal(expected, GetButtons(cut));
+        Assert.Equal(state == "Expired", cut.Markup.Contains("The link expired on", StringComparison.Ordinal));
+        Assert.Equal(2, CountRequests(HttpMethod.Get));
+    }
+
+    /// <summary>
+    /// While a synchronization runs, a text says how long it can take, and all buttons are disabled
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RunningSyncLocksButtons()
+    {
+        var response = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        Server.RespondAsync(HttpMethod.Post, SyncPath, _ => response.Task);
+
+        var click = FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal("Your reading progress is being synchronized. This can take up to 90 seconds.", cut.Find("[role=status]").TextContent);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        await FindButton(cut, UnlinkText).ClickAsync();
+        await FindButton(cut, LinkAgainText).ClickAsync();
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal([UnlinkText, LinkAgainText, SyncText], GetButtons(cut));
+        Assert.Equal(0, CountRequests(HttpMethod.Post));
+        Assert.Equal(1, CountSyncs());
+
+        response.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        await click;
+
+        Assert.Equal([SynchronizedText], cut.FindAll("[role=status]").Select(message => message.TextContent));
+
+        await WaitForUnlockAsync(cut);
+    }
+
+    /// <summary>
+    /// The message moves the buttons, so a second tap right after a quick answer starts nothing
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnSyncStartsOnce()
+    {
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.True(FindButton(cut, SyncText).HasAttribute("disabled"));
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal(1, CountSyncs());
+
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.Equal(2, CountSyncs());
+    }
+
+    /// <summary>
+    /// The message of a synchronization disappears with the next action
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task NextActionRemovesMessageOfSync()
+    {
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        await FindButton(cut, SyncText).ClickAsync();
+
+        Assert.NotEmpty(cut.FindAll("[role=status]"));
+
+        await FindButton(cut, UnlinkText).ClickAsync();
+
+        Assert.Empty(cut.FindAll("[role=alert], [role=status]"));
+    }
+
+    /// <summary>
+    /// The progress is also loaded if the user leaves the page before the server has answered
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LeavingPageStillLoadsProgress()
+    {
+        var progress = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
+        var response = new TaskCompletionSource<HttpResponseMessage>();
+        var cut = await RenderSectionAsync(CreateLink(CreateAccount()));
+
+        Server.RespondAsync(HttpMethod.Post, SyncPath, _ => response.Task);
+        Server.Respond(HttpMethod.Get, CollectionServerStub.ChangesPath, HttpStatusCode.OK, SyncTestData.CreateChanges(1, progress));
+
+        var click = FindButton(cut, SyncText).ClickAsync();
+
+        await DisposeComponentsAsync();
+
+        response.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        await click;
+
+        Assert.Equal([progress], Services.GetRequiredService<CollectionStore>().GetReadingProgress());
+    }
+
+    /// <summary>
     /// Creates a link returned by the server
     /// </summary>
     /// <param name="account">Linked account, or <see langword="null"/> if none is linked</param>
@@ -656,6 +913,15 @@ public sealed class AniListLinkSectionTests : ClientTestContext
     private int CountRequests(HttpMethod method)
     {
         return Server.Requests.Count(request => request.Method == method && request.Path == LinkPath);
+    }
+
+    /// <summary>
+    /// Counts the requests that synchronized the reading progress
+    /// </summary>
+    /// <returns>The number of requests</returns>
+    private int CountSyncs()
+    {
+        return Server.Requests.Count(request => request.Path == SyncPath);
     }
 
     /// <summary>

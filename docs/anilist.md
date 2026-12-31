@@ -26,7 +26,7 @@ Every user links their own AniList account. Two users may link the same one.
 - **Link again:** a link is valid for one year and cannot be extended. Choose **Link again** to renew it or to link another account. This also updates the name and the avatar. Linking another account removes the reading progress of the previous one from Tsundoku.
 - **Unlink:** choose **Unlink** and confirm. Tsundoku removes the account, its access token and your reading progress. To revoke the access at AniList as well, remove the application in the settings of your AniList account.
 
-Tsundoku reads your progress (volumes, chapters and list status) from AniList every hour and never changes your list. It only stores the progress for series of the collection, so a series that is added later gets its progress with the next synchronization. If AniList no longer accepts the access, the settings page shows the link as expired. Your progress stays, but is not updated until you link the account again.
+Tsundoku reads your progress (volumes, chapters and list status) from AniList every hour and never changes your list. It only stores the progress for series of the collection, so a series that is added later gets its progress with the next synchronization. To synchronize at once, for example right after linking or after adding a series, choose **Sync reading progress** on the settings page. This is possible once per minute. If AniList no longer accepts the access, the settings page shows the link as expired. Your progress stays, but is not updated until you link the account again.
 
 If the request is reported as invalid, start again from the address under which Tsundoku is registered at AniList: the link has to be started and finished in the same browser and on the same host.
 

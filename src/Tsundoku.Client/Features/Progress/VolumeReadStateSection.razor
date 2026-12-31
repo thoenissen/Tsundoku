@@ -1,0 +1,24 @@
+<section class="card">
+    <h2>@L["ReadState.Title"]</h2>
+    <ul class="read-state-list">
+        @foreach (var state in ReadStates)
+        {
+            <li @key="state.User.Id" class="read-state-list__item">
+                <UserAvatar User="state.User" />
+                <span class="read-state-list__name">@state.User.DisplayName</span>
+                <span class="read-state-list__state">@L[$"ReadState.{state.State}"]</span>
+            </li>
+        }
+    </ul>
+    @if (CanOverride)
+    {
+        <h3 id="read-state-own">@L["ReadState.Own"]</h3>
+        <div class="read-state-buttons" role="group" aria-labelledby="read-state-own" aria-describedby="read-state-hint">
+            @foreach (var (isRead, text) in Options)
+            {
+                <button type="button" class="button" disabled="@IsLocked" aria-pressed="@(isRead == Override ? "true" : "false")" @onclick="() => OnOverrideSelected.InvokeAsync(isRead)">@text</button>
+            }
+        </div>
+        <small id="read-state-hint" class="form__hint">@L["ReadState.Hint"]</small>
+    }
+</section>

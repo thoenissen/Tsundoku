@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
@@ -23,6 +24,8 @@ public sealed class CollectionState
         Orders = [];
         OrderItems = [];
         ReadingProgress = [];
+        VolumeReadOverrides = [];
+        Users = [];
     }
 
     /// <summary>
@@ -37,6 +40,8 @@ public sealed class CollectionState
         Orders = new Dictionary<Guid, OrderDto>(source.Orders);
         OrderItems = new Dictionary<Guid, OrderItemDto>(source.OrderItems);
         ReadingProgress = new Dictionary<Guid, ReadingProgressDto>(source.ReadingProgress);
+        VolumeReadOverrides = new Dictionary<Guid, VolumeReadOverrideDto>(source.VolumeReadOverrides);
+        Users = new Dictionary<Guid, UserDto>(source.Users);
     }
 
     #endregion // Constructor
@@ -72,6 +77,16 @@ public sealed class CollectionState
     /// Reading progress of all users
     /// </summary>
     public Dictionary<Guid, ReadingProgressDto> ReadingProgress { get; }
+
+    /// <summary>
+    /// Manual read states of all users
+    /// </summary>
+    public Dictionary<Guid, VolumeReadOverrideDto> VolumeReadOverrides { get; }
+
+    /// <summary>
+    /// Users
+    /// </summary>
+    public Dictionary<Guid, UserDto> Users { get; }
 
     #endregion // Properties
 }

@@ -1,4 +1,5 @@
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -226,6 +227,27 @@ public static class SyncCommandFactory
                {
                    EntityId = volumeId,
                    BaseVersion = baseVersion
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that sets, changes or removes the manual read state of a user
+    /// </summary>
+    /// <param name="userId">Identifier of the user</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <param name="isRead">Whether the user has read the volume, or <see langword="null"/> to remove the read state</param>
+    /// <param name="id">Identifier of the read state, or <see langword="null"/> to generate one</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <returns>The command</returns>
+    public static SetVolumeReadOverrideCommand SetReadOverride(Guid userId, Guid volumeId, bool? isRead, Guid? id = null, long baseVersion = 0)
+    {
+        return new SetVolumeReadOverrideCommand
+               {
+                   EntityId = id ?? Guid.CreateVersion7(),
+                   BaseVersion = baseVersion,
+                   UserId = userId,
+                   VolumeId = volumeId,
+                   IsRead = isRead
                };
     }
 

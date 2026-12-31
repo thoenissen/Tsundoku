@@ -1,4 +1,5 @@
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -45,6 +46,7 @@ public static class SyncCommandValidator
                    VolumeDataCommand data => AreVolumeValuesValid(data),
                    SetVolumeStatusCommand status => Enum.IsDefined(status.Status),
                    SetVolumeCoverCommand cover => cover.CoverImageId != Guid.Empty,
+                   SetVolumeReadOverrideCommand readOverride => readOverride.UserId != Guid.Empty && readOverride.VolumeId != Guid.Empty,
                    CreateOrderCommand create => AreOrderValuesValid(create) && AreItemsValid(create.Items),
                    OrderDataCommand data => AreOrderValuesValid(data),
                    AddOrderItemCommand add => add.OrderId != Guid.Empty && add.VolumeId != Guid.Empty && IsPriceValid(add.Price),

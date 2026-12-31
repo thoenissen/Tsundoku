@@ -2,13 +2,15 @@ using System.Globalization;
 
 using Microsoft.AspNetCore.Components;
 
+using Tsundoku.Client.Features.Progress;
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Features.Volumes;
 
 /// <summary>
-/// Tile showing the number and the status of a volume, which opens the volume or selects it
+/// Tile showing the number, the status and the readers of a volume, which opens the volume or selects it
 /// </summary>
 public partial class VolumeTile
 {
@@ -20,6 +22,12 @@ public partial class VolumeTile
     [Parameter]
     [EditorRequired]
     public required VolumeDto Volume { get; set; }
+
+    /// <summary>
+    /// Read states of all users, or none if the tile does not show the readers
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<VolumeReadState> ReadStates { get; set; } = [];
 
     /// <summary>
     /// Whether a tap selects the volume instead of opening it
@@ -63,9 +71,39 @@ public partial class VolumeTile
                                      : L[$"VolumeStatus.{Volume.Status}"];
 
     /// <summary>
-    /// Tooltip, which also shows a label that does not fit into the tile
+    /// Texts naming the users who have read the volume and the ones who are currently reading it; empty if there are none
     /// </summary>
-    private string Title => $"{Text} – {StatusText}";
+    private IReadOnlyList<string> ReaderTexts
+    {
+        get
+        {
+            var texts = new List<string>();
+            var readers = GetNames(ReadState.Read);
+            var currentReaders = GetNames(ReadState.CurrentlyReading);
+
+            if (readers.Length > 0)
+            {
+                texts.Add(L["ReadState.ReadBy", readers]);
+            }
+
+            if (currentReaders.Length > 0)
+            {
+                texts.Add(L["ReadState.CurrentlyReadBy", currentReaders]);
+            }
+
+            return texts;
+        }
+    }
+
+    /// <summary>
+    /// Text for everyone who sees neither the color and the icon of the status nor the avatars
+    /// </summary>
+    private string HiddenText => string.Join(". ", ReaderTexts.Prepend(StatusText));
+
+    /// <summary>
+    /// Tooltip, which also shows a label that does not fit into the tile and names the readers
+    /// </summary>
+    private string Title => string.Join(" – ", ReaderTexts.Prepend(StatusText).Prepend(Text));
 
     /// <summary>
     /// CSS classes, of which the last one carries the color of the status, also if the volume is pre-ordered
@@ -79,4 +117,18 @@ public partial class VolumeTile
                                };
 
     #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Gets the names of the users with a read state
+    /// </summary>
+    /// <param name="state">Read state</param>
+    /// <returns>The names separated by commas</returns>
+    private string GetNames(ReadState state)
+    {
+        return string.Join(", ", ReadStates.Where(entry => entry.State == state).Select(entry => entry.User.DisplayName));
+    }
+
+    #endregion // Methods
 }

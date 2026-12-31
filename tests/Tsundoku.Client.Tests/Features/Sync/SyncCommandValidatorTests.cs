@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -86,6 +87,16 @@ public sealed class SyncCommandValidatorTests
                                                     {
                                                         CoverImageId = Guid.Empty
                                                     });
+        AssertValidity(false,
+                       Get<SetVolumeReadOverrideCommand>() with
+                                                           {
+                                                               UserId = Guid.Empty
+                                                           });
+        AssertValidity(false,
+                       Get<SetVolumeReadOverrideCommand>() with
+                                                           {
+                                                               VolumeId = Guid.Empty
+                                                           });
     }
 
     /// <summary>

@@ -4,7 +4,9 @@ using System.Text.Json;
 
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -119,6 +121,24 @@ public sealed class CollectionServerStub
                     }
                     break;
 
+                case ReadingProgressDto progress:
+                    {
+                        _stored.ReadingProgress[progress.Id] = progress;
+                    }
+                    break;
+
+                case VolumeReadOverrideDto readOverride:
+                    {
+                        _stored.VolumeReadOverrides[readOverride.Id] = readOverride;
+                    }
+                    break;
+
+                case UserDto user:
+                    {
+                        _stored.Users[user.Id] = user;
+                    }
+                    break;
+
                 default:
                     {
                         throw new NotSupportedException($"The entity type '{entity.GetType().Name}' is not supported.");
@@ -170,7 +190,10 @@ public sealed class CollectionServerStub
                                                                                              .. _stored.Editions.Values,
                                                                                              .. _stored.Volumes.Values,
                                                                                              .. _stored.Orders.Values,
-                                                                                             .. _stored.OrderItems.Values
+                                                                                             .. _stored.OrderItems.Values,
+                                                                                             .. _stored.ReadingProgress.Values,
+                                                                                             .. _stored.VolumeReadOverrides.Values,
+                                                                                             .. _stored.Users.Values
                                                                                          ]))
                              });
     }

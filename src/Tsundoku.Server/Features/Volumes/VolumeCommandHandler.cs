@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Server.Features.Orders;
+using Tsundoku.Server.Features.Progress;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -30,6 +31,11 @@ public sealed class VolumeCommandHandler
     private readonly OrderItemUpdater _orderItemUpdater;
 
     /// <summary>
+    /// Adapts the manual read states of the volumes
+    /// </summary>
+    private readonly VolumeReadOverrideUpdater _readOverrideUpdater;
+
+    /// <summary>
     /// Provides the point in time at which a volume is received
     /// </summary>
     private readonly TimeProvider _timeProvider;
@@ -43,11 +49,13 @@ public sealed class VolumeCommandHandler
     /// </summary>
     /// <param name="context">Database context</param>
     /// <param name="orderItemUpdater">Adapts the order items of the volumes</param>
+    /// <param name="readOverrideUpdater">Adapts the manual read states of the volumes</param>
     /// <param name="timeProvider">Provides the point in time at which a volume is received</param>
-    public VolumeCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater, TimeProvider timeProvider)
+    public VolumeCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater, VolumeReadOverrideUpdater readOverrideUpdater, TimeProvider timeProvider)
     {
         _context = context;
         _orderItemUpdater = orderItemUpdater;
+        _readOverrideUpdater = readOverrideUpdater;
         _timeProvider = timeProvider;
     }
 
@@ -125,7 +133,7 @@ public sealed class VolumeCommandHandler
     }
 
     /// <summary>
-    /// Deletes a volume with its order items
+    /// Deletes a volume with its order items and its manual read states
     /// </summary>
     /// <param name="command">Command</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
@@ -145,6 +153,7 @@ public sealed class VolumeCommandHandler
         }
 
         await _orderItemUpdater.RemoveItemsAsync([volume.Id], cancellationToken);
+        await _readOverrideUpdater.RemoveOverridesAsync([volume.Id], cancellationToken);
 
         _context.Volumes.Remove(volume);
 

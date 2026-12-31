@@ -167,6 +167,67 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// Manual read states are added, replaced by a later pull and hidden when they are deleted
+    /// </summary>
+    [Fact]
+    public void ReadOverridesAreAddedReplacedAndHidden()
+    {
+        var first = SyncTestData.CreateReadOverride(Guid.CreateVersion7(), Guid.CreateVersion7());
+        var second = SyncTestData.CreateReadOverride(Guid.CreateVersion7(), Guid.CreateVersion7());
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, first, second), []);
+
+        Assert.Equal(new[] { first, second }.OrderBy(entry => entry.Id), _store.GetVolumeReadOverrides().OrderBy(entry => entry.Id));
+
+        var changed = first with
+                            {
+                                Version = 2,
+                                IsRead = false
+                            };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(2,
+                                                       changed,
+                                                       second with
+                                                              {
+                                                                  IsDeleted = true
+                                                              }),
+                            []);
+
+        Assert.Equal([changed], _store.GetVolumeReadOverrides());
+    }
+
+    /// <summary>
+    /// Users are ordered by their creation, replaced by a later pull and hidden when they are deleted
+    /// </summary>
+    [Fact]
+    public void UsersAreOrderedByCreation()
+    {
+        var first = SyncTestData.CreateUser("Zoe", 1);
+        var second = SyncTestData.CreateUser("Alice", 2);
+        var third = SyncTestData.CreateUser("Bob", 3);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, third, second, first), []);
+
+        Assert.Equal([first, second, third], _store.GetUsers());
+
+        var changed = second with
+                             {
+                                 Version = 2,
+                                 AvatarImageId = Guid.CreateVersion7()
+                             };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(2,
+                                                       changed,
+                                                       third with
+                                                             {
+                                                                 IsDeleted = true
+                                                             }),
+                            []);
+
+        Assert.Equal([first, changed], _store.GetUsers());
+    }
+
+    /// <summary>
     /// Deleted entities are neither listed nor found
     /// </summary>
     [Fact]

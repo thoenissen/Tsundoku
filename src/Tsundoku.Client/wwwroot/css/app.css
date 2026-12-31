@@ -509,6 +509,11 @@ code {
     cursor: pointer;
 }
 
+/* The readers make tiles of the same row differently tall, and the statuses and numbers of a row stay at the same height */
+.volume-grid:has(.volume-readers) .volume-tile {
+    justify-content: flex-start;
+}
+
 .volume-tile:hover {
     background: var(--color-surface-muted);
 }
@@ -554,6 +559,93 @@ code {
 
     background: var(--color-primary);
     color: var(--color-on-primary);
+}
+
+/* Users: the image or the first letter of the name; the text next to it names the user */
+.user-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1;
+    object-fit: cover;
+}
+
+/* Readers of a volume on its tile: small enough for two avatars next to each other on the narrowest tile */
+.volume-readers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    margin-top: 0.125rem;
+}
+
+.volume-readers .user-avatar {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 0.6875rem;
+}
+
+/* A line of its own at every width of the tile, so that the book is never next to the avatar of somebody else */
+.volume-readers__current {
+    display: flex;
+    flex: 0 0 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+}
+
+.volume-readers__current .icon {
+    width: 1rem;
+    height: 1rem;
+    color: inherit;
+}
+
+.read-state-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.read-state-list__item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.read-state-list__name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.read-state-list__state {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-align: right;
+}
+
+.read-state-list + h3 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1rem;
+}
+
+.read-state-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
 }
 
 /* Single volume */
@@ -729,13 +821,15 @@ code {
     gap: 0.5rem;
 }
 
-.volume-status-buttons .button {
+.volume-status-buttons .button,
+.read-state-buttons .button {
     gap: 0.25rem;
     padding: 0.5rem 0.25rem;
     font-size: 0.875rem;
 }
 
-.volume-status-buttons .button[aria-pressed="true"] {
+.volume-status-buttons .button[aria-pressed="true"],
+.read-state-buttons .button[aria-pressed="true"] {
     border-color: var(--color-primary);
     background: var(--color-primary);
     color: var(--color-on-primary);

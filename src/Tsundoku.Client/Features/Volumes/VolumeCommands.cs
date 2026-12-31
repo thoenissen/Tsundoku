@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Features.Volumes;
@@ -61,6 +62,26 @@ public static class VolumeCommands
                    EntityId = volume.Id,
                    BaseVersion = volume.Version,
                    CoverImageId = coverImageId
+               };
+    }
+
+    /// <summary>
+    /// Creates the command that sets, changes or removes the manual read state of a user for a volume
+    /// </summary>
+    /// <param name="volume">Volume</param>
+    /// <param name="userId">Identifier of the signed-in user</param>
+    /// <param name="current">Manual read state in the version the user has seen, or <see langword="null"/> if there is none</param>
+    /// <param name="isRead">Whether the user has read the volume, or <see langword="null"/> to use the progress on AniList again</param>
+    /// <returns>The command</returns>
+    public static SetVolumeReadOverrideCommand SetReadOverride(VolumeDto volume, Guid userId, VolumeReadOverrideDto? current, bool? isRead)
+    {
+        return new SetVolumeReadOverrideCommand
+               {
+                   EntityId = current?.Id ?? Guid.CreateVersion7(),
+                   BaseVersion = current?.Version ?? 0,
+                   UserId = userId,
+                   VolumeId = volume.Id,
+                   IsRead = isRead
                };
     }
 
