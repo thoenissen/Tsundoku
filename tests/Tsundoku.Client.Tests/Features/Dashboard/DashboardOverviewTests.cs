@@ -221,20 +221,27 @@ public sealed class DashboardOverviewTests
     }
 
     /// <summary>
-    /// A volume that is overdue in two orders is listed with each of them
+    /// A volume that is overdue in two orders is listed with each of them; with equal dates, the identifier of the item decides about the order
     /// </summary>
+    /// <remarks>
+    /// The identifiers are fixed, because generated ones are not ordered within a millisecond.
+    /// </remarks>
     [Fact]
     public void EveryOverdueItemIsListed()
     {
         var volume = CreateVolume(1, null);
         var otherOrder = SyncTestData.CreateOrder();
-        var item = CreateOverdueItem(volume);
+        var item = CreateOverdueItem(volume) with
+                                             {
+                                                 Id = Guid.Parse("00000000-0000-7000-8000-000000000001")
+                                             };
         var otherItem = CreateOverdueItem(volume) with
                                                   {
+                                                      Id = Guid.Parse("00000000-0000-7000-8000-000000000002"),
                                                       OrderId = otherOrder.Id
                                                   };
 
-        Load(volume, otherOrder, item, otherItem);
+        Load(volume, otherOrder, otherItem, item);
 
         Assert.Equal([(item, _order, volume), (otherItem, otherOrder, volume)], DashboardOverview.GetOverdueDeliveries(_store, _today));
     }
