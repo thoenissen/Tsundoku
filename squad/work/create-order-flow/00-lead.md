@@ -31,4 +31,4 @@ None yet.
 
 ## Next step
 
-Plan revision 2 of 2: the planner of revision 1 is continued for the single finding of `05-plan-reviewer.md` and writes `06-planner.md`, then a fresh plan reviewer writes `07-plan-reviewer.md`.
+The plan (`06-planner.md`) is approved by `07-plan-reviewer.md`. The implementer writes `08-implementer.md`, then the reviewer writes `09-reviewer.md`.
