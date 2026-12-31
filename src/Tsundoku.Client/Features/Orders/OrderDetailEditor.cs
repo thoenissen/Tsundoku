@@ -16,6 +16,16 @@ public enum OrderDetailEditor
     EditOrder,
 
     /// <summary>
+    /// Form that adds volumes to the order
+    /// </summary>
+    AddItems,
+
+    /// <summary>
+    /// Confirmation of the deletion of the order
+    /// </summary>
+    DeleteOrder,
+
+    /// <summary>
     /// Form that changes the values of an item
     /// </summary>
     EditItem,

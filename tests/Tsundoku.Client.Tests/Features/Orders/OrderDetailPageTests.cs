@@ -35,6 +35,16 @@ public sealed class OrderDetailPageTests : ClientTestContext
     /// </summary>
     private const string NotSavedText = "The change could not be saved.";
 
+    /// <summary>
+    /// Text shown if the volumes to add are missing or invalid
+    /// </summary>
+    private const string InputInvalidText = "Check the marked entries.";
+
+    /// <summary>
+    /// Text shown if the server refused at least one of the added volumes
+    /// </summary>
+    private const string ItemsNotAddedText = "Not every volume could be added. Check the items of the order.";
+
     #endregion // Constants
 
     #region Fields
@@ -691,6 +701,558 @@ public sealed class OrderDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// Deleting the order after the confirmation removes it with its items and opens the list of the orders
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OrderIsDeletedAfterConfirmation()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete order");
+
+        Assert.StartsWith($"Delete the order from \"Shop\" of {ValueText.FormatDate(_order.OrderDate)}? This cannot be undone.", cut.Find("fieldset .card > p").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["Cancel", "Delete order"], cut.FindAll("button").Select(button => button.TextContent));
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete order").ClickAsync();
+
+        var command = GetSentCommand<DeleteOrderCommand>();
+
+        Assert.Equal((_order.Id, 4), (command.EntityId, command.BaseVersion));
+        AssertOrdersOpened();
+        Assert.Equal(VolumeStatus.Wishlist, Store.FindVolume(_volume.Id)?.Status);
+    }
+
+    /// <summary>
+    /// The confirmation can be closed without deleting the order
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionCanBeCancelled()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete order");
+        ClickButton(cut, "Cancel");
+
+        Assert.Equal(["Edit order", "Add volumes", "Delete order"], cut.FindAll("fieldset > .edition__actions button").Select(button => button.TextContent));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// The order is hidden before the server has confirmed its deletion, which must not be reported as a missing order
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RunningDeletionShowsLoadingIndicator()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var cut = await RenderPageAsync();
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+
+        ClickButton(cut, "Delete order");
+        await WaitForUnlockAsync(cut);
+
+        var click = FindButton(cut, "Delete order").ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<LoadingIndicator>()));
+        Assert.DoesNotContain("This order does not exist.", cut.Markup, StringComparison.Ordinal);
+
+        answer.SetResult(_collection.CreateResponse(_collection.SentCommands[^1], _ => null));
+
+        await click;
+
+        AssertOrdersOpened();
+    }
+
+    /// <summary>
+    /// A deletion that was stored although its answer was lost opens the list of the orders as well
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOpensOrders()
+    {
+        _collection.LoseAnswers();
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete order");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete order").ClickAsync();
+
+        GetSentCommand<DeleteOrderCommand>();
+        AssertOrdersOpened();
+    }
+
+    /// <summary>
+    /// A deletion that did not reach the server shows the order again and is repeated with the same command
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredDeletionOfStoredOrderIsRepeated()
+    {
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete order");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete order").ClickAsync();
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.Equal("Shop", cut.Find("h1").TextContent);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        AssertOrdersOpened();
+    }
+
+    /// <summary>
+    /// A rejected deletion is reported and undone
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedDeletionIsReported()
+    {
+        _collection.StubCommands(_ => SyncCommandError.Invalid);
+
+        var cut = await RenderPageAsync();
+        var address = Navigation.Uri;
+
+        ClickButton(cut, "Delete order");
+        await WaitForUnlockAsync(cut);
+        await FindButton(cut, "Delete order").ClickAsync();
+
+        AssertProblem(cut, NotSavedText);
+        Assert.Equal(2, cut.FindAll(".order-item").Count);
+        Assert.Equal(address, Navigation.Uri);
+    }
+
+    /// <summary>
+    /// The confirmation can appear under the finger that asked for the deletion, so a double tap must not delete the order
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapDoesNotDeleteOrder()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete order");
+
+        Assert.True(FindButton(cut, "Delete order").HasAttribute("disabled"));
+
+        await FindButton(cut, "Delete order").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// Several volumes are added in one step with the entered values. They follow the existing items in the order in which they were chosen
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumesAreAdded()
+    {
+        var third = StoreVolume(3);
+        var fourth = StoreVolume(4);
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+
+        Assert.Equal("No volumes selected yet.", cut.Find("#add-order-items-none").TextContent);
+
+        PickVolume(cut, fourth);
+        PickVolume(cut, third);
+
+        FindDraftField(cut, fourth, "price").Change("12,99");
+        FindDraftField(cut, fourth, "expected-delivery-date").Change("2026-12-24");
+
+        await SubmitItemsAsync(cut);
+
+        var commands = Assert.Single(_collection.SentCommands).Select(Assert.IsType<AddOrderItemCommand>).ToList();
+
+        Assert.Equal([(_order.Id, fourth.Id, 12.99m, new DateOnly(2026, 12, 24)), (_order.Id, third.Id, null, null)],
+                     commands.Select(command => (command.OrderId, command.VolumeId, command.Price, command.ExpectedDeliveryDate)));
+        Assert.All(commands, command => Assert.Equal(0, command.BaseVersion));
+        Assert.Equal([_item.Id, _otherItem.Id, commands[0].EntityId, commands[1].EntityId], Store.GetOrderItems(_order.Id).Select(item => item.Id));
+        Assert.Equal(["Series – Volume 1", "Series – Volume 2", "Series – Volume 4", "Series – Volume 3"], GetItemTitles(cut));
+        Assert.All(new[] { third, fourth }, volume => Assert.Equal(VolumeStatus.Ordered, Store.FindVolume(volume.Id)?.Status));
+        Assert.Empty(cut.FindAll("#create-order-search"));
+        AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// An added volume gets its list price and its release date, but not a date that would make the delivery overdue at once
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AddedItemHasDefaults()
+    {
+        var future = CreateVolume(3) with
+                                     {
+                                         ListPrice = 7.5m,
+                                         ReleaseDate = new DateOnly(2026, 12, 11)
+                                     };
+        var past = CreateVolume(4) with
+                                   {
+                                       ReleaseDate = new DateOnly(2026, 12, 9)
+                                   };
+
+        _collection.Store(future, past);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, future);
+        PickVolume(cut, past);
+
+        Assert.Equal(["7.50", "2026-12-11"], GetDraftValues(cut, future));
+        Assert.Equal([null, null], GetDraftValues(cut, past));
+    }
+
+    /// <summary>
+    /// Adding a volume to a completed order makes the order open again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AddedVolumeReopensCompletedOrder()
+    {
+        var added = StoreVolume(3);
+
+        _collection.Store(_item with
+                                {
+                                    DeliveredAt = DateTimeOffset.UnixEpoch
+                                },
+                          _otherItem with
+                                     {
+                                         IsCancelled = true
+                                     });
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal("Completed", GetValues(cut)[2]);
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, added);
+        await SubmitItemsAsync(cut);
+
+        Assert.Equal("Open", GetValues(cut)[2]);
+        Assert.Equal("1 of 2 delivered, 1 cancelled", GetValues(cut)[^1]);
+    }
+
+    /// <summary>
+    /// A volume with an open item in this order is not offered, while one whose item was cancelled and one that is only ordered elsewhere are
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumeWithOpenItemIsNotOffered()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        Search(cut);
+
+        Assert.Empty(cut.FindAll(".order-picker h3"));
+        Assert.Equal("No volume that can be ordered matches the search.", cut.Find(".order-picker [role='status']").TextContent);
+
+        var orderedElsewhere = CreateOrderedVolume(3);
+        var otherOrder = SyncTestData.CreateOrder();
+
+        _collection.Store(orderedElsewhere,
+                          otherOrder,
+                          SyncTestData.CreateOrderItem(otherOrder.Id, orderedElsewhere.Id),
+                          _otherItem with
+                                     {
+                                         IsCancelled = true
+                                     });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal(["2", "3"], GetTiles(cut)));
+    }
+
+    /// <summary>
+    /// The chosen volumes stay in place while the request runs, although the collection already contains their items
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChosenVolumesStayWhileRequestRuns()
+    {
+        var added = StoreVolume(3);
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var cut = await RenderPageAsync();
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, added);
+        await WaitForUnlockAsync(cut);
+
+        var click = FindSubmitButton(cut).ClickAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll(".order-item").Count));
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+        Assert.Equal(["3"], GetTiles(cut));
+        Assert.Equal("true", cut.Find(".volume-tile").GetAttribute("aria-pressed"));
+        Assert.Equal(["Series – Volume 3"], GetDraftTitles(cut));
+
+        answer.SetResult(_collection.CreateResponse(_collection.SentCommands[^1], _ => null));
+
+        await click;
+
+        Assert.Empty(GetDraftTitles(cut));
+    }
+
+    /// <summary>
+    /// Without a chosen volume, the missing selection is reported and nothing is sent
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AddingWithoutVolumesIsNotSent()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+
+        Assert.Empty(cut.FindAll(".form__error"));
+
+        await SubmitItemsAsync(cut);
+
+        Assert.Equal("Select at least one volume.", cut.Find("#add-order-items-missing").TextContent);
+        Assert.Empty(cut.FindAll("#add-order-items-none"));
+        AssertProblem(cut, InputInvalidText);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// An invalid price is reported at its field, and one tap sends the corrected volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task InvalidPriceOfAddedVolumeIsNotSent()
+    {
+        var added = StoreVolume(3);
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, added);
+        FindDraftField(cut, added, "price").Change("7.505");
+        await SubmitItemsAsync(cut);
+
+        Assert.Equal("Enter an amount with at most two decimals, for example 7.50.", cut.Find(".form__field .form__error").TextContent);
+        AssertProblem(cut, InputInvalidText);
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+        FindDraftField(cut, added, "price").Change("7.50");
+
+        AssertNoProblem(cut);
+
+        await FindSubmitButton(cut).ClickAsync();
+
+        Assert.Equal(7.5m, GetSentCommand<AddOrderItemCommand>().Price);
+    }
+
+    /// <summary>
+    /// A volume that is received in the meantime stays marked and blocks the others until it is removed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task VolumeReceivedInMeantimeBlocksAdding()
+    {
+        var received = StoreVolume(3);
+        var added = StoreVolume(4);
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, received);
+        PickVolume(cut, added);
+        await WaitForUnlockAsync(cut);
+
+        _collection.Store(received with
+                                   {
+                                       Status = VolumeStatus.Received
+                                   });
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("This volume was received or deleted in the meantime. Remove it to continue.", Assert.Single(cut.FindAll(".order-draft-item .form__error")).TextContent));
+
+        // The message moves the buttons below it, so they are locked again.
+        Assert.True(FindSubmitButton(cut).HasAttribute("disabled"));
+
+        await SubmitItemsAsync(cut);
+
+        AssertProblem(cut, InputInvalidText);
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
+        await FindRemoveButton(cut, 0).ClickAsync();
+        await SubmitItemsAsync(cut);
+
+        Assert.Equal(added.Id, GetSentCommand<AddOrderItemCommand>().VolumeId);
+    }
+
+    /// <summary>
+    /// If the server refuses one of the volumes, the others are added and the refusal is reported
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedVolumeIsReported()
+    {
+        var refused = StoreVolume(3);
+        var added = StoreVolume(4);
+
+        _collection.StubCommands(command => command is AddOrderItemCommand add && add.VolumeId == refused.Id ? SyncCommandError.VolumeReceived : null);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, refused);
+        PickVolume(cut, added);
+        await SubmitItemsAsync(cut);
+
+        AssertProblem(cut, ItemsNotAddedText);
+        Assert.Equal(["Series – Volume 1", "Series – Volume 2", "Series – Volume 4"], GetItemTitles(cut));
+        Assert.Equal(VolumeStatus.NotOwned, Store.FindVolume(refused.Id)?.Status);
+        Assert.Empty(GetDraftTitles(cut));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Unanswered volumes can only be repeated with the same commands, so that every volume is added once, also if the server has already
+    /// stored them
+    /// </summary>
+    /// <param name="isStored">Whether the server has stored the volumes before the answer was lost</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnansweredAdditionIsRepeated(bool isStored)
+    {
+        var third = StoreVolume(3);
+        var fourth = StoreVolume(4);
+
+        if (isStored)
+        {
+            _collection.LoseAnswers();
+        }
+        else
+        {
+            Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+        }
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, third);
+        PickVolume(cut, fourth);
+        await SubmitItemsAsync(cut);
+
+        AssertProblem(cut, UnconfirmedText);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+
+        // Without the lock, only the unanswered commands prevent a change of the selection.
+        await WaitForUnlockAsync(cut);
+
+        PickVolume(cut, third);
+        await FindRemoveButton(cut, 0).ClickAsync();
+
+        Assert.Equal(["Series – Volume 3", "Series – Volume 4"], GetDraftTitles(cut));
+
+        _collection.StubCommands(_ => null);
+
+        await FindButton(cut, "Try again").ClickAsync();
+
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Equal(["Series – Volume 1", "Series – Volume 2", "Series – Volume 3", "Series – Volume 4"], GetItemTitles(cut));
+        Assert.Empty(GetDraftTitles(cut));
+        AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// Closing the form discards the selection
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AddingCanBeCancelled()
+    {
+        var added = StoreVolume(3);
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+
+        // While the form is open, the other actions are hidden.
+        Assert.Equal(["Cancel", "Add volumes"], cut.FindAll("button").Select(button => button.TextContent));
+
+        PickVolume(cut, added);
+        await SubmitInvalidPriceAsync(cut, added);
+        ClickButton(cut, "Cancel");
+
+        AssertNoProblem(cut);
+        Assert.Empty(cut.FindAll("#create-order-search"));
+
+        ClickButton(cut, "Add volumes");
+
+        Assert.Empty(GetDraftTitles(cut));
+        Assert.Equal("No volumes selected yet.", cut.Find("#add-order-items-none").TextContent);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// The next volume moves up under the finger, so a double tap must not remove it as well
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapOnRemoveRemovesOneItem()
+    {
+        var third = StoreVolume(3);
+        var fourth = StoreVolume(4);
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, third);
+        PickVolume(cut, fourth);
+        await WaitForUnlockAsync(cut);
+
+        await FindRemoveButton(cut, 0).ClickAsync();
+
+        Assert.True(FindRemoveButton(cut, 0).HasAttribute("disabled"));
+
+        await FindRemoveButton(cut, 0).ClickAsync();
+
+        Assert.Equal(["Series – Volume 4"], GetDraftTitles(cut));
+    }
+
+    /// <summary>
+    /// The button that adds the volumes can appear under the finger that opened the form, so a double tap must not report the missing selection
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DoubleTapThatOpensFormChangesNothing()
+    {
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+
+        Assert.True(FindSubmitButton(cut).HasAttribute("disabled"));
+
+        await FindSubmitButton(cut).ClickAsync();
+
+        AssertNoProblem(cut);
+        Assert.Empty(cut.FindAll(".form__error"));
+    }
+
+    /// <summary>
     /// Showing another order closes the form and removes the problem of the previous one
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -720,6 +1282,39 @@ public sealed class OrderDetailPageTests : ClientTestContext
         Assert.Empty(cut.FindAll("form"));
         Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
         AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// Showing another order discards the volumes chosen for the previous one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OtherOrderDiscardsSelection()
+    {
+        var added = StoreVolume(3);
+        var otherOrder = SyncTestData.CreateOrder() with
+                                                    {
+                                                        Shop = "Other shop"
+                                                    };
+
+        _collection.Store(otherOrder);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Add volumes");
+        PickVolume(cut, added);
+        await SubmitInvalidPriceAsync(cut, added);
+
+        cut.Render(parameters => parameters.Add(page => page.Id, otherOrder.Id));
+
+        Assert.Equal("Other shop", cut.Find("h1").TextContent);
+        Assert.Empty(cut.FindAll("#create-order-search"));
+        AssertNoProblem(cut);
+
+        ClickButton(cut, "Add volumes");
+
+        Assert.Empty(GetDraftTitles(cut));
+        Assert.Empty(cut.FindAll(".form__error"));
     }
 
     /// <summary>
@@ -765,6 +1360,101 @@ public sealed class OrderDetailPageTests : ClientTestContext
     private static string? GetState(IRenderedComponent<OrderDetailPage> cut, OrderItemDto item)
     {
         return FindItem(cut, item).QuerySelector(".volume-status")?.TextContent.Trim();
+    }
+
+    /// <summary>
+    /// Gets the titles of the items of the order
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>The titles</returns>
+    private static IEnumerable<string?> GetItemTitles(IRenderedComponent<OrderDetailPage> cut)
+    {
+        return cut.FindAll(".order-item").Select(item => item.QuerySelector(".media-summary__title")?.TextContent);
+    }
+
+    /// <summary>
+    /// Gets the titles of the volumes chosen to be added
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>The titles</returns>
+    private static IEnumerable<string?> GetDraftTitles(IRenderedComponent<OrderDetailPage> cut)
+    {
+        return cut.FindAll(".order-draft-item").Select(item => item.QuerySelector(".media-summary__title")?.TextContent);
+    }
+
+    /// <summary>
+    /// Gets the values entered for a volume chosen to be added
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="volume">Volume</param>
+    /// <returns>Price and expected delivery date</returns>
+    private static IEnumerable<string?> GetDraftValues(IRenderedComponent<OrderDetailPage> cut, VolumeDto volume)
+    {
+        return cut.Find($"#order-draft-item-{volume.Id}").QuerySelectorAll("input").Select(input => input.GetAttribute("value"));
+    }
+
+    /// <summary>
+    /// Finds the field of a volume chosen to be added
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="volume">Volume</param>
+    /// <param name="field">Name of the field</param>
+    /// <returns>The input</returns>
+    private static IElement FindDraftField(IRenderedComponent<OrderDetailPage> cut, VolumeDto volume, string field)
+    {
+        return cut.Find($"#order-draft-item-{volume.Id}-{field}");
+    }
+
+    /// <summary>
+    /// Finds the button that removes a volume chosen to be added
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="index">Index of the volume</param>
+    /// <returns>The button</returns>
+    private static IElement FindRemoveButton(IRenderedComponent<OrderDetailPage> cut, int index)
+    {
+        return cut.FindAll(".order-draft-item")[index].QuerySelectorAll("button").Single();
+    }
+
+    /// <summary>
+    /// Finds the button that adds the chosen volumes
+    /// </summary>
+    /// <param name="cut">Rendered page with the open form</param>
+    /// <returns>The button</returns>
+    private static IElement FindSubmitButton(IRenderedComponent<OrderDetailPage> cut)
+    {
+        return cut.Find(".create-order-actions .button--primary");
+    }
+
+    /// <summary>
+    /// Gets the numbers of the volumes offered by the search
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>The numbers</returns>
+    private static IEnumerable<string?> GetTiles(IRenderedComponent<OrderDetailPage> cut)
+    {
+        return cut.FindAll(".volume-tile__text").Select(text => text.TextContent);
+    }
+
+    /// <summary>
+    /// Searches the series of the volumes
+    /// </summary>
+    /// <param name="cut">Rendered page with the open form</param>
+    private static void Search(IRenderedComponent<OrderDetailPage> cut)
+    {
+        cut.Find("#create-order-search").Input("series");
+    }
+
+    /// <summary>
+    /// Searches a volume and taps it
+    /// </summary>
+    /// <param name="cut">Rendered page with the open form</param>
+    /// <param name="volume">Volume</param>
+    private static void PickVolume(IRenderedComponent<OrderDetailPage> cut, VolumeDto volume)
+    {
+        Search(cut);
+
+        cut.FindAll(".volume-tile").Single(tile => tile.QuerySelector(".volume-tile__text")?.TextContent == volume.Number.ToString(CultureInfo.InvariantCulture)).Click();
     }
 
     /// <summary>
@@ -819,6 +1509,40 @@ public sealed class OrderDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// Asserts that the order and its items are gone and that the list of the orders is shown
+    /// </summary>
+    private void AssertOrdersOpened()
+    {
+        Assert.EndsWith("/orders", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Null(Store.FindOrder(_order.Id));
+        Assert.Empty(Store.GetOrderItems());
+    }
+
+    /// <summary>
+    /// Creates a volume that is not owned
+    /// </summary>
+    /// <param name="number">Number of the volume</param>
+    /// <returns>The volume</returns>
+    private VolumeDto CreateVolume(decimal number)
+    {
+        return SyncTestData.CreateVolume(_edition, number);
+    }
+
+    /// <summary>
+    /// Creates a volume that is not owned and stores it on the server
+    /// </summary>
+    /// <param name="number">Number of the volume</param>
+    /// <returns>The volume</returns>
+    private VolumeDto StoreVolume(decimal number)
+    {
+        var volume = CreateVolume(number);
+
+        _collection.Store(volume);
+
+        return volume;
+    }
+
+    /// <summary>
     /// Creates an ordered volume
     /// </summary>
     /// <param name="number">Number of the volume</param>
@@ -868,6 +1592,31 @@ public sealed class OrderDetailPageTests : ClientTestContext
                               });
 
         Assert.DoesNotContain(cut.FindAll("button"), button => button.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Waits until the chosen volumes can be sent and taps the button that adds them
+    /// </summary>
+    /// <param name="cut">Rendered page with the open form</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task SubmitItemsAsync(IRenderedComponent<OrderDetailPage> cut)
+    {
+        await WaitForUnlockAsync(cut);
+        await FindSubmitButton(cut).ClickAsync();
+    }
+
+    /// <summary>
+    /// Enters an invalid price for a chosen volume and tries to add it, so that the page reports errors
+    /// </summary>
+    /// <param name="cut">Rendered page with the open form</param>
+    /// <param name="volume">Chosen volume</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task SubmitInvalidPriceAsync(IRenderedComponent<OrderDetailPage> cut, VolumeDto volume)
+    {
+        FindDraftField(cut, volume, "price").Change("cheap");
+        await SubmitItemsAsync(cut);
+
+        AssertProblem(cut, InputInvalidText);
     }
 
     /// <summary>

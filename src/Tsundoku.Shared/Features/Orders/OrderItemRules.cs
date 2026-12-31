@@ -35,10 +35,10 @@ public static class OrderItemRules
     }
 
     /// <summary>
-    /// Gets the status of a volume after one of its order items was cancelled
+    /// Gets the status of a volume after one of its open order items was cancelled, or deleted together with its order
     /// </summary>
-    /// <param name="status">Status before the cancellation</param>
-    /// <param name="hasOtherOpenItem">Whether another order item of the volume is open</param>
+    /// <param name="status">Status before the cancellation or deletion</param>
+    /// <param name="hasOtherOpenItem">Whether another order item of the volume is open, without the ones of a deleted order</param>
     /// <returns><see cref="VolumeStatus.Wishlist"/> if the volume is ordered and no other item is open; otherwise <paramref name="status"/></returns>
     public static VolumeStatus GetStatusAfterCancellation(VolumeStatus status, bool hasOtherOpenItem)
     {

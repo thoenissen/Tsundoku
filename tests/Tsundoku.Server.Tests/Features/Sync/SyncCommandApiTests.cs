@@ -256,7 +256,8 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                       SyncCommandFactory.MarkVolumeReceived(id, 1),
                                       SyncCommandFactory.UpdateOrder(id, 1),
                                       SyncCommandFactory.UpdateOrderItem(id, 1),
-                                      SyncCommandFactory.CancelOrderItem(id, 1));
+                                      SyncCommandFactory.CancelOrderItem(id, 1),
+                                      SyncCommandFactory.DeleteOrder(id));
 
         Assert.All(results, result => AssertRejected(SyncCommandError.NotFound, result));
     }
@@ -271,21 +272,25 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         var series = SyncCommandFactory.CreateSeries();
         var edition = SyncCommandFactory.CreateEdition(series.EntityId);
         var volume = SyncCommandFactory.CreateVolume(edition.EntityId);
+        var order = SyncCommandFactory.CreateOrder(SyncCommandFactory.OrderItem(volume.EntityId));
 
-        await ApplyAsync(series, edition, volume, SyncCommandFactory.DeleteSeries(series.EntityId));
+        await ApplyAsync(series, edition, volume, order, SyncCommandFactory.DeleteOrder(order.EntityId), SyncCommandFactory.DeleteSeries(series.EntityId));
 
         var before = await GetChangesAsync();
 
         await ApplyAsync(SyncCommandFactory.DeleteSeries(series.EntityId),
                          SyncCommandFactory.DeleteEdition(edition.EntityId),
-                         SyncCommandFactory.DeleteVolume(volume.EntityId));
+                         SyncCommandFactory.DeleteVolume(volume.EntityId),
+                         SyncCommandFactory.DeleteOrder(order.EntityId));
 
         var after = await GetChangesAsync();
 
         Assert.Equal(before.Cursor, after.Cursor);
         Assert.Equal(2, Assert.Single(after.Series).Version);
         Assert.Equal(2, Assert.Single(after.Editions).Version);
-        Assert.Equal(2, Assert.Single(after.Volumes).Version);
+        Assert.Equal(4, Assert.Single(after.Volumes).Version);
+        Assert.Equal(2, Assert.Single(after.Orders).Version);
+        Assert.Equal(2, Assert.Single(after.OrderItems).Version);
         Assert.Empty(GetWarnings());
     }
 
@@ -584,6 +589,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                      SyncCommandFactory.UpdateOrderItem(firstItem.Id, 1, 9.99m),
                                      SyncCommandFactory.CancelOrderItem(secondItem.EntityId, 1),
                                      SyncCommandFactory.MarkVolumeReceived(volume.EntityId, 5),
+                                     SyncCommandFactory.DeleteOrder(order.EntityId, 2),
                                      SyncCommandFactory.DeleteVolume(volume.EntityId, 6),
                                      SyncCommandFactory.DeleteEdition(edition.EntityId, 2),
                                      SyncCommandFactory.DeleteSeries(series.EntityId, 3)

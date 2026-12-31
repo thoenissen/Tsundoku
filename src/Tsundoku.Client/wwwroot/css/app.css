@@ -590,6 +590,10 @@ code {
     margin: 1rem 0 0;
 }
 
+.order-actions {
+    margin-bottom: 1rem;
+}
+
 .order-item > .volume-values {
     margin-bottom: 1rem;
 }

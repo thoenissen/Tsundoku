@@ -23,8 +23,17 @@
 else if (Order == null)
 {
     <h1>@L["Pages.Order"]</h1>
-    <p>@L["OrderDetail.NotFound"]</p>
-    <a class="button button--primary" href="orders">@L["OrderDetail.BackToOrders"]</a>
+
+    @* A deletion hides the order before the server has answered. *@
+    if (IsBusy)
+    {
+        <LoadingIndicator />
+    }
+    else
+    {
+        <p>@L["OrderDetail.NotFound"]</p>
+        <a class="button button--primary" href="orders">@L["OrderDetail.BackToOrders"]</a>
+    }
 }
 else
 {
@@ -59,11 +68,32 @@ else
                 <OrderForm Order="Order" IsLocked="IsLocked" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
             </section>
         }
+        else if (editor == OrderDetailEditor.AddItems)
+        {
+            <AddOrderItemsForm Draft="_itemsDraft"
+                               ExcludedVolumeIds="GetExcludedVolumeIds()"
+                               ShowErrors="_isValidated"
+                               IsLocked="IsLocked"
+                               OnVolumeToggled="ToggleVolume"
+                               OnItemRemoved="RemoveDraftItem"
+                               OnChanged="StateHasChanged"
+                               OnSubmitted="AddItemsAsync"
+                               OnCancelled="CloseEditor" />
+        }
+        else if (editor == OrderDetailEditor.DeleteOrder)
+        {
+            <section class="card">
+                <h2>@L["OrderDetail.Delete"]</h2>
+                <DeleteOrderConfirmation Order="Order" IsLocked="IsLocked" OnConfirmed="() => SubmitAsync([OrderCommands.Delete(Order)])" OnCancelled="CloseEditor" />
+            </section>
+        }
         else if (editor == OrderDetailEditor.None)
         {
-            <p>
+            <div class="edition__actions order-actions">
                 <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.EditOrder, null)">@L["OrderDetail.Edit"]</button>
-            </p>
+                <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.AddItems, null)">@L["OrderDetail.AddItems"]</button>
+                <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.DeleteOrder, null)">@L["OrderDetail.Delete"]</button>
+            </div>
         }
 
         <h2>@L["OrderFields.Items"]</h2>

@@ -49,7 +49,7 @@ public static class SyncCommandValidator
                    OrderDataCommand data => AreOrderValuesValid(data),
                    AddOrderItemCommand add => add.OrderId != Guid.Empty && add.VolumeId != Guid.Empty && IsPriceValid(add.Price),
                    OrderItemDataCommand data => IsPriceValid(data.Price),
-                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or MarkVolumeReceivedCommand or CancelOrderItemCommand => true,
+                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or DeleteOrderCommand or MarkVolumeReceivedCommand or CancelOrderItemCommand => true,
                    _ => false
                };
     }

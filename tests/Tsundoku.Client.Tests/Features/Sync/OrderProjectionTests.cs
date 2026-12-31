@@ -507,6 +507,154 @@ public sealed class OrderProjectionTests
     }
 
     /// <summary>
+    /// Deleting an order deletes its items in every state, but neither another order nor the items of it
+    /// </summary>
+    [Fact]
+    public void DeletingOrderDeletesItems()
+    {
+        var create = SyncTestData.CreateOrderCommand(_volumes.Take(3)
+                                                             .Select((volume, index) => SyncTestData.CreateNewItem(volume.Id, GetItemId(index)))
+                                                             .ToArray());
+
+        Apply(create);
+        Receive(_volumes[1].Id, false);
+        Cancel(GetItemId(2));
+
+        var otherId = Order(_volumes[3].Id, GetItemId(3));
+        var before = new CollectionState(_state);
+
+        Apply(CreateDeleteOrderCommand(create.EntityId));
+
+        Assert.Equal(before.Orders[create.EntityId] with
+                                                    {
+                                                        Version = 2,
+                                                        IsDeleted = true
+                                                    },
+                     _state.Orders[create.EntityId]);
+
+        foreach (var itemId in _itemIds.Take(3))
+        {
+            var item = before.OrderItems[itemId];
+
+            Assert.Equal(item with
+                              {
+                                  Version = item.Version + 1,
+                                  IsDeleted = true
+                              },
+                         GetItem(itemId));
+        }
+
+        Assert.Equal(before.Orders[otherId], _state.Orders[otherId]);
+        Assert.Equal(before.OrderItems[GetItemId(3)], GetItem(GetItemId(3)));
+        Assert.Equal(before.Volumes[_volumes[3].Id], GetVolume(_volumes[3].Id));
+
+        AssertNoEffect(CreateDeleteOrderCommand(create.EntityId));
+    }
+
+    /// <summary>
+    /// Deleting an order puts the volume of an open item back on the wishlist, which changes the volume once, however many of the items are open
+    /// </summary>
+    [Fact]
+    public void DeletingOrderResetsVolumesToWishlist()
+    {
+        var create = SyncTestData.CreateOrderCommand(SyncTestData.CreateNewItem(_volumes[0].Id),
+                                                     SyncTestData.CreateNewItem(_volumes[1].Id),
+                                                     SyncTestData.CreateNewItem(_volumes[1].Id));
+
+        Apply(create);
+
+        var ordered = _volumes.Take(2).Select(volume => GetVolume(volume.Id)).ToList();
+
+        Apply(CreateDeleteOrderCommand(create.EntityId));
+
+        Assert.All(ordered,
+                   volume =>
+                   {
+                       Assert.Equal(VolumeStatus.Ordered, volume.Status);
+                       Assert.Equal(volume with
+                                           {
+                                               Version = volume.Version + 1,
+                                               Status = VolumeStatus.Wishlist
+                                           },
+                                    GetVolume(volume.Id));
+                   });
+    }
+
+    /// <summary>
+    /// A volume with an open item in another order stays ordered until that order is deleted as well
+    /// </summary>
+    [Fact]
+    public void DeletingOrderKeepsVolumeWithOpenItemInOtherOrder()
+    {
+        var orderId = Order(_volumes[0].Id, GetItemId(1));
+        var otherId = Order(_volumes[0].Id, GetItemId(2));
+        var ordered = GetVolume(_volumes[0].Id);
+
+        Apply(CreateDeleteOrderCommand(orderId));
+
+        Assert.Equal(VolumeStatus.Ordered, ordered.Status);
+        Assert.Equal(ordered, GetVolume(_volumes[0].Id));
+
+        Apply(CreateDeleteOrderCommand(otherId));
+
+        Assert.Equal(VolumeStatus.Wishlist, GetVolume(_volumes[0].Id).Status);
+    }
+
+    /// <summary>
+    /// A received volume stays received with its date, even if a further item of it is still open
+    /// </summary>
+    [Fact]
+    public void DeletingOrderKeepsReceivedVolume()
+    {
+        var create = SyncTestData.CreateOrderCommand(SyncTestData.CreateNewItem(_volumes[0].Id), SyncTestData.CreateNewItem(_volumes[0].Id));
+
+        Apply(create);
+        Receive(_volumes[0].Id, false);
+
+        var received = GetVolume(_volumes[0].Id);
+
+        Apply(CreateDeleteOrderCommand(create.EntityId));
+
+        Assert.Equal((VolumeStatus.Received, _receivedAt), (received.Status, received.ReceivedAt));
+        Assert.Equal(received, GetVolume(_volumes[0].Id));
+    }
+
+    /// <summary>
+    /// Deleting an order keeps a status that was set by hand: one other than ordered for an open item, and any for a cancelled item
+    /// </summary>
+    [Fact]
+    public void DeletingOrderKeepsManualStatus()
+    {
+        var create = SyncTestData.CreateOrderCommand(SyncTestData.CreateNewItem(_volumes[0].Id, GetItemId(1)),
+                                                     SyncTestData.CreateNewItem(_volumes[1].Id, GetItemId(2)));
+
+        Apply(create);
+        SetStatus(_volumes[0].Id, VolumeStatus.NotOwned);
+        Cancel(GetItemId(2));
+        SetStatus(_volumes[1].Id, VolumeStatus.Ordered);
+
+        var before = new CollectionState(_state);
+
+        Apply(CreateDeleteOrderCommand(create.EntityId));
+
+        Assert.Equal((VolumeStatus.NotOwned, VolumeStatus.Ordered), (GetVolume(_volumes[0].Id).Status, GetVolume(_volumes[1].Id).Status));
+        Assert.Equal(before.Volumes, _state.Volumes);
+    }
+
+    /// <summary>
+    /// A volume cannot be added to a deleted order
+    /// </summary>
+    [Fact]
+    public void AddingToDeletedOrderHasNoEffect()
+    {
+        var orderId = Order(_volumes[0].Id, GetItemId(1));
+
+        Apply(CreateDeleteOrderCommand(orderId));
+
+        AssertNoEffect(SyncTestData.CreateAddItemCommand(orderId, _volumes[1].Id));
+    }
+
+    /// <summary>
     /// Updates replace every editable value, also of a delivered item, and can remove optional ones
     /// </summary>
     [Fact]
@@ -633,6 +781,20 @@ public sealed class OrderProjectionTests
         return new CancelOrderItemCommand
                {
                    EntityId = itemId,
+                   BaseVersion = 1
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that deletes an order
+    /// </summary>
+    /// <param name="orderId">Identifier of the order</param>
+    /// <returns>The command</returns>
+    private static DeleteOrderCommand CreateDeleteOrderCommand(Guid orderId)
+    {
+        return new DeleteOrderCommand
+               {
+                   EntityId = orderId,
                    BaseVersion = 1
                };
     }

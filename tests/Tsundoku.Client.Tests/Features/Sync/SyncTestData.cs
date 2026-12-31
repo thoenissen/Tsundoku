@@ -393,6 +393,11 @@ public static class SyncTestData
                    {
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 14
+                   },
+                   new DeleteOrderCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 15
                    }
                ];
     }

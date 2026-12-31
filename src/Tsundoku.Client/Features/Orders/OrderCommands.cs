@@ -29,11 +29,9 @@ public static class OrderCommands
                    OrderDate = input.OrderDate ?? default,
                    Url = input.ParseUrl(),
                    OrderNumber = input.ParseOrderNumber(),
-
-                   // The items of an order are sorted by their identifiers, which only ascend if they are created in different milliseconds.
                    Items = items.Select((item, index) => new CreateOrderItem
                                                          {
-                                                             Id = Guid.CreateVersion7(now.AddMilliseconds(index)),
+                                                             Id = CreateItemId(now, index),
                                                              VolumeId = item.Volume.Id,
                                                              Price = item.Input.ParsePrice(),
                                                              ExpectedDeliveryDate = item.Input.ExpectedDeliveryDate
@@ -59,6 +57,41 @@ public static class OrderCommands
                    Url = input.ParseUrl(),
                    OrderNumber = input.ParseOrderNumber()
                };
+    }
+
+    /// <summary>
+    /// Creates the command that deletes an order with its items
+    /// </summary>
+    /// <param name="order">Order in the version the user has seen</param>
+    /// <returns>The command</returns>
+    public static DeleteOrderCommand Delete(OrderDto order)
+    {
+        return new DeleteOrderCommand
+               {
+                   EntityId = order.Id,
+                   BaseVersion = order.Version
+               };
+    }
+
+    /// <summary>
+    /// Creates the commands that add volumes to an order, one for each of them
+    /// </summary>
+    /// <param name="order">Order</param>
+    /// <param name="items">Items with valid input</param>
+    /// <param name="now">Current time</param>
+    /// <returns>The commands</returns>
+    public static IReadOnlyList<AddOrderItemCommand> AddItems(OrderDto order, IReadOnlyList<OrderDraftItem> items, DateTimeOffset now)
+    {
+        return items.Select((item, index) => new AddOrderItemCommand
+                                             {
+                                                 EntityId = CreateItemId(now, index),
+                                                 BaseVersion = 0,
+                                                 OrderId = order.Id,
+                                                 VolumeId = item.Volume.Id,
+                                                 Price = item.Input.ParsePrice(),
+                                                 ExpectedDeliveryDate = item.Input.ExpectedDeliveryDate
+                                             })
+                    .ToList();
     }
 
     /// <summary>
@@ -90,6 +123,20 @@ public static class OrderCommands
                    EntityId = item.Id,
                    BaseVersion = item.Version
                };
+    }
+
+    /// <summary>
+    /// Creates the identifier of a new order item
+    /// </summary>
+    /// <param name="now">Current time</param>
+    /// <param name="index">Index among the items that are created together</param>
+    /// <returns>The identifier</returns>
+    /// <remarks>
+    /// The items of an order are sorted by their identifiers, which only ascend if they are created in different milliseconds.
+    /// </remarks>
+    private static Guid CreateItemId(DateTimeOffset now, int index)
+    {
+        return Guid.CreateVersion7(now.AddMilliseconds(index));
     }
 
     #endregion // Methods

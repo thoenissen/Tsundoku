@@ -334,5 +334,20 @@ public static class SyncCommandFactory
                };
     }
 
+    /// <summary>
+    /// Creates a command that deletes an order
+    /// </summary>
+    /// <param name="orderId">Identifier of the order</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <returns>The command</returns>
+    public static DeleteOrderCommand DeleteOrder(Guid orderId, long baseVersion = 1)
+    {
+        return new DeleteOrderCommand
+               {
+                   EntityId = orderId,
+                   BaseVersion = baseVersion
+               };
+    }
+
     #endregion // Methods
 }

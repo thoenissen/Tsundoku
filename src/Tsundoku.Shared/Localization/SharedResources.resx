@@ -713,6 +713,18 @@
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>Cancel "{0}"? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order.</value>
   </data>
+  <data name="OrderDetail.Delete" xml:space="preserve">
+    <value>Delete order</value>
+  </data>
+  <data name="OrderDetail.DeleteQuestion" xml:space="preserve">
+    <value>Delete the order from "{0}" of {1}? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order. A received volume stays received.</value>
+  </data>
+  <data name="OrderDetail.AddItems" xml:space="preserve">
+    <value>Add volumes</value>
+  </data>
+  <data name="OrderDetail.ItemsNotAdded" xml:space="preserve">
+    <value>Not every volume could be added. Check the items of the order.</value>
+  </data>
   <data name="CreateOrder.Create" xml:space="preserve">
     <value>Create order</value>
   </data>
@@ -738,7 +750,7 @@
     <value>Remove</value>
   </data>
   <data name="CreateOrder.VolumeUnavailable" xml:space="preserve">
-    <value>This volume was received or deleted in the meantime. Remove it to create the order.</value>
+    <value>This volume was received or deleted in the meantime. Remove it to continue.</value>
   </data>
   <data name="CreateOrder.ReceivedLeftOut" xml:space="preserve">
     <value>Already received and therefore left out: {0}</value>

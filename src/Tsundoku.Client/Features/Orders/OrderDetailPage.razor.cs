@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Components;
@@ -28,6 +30,16 @@ public partial class OrderDetailPage
     private Guid? _editorItemId;
 
     /// <summary>
+    /// Volumes chosen in the form that adds them; empty while another form or none is open
+    /// </summary>
+    private OrderItemsDraft _itemsDraft = new();
+
+    /// <summary>
+    /// Whether the errors of the volumes to add are shown
+    /// </summary>
+    private bool _isValidated;
+
+    /// <summary>
     /// Reason why the last change did not succeed
     /// </summary>
     private OrderDetailProblem _problem;
@@ -43,6 +55,12 @@ public partial class OrderDetailPage
     public Guid Id { get; set; }
 
     /// <summary>
+    /// Provides the current date, which decides about the default of the expected delivery date
+    /// </summary>
+    [Inject]
+    public required CollectionCalendar Calendar { get; set; }
+
+    /// <summary>
     /// Order, or <see langword="null"/> if it does not exist
     /// </summary>
     private OrderDto? Order => Store.FindOrder(Id);
@@ -55,11 +73,17 @@ public partial class OrderDetailPage
     /// <summary>
     /// Text describing why the last change did not succeed, or <see langword="null"/> if there is nothing to describe
     /// </summary>
+    /// <remarks>
+    /// The problem comes first, so that a volume that becomes unavailable does not hide the button that repeats unanswered commands.
+    /// </remarks>
     private string? ProblemText => _problem switch
                                    {
                                        OrderDetailProblem.NotSaved => L["SeriesDetail.NotSaved"].Value,
+                                       OrderDetailProblem.ItemsNotAdded => L["OrderDetail.ItemsNotAdded"].Value,
                                        OrderDetailProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
-                                       _ => null
+                                       _ => _isValidated && _itemsDraft.IsValid(Store) == false
+                                                ? L["CreateOrder.InputInvalid"].Value
+                                                : null
                                    };
 
     #endregion // Properties
@@ -116,7 +140,19 @@ public partial class OrderDetailPage
     }
 
     /// <summary>
-    /// Opens a form
+    /// Gets the volumes the search does not offer, because they have an open item in this order
+    /// </summary>
+    /// <returns>The identifiers of the volumes, without the chosen ones: their items are already part of the collection while the request runs</returns>
+    private IReadOnlySet<Guid> GetExcludedVolumeIds()
+    {
+        return Items.Where(IsOpen)
+                    .Select(item => item.VolumeId)
+                    .Except(_itemsDraft.Items.Select(item => item.Volume.Id))
+                    .ToHashSet();
+    }
+
+    /// <summary>
+    /// Opens a form; the volumes chosen before are discarded
     /// </summary>
     /// <param name="editor">Form</param>
     /// <param name="itemId">Identifier of the item the form belongs to, or <see langword="null"/> if it belongs to the order</param>
@@ -124,6 +160,8 @@ public partial class OrderDetailPage
     {
         _editor = editor;
         _editorItemId = itemId;
+        _itemsDraft = new OrderItemsDraft();
+        _isValidated = false;
         _problem = OrderDetailProblem.None;
     }
 
@@ -133,6 +171,93 @@ public partial class OrderDetailPage
     private void CloseEditor()
     {
         OpenEditor(OrderDetailEditor.None, null);
+    }
+
+    /// <summary>
+    /// Chooses a volume to be added, or removes it if it is already chosen
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <remarks>
+    /// The lock is not regarded, so that several volumes can be picked in a row.
+    /// </remarks>
+    private void ToggleVolume(Guid volumeId)
+    {
+        if (CanSubmit && _itemsDraft.Remove(volumeId) == false)
+        {
+            _itemsDraft.Add(Store, volumeId, Calendar.Today, CultureInfo.CurrentCulture);
+        }
+    }
+
+    /// <summary>
+    /// Removes a chosen volume
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    private void RemoveDraftItem(Guid volumeId)
+    {
+        // The second tap of a double tap can arrive before the button of the next volume, which has moved up, is rendered as disabled.
+        if (CanSubmit && IsLocked == false)
+        {
+            _itemsDraft.Remove(volumeId);
+        }
+    }
+
+    /// <summary>
+    /// Checks the entered values and adds the chosen volumes to the order
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AddItemsAsync()
+    {
+        if (CanSubmit == false || IsLocked || Order is not { } order)
+        {
+            return;
+        }
+
+        if (_itemsDraft.IsValid(Store) == false)
+        {
+            _isValidated = true;
+            _problem = OrderDetailProblem.None;
+
+            return;
+        }
+
+        // Nothing that is part of the controls may change before this call. It would look like replaced controls, so the volumes would not be sent.
+        await SubmitAsync(OrderCommands.AddItems(order, _itemsDraft.Items, TimeProvider.GetUtcNow()));
+    }
+
+    /// <summary>
+    /// Opens the list of the orders if the order was deleted, also if the answer was lost but the collection already shows the deletion
+    /// </summary>
+    /// <param name="commands">Commands of the change</param>
+    /// <returns><see langword="true"/> if the list was opened, so there is nothing more to show</returns>
+    private bool LeaveAfterDeletion(IReadOnlyList<SyncCommand> commands)
+    {
+        if (Order != null
+            || commands.OfType<DeleteOrderCommand>().Any() == false)
+        {
+            return false;
+        }
+
+        Navigation.NavigateTo("orders");
+
+        return true;
+    }
+
+    /// <summary>
+    /// Closes the open form and shows the answer of the server
+    /// </summary>
+    /// <param name="commands">Commands of the change</param>
+    /// <param name="results">Results of the commands</param>
+    private void ShowResults(IReadOnlyList<SyncCommand> commands, IReadOnlyList<SyncCommandResult> results)
+    {
+        CloseEditor();
+
+        if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+        {
+            // Every volume is added on its own, so the others are part of the order.
+            _problem = commands.OfType<AddOrderItemCommand>().Any()
+                           ? OrderDetailProblem.ItemsNotAdded
+                           : OrderDetailProblem.NotSaved;
+        }
     }
 
     #endregion // Methods
@@ -155,12 +280,15 @@ public partial class OrderDetailPage
     /// <inheritdoc/>
     /// <remarks>
     /// The items are part of it, because an item that is added, removed, delivered or cancelled moves the buttons of the others.
+    /// For the same reason, the volumes chosen to be added are part of it, and the errors of the first invalid submission. The errors that
+    /// follow are not, so that the volumes can be added right after the last correction.
     /// </remarks>
     protected override object GetControls()
     {
         var items = string.Join(';', Items.Select(item => $"{item.Id}:{IsOpen(item)}"));
+        var draftItems = string.Join(';', _itemsDraft.Items.Select(item => $"{item.Volume.Id}:{item.IsAvailable(Store)}"));
 
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Order != null, Order?.Url != null, GetOpenEditor(), _editorItemId, _problem, items);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Order != null, Order?.Url != null, GetOpenEditor(), _editorItemId, _problem, items, _isValidated, draftItems);
     }
 
     /// <inheritdoc/>
@@ -176,17 +304,18 @@ public partial class OrderDetailPage
 
             case SubmissionOutcome.Unanswered:
                 {
-                    _problem = OrderDetailProblem.Unconfirmed;
+                    if (LeaveAfterDeletion(commands) == false)
+                    {
+                        _problem = OrderDetailProblem.Unconfirmed;
+                    }
                 }
                 break;
 
             case SubmissionOutcome.Answered:
                 {
-                    CloseEditor();
-
-                    if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+                    if (LeaveAfterDeletion(commands) == false)
                     {
-                        _problem = OrderDetailProblem.NotSaved;
+                        ShowResults(commands, results);
                     }
                 }
                 break;

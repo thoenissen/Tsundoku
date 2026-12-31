@@ -526,6 +526,183 @@ public sealed class OrderCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// Deleting an order deletes its items in every state, which the change feed returns, but neither another order nor the items of it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingOrderDeletesItems()
+    {
+        var volumes = await CreateVolumesAsync();
+        var create = SyncCommandFactory.CreateOrder(volumes.Take(3)
+                                                           .Select((volumeId, index) => SyncCommandFactory.OrderItem(volumeId, GetItemId(index)))
+                                                           .ToArray());
+
+        await ApplyAsync(create);
+        await ReceiveAsync(volumes[1], false);
+        await CancelAsync(GetItemId(2));
+
+        var otherId = await OrderAsync(volumes[3], GetItemId(3));
+        var before = await GetChangesAsync();
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(create.EntityId));
+
+        var changes = await GetChangesAsync(before.Cursor);
+
+        Assert.Equal(before.Orders.Single(order => order.Id == create.EntityId) with
+                                                                                {
+                                                                                    Version = 2,
+                                                                                    IsDeleted = true
+                                                                                },
+                     Assert.Single(changes.Orders));
+        Assert.Equal(before.OrderItems
+                           .Where(item => item.OrderId == create.EntityId)
+                           .OrderBy(item => item.Id)
+                           .Select(item => item with
+                                                {
+                                                    Version = item.Version + 1,
+                                                    IsDeleted = true
+                                                }),
+                     changes.OrderItems.OrderBy(item => item.Id));
+        Assert.Equal(3, changes.OrderItems.Count);
+        Assert.Equal(volumes[0], Assert.Single(changes.Volumes).Id);
+
+        var after = await GetChangesAsync();
+
+        Assert.False(after.Orders.Single(order => order.Id == otherId).IsDeleted);
+        Assert.False(after.OrderItems.Single(item => item.OrderId == otherId).IsDeleted);
+    }
+
+    /// <summary>
+    /// Deleting an order puts the volume of an open item back on the wishlist, which changes the volume once, however many of the items are open
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingOrderResetsVolumesToWishlist()
+    {
+        var volumes = await CreateVolumesAsync();
+        var create = SyncCommandFactory.CreateOrder(SyncCommandFactory.OrderItem(volumes[0]),
+                                                    SyncCommandFactory.OrderItem(volumes[1]),
+                                                    SyncCommandFactory.OrderItem(volumes[1]));
+
+        await ApplyAsync(create);
+
+        foreach (var volumeId in volumes.Take(2))
+        {
+            Assert.Equal((2, VolumeStatus.Ordered), await GetVersionAndStatusAsync(volumeId));
+        }
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(create.EntityId));
+
+        foreach (var volumeId in volumes.Take(2))
+        {
+            Assert.Equal((3, VolumeStatus.Wishlist), await GetVersionAndStatusAsync(volumeId));
+        }
+    }
+
+    /// <summary>
+    /// A volume with an open item in another order stays ordered until that order is deleted as well
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingOrderKeepsVolumeWithOpenItemInOtherOrder()
+    {
+        var volumeId = (await CreateVolumesAsync())[0];
+        var orderId = await OrderAsync(volumeId, GetItemId(1));
+        var otherId = await OrderAsync(volumeId, GetItemId(2));
+        var ordered = await GetVolumeAsync(volumeId);
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(orderId));
+
+        Assert.Equal(VolumeStatus.Ordered, ordered.Status);
+        Assert.Equal(ordered, await GetVolumeAsync(volumeId));
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(otherId));
+
+        Assert.Equal(VolumeStatus.Wishlist, (await GetVolumeAsync(volumeId)).Status);
+    }
+
+    /// <summary>
+    /// A received volume stays received with its date, even if a further item of it is still open
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingOrderKeepsReceivedVolume()
+    {
+        var volumeId = (await CreateVolumesAsync())[0];
+        var create = SyncCommandFactory.CreateOrder(SyncCommandFactory.OrderItem(volumeId), SyncCommandFactory.OrderItem(volumeId));
+
+        await ApplyAsync(create);
+        await ReceiveAsync(volumeId, false);
+
+        var received = await GetVolumeAsync(volumeId);
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(create.EntityId));
+
+        Assert.Equal(VolumeStatus.Received, received.Status);
+        Assert.NotNull(received.ReceivedAt);
+        Assert.Equal(received, await GetVolumeAsync(volumeId));
+    }
+
+    /// <summary>
+    /// Deleting an order keeps a status that was set by hand: one other than ordered for an open item, and any for a cancelled item
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingOrderKeepsManualStatus()
+    {
+        var volumes = await CreateVolumesAsync();
+        var create = SyncCommandFactory.CreateOrder(SyncCommandFactory.OrderItem(volumes[0], GetItemId(1)), SyncCommandFactory.OrderItem(volumes[1], GetItemId(2)));
+
+        await ApplyAsync(create);
+        await SetStatusAsync(volumes[0], VolumeStatus.NotOwned);
+        await CancelAsync(GetItemId(2));
+        await SetStatusAsync(volumes[1], VolumeStatus.Ordered);
+
+        var before = await GetChangesAsync();
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(create.EntityId));
+
+        Assert.Equal([VolumeStatus.NotOwned, VolumeStatus.Ordered], await GetStatusesAsync(volumes.Take(2).ToList()));
+        Assert.Equal(before.Volumes, (await GetChangesAsync()).Volumes);
+    }
+
+    /// <summary>
+    /// An order that was changed since the user has seen it is deleted nevertheless, which is reported as a conflict
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletingChangedOrderIsConflict()
+    {
+        var volumeId = (await CreateVolumesAsync())[0];
+        var orderId = await OrderAsync(volumeId, GetItemId(1));
+
+        await ApplyAsync(SyncCommandFactory.UpdateOrder(orderId, 1));
+
+        var result = Assert.Single(await SendAsync(SyncCommandFactory.DeleteOrder(orderId)));
+        var order = Assert.Single((await GetChangesAsync()).Orders);
+
+        Assert.Equal((SyncCommandStatus.Conflict, null), (result.Status, result.Error));
+        Assert.Equal((3, true), (order.Version, order.IsDeleted));
+        Assert.True((await GetItemAsync(GetItemId(1))).IsDeleted);
+        Assert.Equal(VolumeStatus.Wishlist, (await GetVolumeAsync(volumeId)).Status);
+    }
+
+    /// <summary>
+    /// A volume cannot be added to a deleted order
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AddingToDeletedOrderIsRejected()
+    {
+        var volumes = await CreateVolumesAsync();
+        var orderId = await OrderAsync(volumes[0], GetItemId(1));
+
+        await ApplyAsync(SyncCommandFactory.DeleteOrder(orderId));
+
+        await AssertNoEffectAsync(SyncCommandError.Deleted, SyncCommandFactory.AddOrderItem(orderId, volumes[1]));
+    }
+
+    /// <summary>
     /// Updates replace every editable value, also of a delivered item, and can remove optional ones
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -767,6 +944,18 @@ public sealed class OrderCommandApiTests : SyncApiTestBase
     private async Task<VolumeDto> GetVolumeAsync(Guid id)
     {
         return (await GetChangesAsync()).Volumes.Single(volume => volume.Id == id);
+    }
+
+    /// <summary>
+    /// Gets the version and the status of a volume from the change feed
+    /// </summary>
+    /// <param name="id">Identifier of the volume</param>
+    /// <returns>The version and the status</returns>
+    private async Task<(long Version, VolumeStatus Status)> GetVersionAndStatusAsync(Guid id)
+    {
+        var volume = await GetVolumeAsync(id);
+
+        return (volume.Version, volume.Status);
     }
 
     /// <summary>

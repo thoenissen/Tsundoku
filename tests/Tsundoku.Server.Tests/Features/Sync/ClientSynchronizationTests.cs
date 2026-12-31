@@ -165,6 +165,72 @@ public sealed class ClientSynchronizationTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// The state a client shows for a deleted order before the command is sent equals the state stored by the server, which another client
+    /// sees as well
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ProjectionMatchesServerForDeletedOrder()
+    {
+        using (var otherHttpClient = await CreateSignedInClientAsync("Bob"))
+        {
+            var first = new SyncTestClient(Client);
+            var second = new SyncTestClient(otherHttpClient);
+            var series = SyncCommandFactory.CreateSeries();
+            var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+            var open = SyncCommandFactory.CreateVolume(edition.EntityId);
+            var delivered = SyncCommandFactory.CreateVolume(edition.EntityId, 2);
+            var orderedElsewhere = SyncCommandFactory.CreateVolume(edition.EntityId, 3);
+            var order = SyncCommandFactory.CreateOrder(SyncCommandFactory.OrderItem(open.EntityId),
+                                                       SyncCommandFactory.OrderItem(delivered.EntityId),
+                                                       SyncCommandFactory.OrderItem(orderedElsewhere.EntityId));
+            var otherItem = SyncCommandFactory.OrderItem(orderedElsewhere.EntityId);
+            var otherOrder = SyncCommandFactory.CreateOrder(otherItem);
+
+            await DispatchAsync(first,
+                                series,
+                                edition,
+                                open,
+                                delivered,
+                                orderedElsewhere,
+                                order,
+                                otherOrder,
+                                SyncCommandFactory.MarkVolumeReceived(delivered.EntityId, 2));
+
+            Assert.True(await second.SyncService.PullAsync());
+            Assert.Equal(4, second.Store.GetOrderItems().Count);
+
+            // The first notification is raised before the command is sent, so it shows the projection.
+            CollectionSnapshot? projected = null;
+
+            first.Store.Changed += () => projected ??= new CollectionSnapshot(first.Store);
+
+            await DispatchAsync(first, SyncCommandFactory.DeleteOrder(order.EntityId));
+
+            var stored = new CollectionSnapshot(first.Store);
+
+            Assert.NotNull(projected);
+            Assert.Equal(otherOrder.EntityId, Assert.Single(stored.Orders).Id);
+            Assert.Equal([VolumeStatus.Wishlist, VolumeStatus.Received, VolumeStatus.Ordered], stored.Volumes.OrderBy(volume => volume.Number).Select(volume => volume.Status));
+
+            Assert.Equal(stored.Orders, projected.Orders);
+            Assert.Equal(stored.OrderItems, projected.OrderItems);
+            Assert.Equal(stored.Volumes, projected.Volumes);
+
+            Assert.True(await second.SyncService.PullAsync());
+
+            var seen = new CollectionSnapshot(second.Store);
+
+            Assert.Equal(stored.Orders, seen.Orders);
+            Assert.Equal(stored.OrderItems, seen.OrderItems);
+            Assert.Equal(stored.Volumes, seen.Volumes);
+
+            // The snapshots only contain the items of existing orders, so an item left behind would not be noticed there.
+            Assert.All(new[] { first, second }, client => Assert.Equal(otherItem.Id, Assert.Single(client.Store.GetOrderItems()).Id));
+        }
+    }
+
+    /// <summary>
     /// Replaces the point in time of a delivery, for which client and server use their own clocks, and keeps whether it is set
     /// </summary>
     /// <param name="item">Order item</param>

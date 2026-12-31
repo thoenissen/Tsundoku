@@ -166,6 +166,12 @@ public static class CommandProjection
                 }
                 break;
 
+            case DeleteOrderCommand delete:
+                {
+                    DeleteOrder(state, delete.EntityId);
+                }
+                break;
+
             case AddOrderItemCommand add:
                 {
                     AddOrderItem(state, add);
@@ -383,7 +389,16 @@ public static class CommandProjection
                                 IsCancelled = true
                             });
 
-        var volumeId = state.OrderItems[id].VolumeId;
+        ResetVolumeWithoutOpenItem(state, state.OrderItems[id].VolumeId);
+    }
+
+    /// <summary>
+    /// Resets a volume according to the shared rule after an open item of it was cancelled or deleted
+    /// </summary>
+    /// <param name="state">Entities to change, in which the item is no longer open</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    private static void ResetVolumeWithoutOpenItem(CollectionState state, Guid volumeId)
+    {
         var hasOtherOpenItem = GetOrderItems(state, volumeId).Any(IsOpen);
 
         Change(state.Volumes,
@@ -623,6 +638,37 @@ public static class CommandProjection
         }
 
         Delete(state.Volumes, id);
+    }
+
+    /// <summary>
+    /// Deletes an order with its items in every state and resets the volumes of the open ones according to the shared rule
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="id">Identifier of the order</param>
+    private static void DeleteOrder(CollectionState state, Guid id)
+    {
+        if (IsAvailable(state.Orders, id) == false)
+        {
+            return;
+        }
+
+        var items = state.OrderItems
+                         .Values
+                         .Where(item => item.IsDeleted == false && item.OrderId == id)
+                         .ToList();
+
+        foreach (var item in items)
+        {
+            Delete(state.OrderItems, item.Id);
+        }
+
+        // All items are deleted before, so that several open items of the same volume do not keep it ordered.
+        foreach (var volumeId in items.Where(IsOpen).Select(item => item.VolumeId).Distinct())
+        {
+            ResetVolumeWithoutOpenItem(state, volumeId);
+        }
+
+        Delete(state.Orders, id);
     }
 
     /// <summary>

@@ -219,6 +219,7 @@ public sealed class SyncCommandExecutor
                    MarkVolumeReceivedCommand received => _volumeHandler.MarkReceivedAsync(received, cancellationToken),
                    CreateOrderCommand create => _orderHandler.CreateAsync(create, cancellationToken),
                    UpdateOrderCommand update => _orderHandler.UpdateAsync(update, cancellationToken),
+                   DeleteOrderCommand delete => _orderHandler.DeleteAsync(delete, cancellationToken),
                    AddOrderItemCommand add => _orderHandler.AddItemAsync(add, cancellationToken),
                    UpdateOrderItemCommand update => _orderHandler.UpdateItemAsync(update, cancellationToken),
                    CancelOrderItemCommand cancel => _orderHandler.CancelItemAsync(cancel, cancellationToken),
