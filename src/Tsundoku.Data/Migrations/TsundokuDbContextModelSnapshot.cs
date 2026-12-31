@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224143406_AddOrders";
+    public override string LastMigrationId => "20261231200947_AddAniListAccount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -58,6 +58,27 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<Guid?>("AniListAvatarImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ani_list_avatar_image_id");
+
+                b.Property<string>("AniListTokenEncrypted")
+                    .HasColumnType("text")
+                    .HasColumnName("ani_list_token_encrypted");
+
+                b.Property<DateTimeOffset?>("AniListTokenExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ani_list_token_expires_at");
+
+                b.Property<int?>("AniListUserId")
+                    .HasColumnType("integer")
+                    .HasColumnName("ani_list_user_id");
+
+                b.Property<string>("AniListUserName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ani_list_user_name");
 
                 b.Property<long>("ChangeSequence")
                     .ValueGeneratedOnAddOrUpdate()
@@ -101,6 +122,9 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_app_users");
+
+                b.HasIndex("AniListAvatarImageId")
+                    .HasDatabaseName("ix_app_users_ani_list_avatar_image_id");
 
                 b.HasIndex("ChangeSequence")
                     .HasDatabaseName("ix_app_users_change_sequence");
@@ -570,6 +594,15 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("isbn IS NOT NULL AND NOT is_deleted");
 
                 b.ToTable("volumes");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.AppUser", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.CoverImage", null)
+                    .WithMany()
+                    .HasForeignKey("AniListAvatarImageId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .HasConstraintName("fk_app_users_cover_images_ani_list_avatar_image_id");
             });
 
         modelBuilder.Entity("Tsundoku.Data.Entities.Edition", b =>

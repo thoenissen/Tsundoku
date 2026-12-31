@@ -70,7 +70,7 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<Volume> Volumes => Set<Volume>();
 
     /// <summary>
-    /// Cover images of series and volumes
+    /// Cover images of series and volumes, and avatars of users
     /// </summary>
     public DbSet<CoverImage> CoverImages => Set<CoverImage>();
 
