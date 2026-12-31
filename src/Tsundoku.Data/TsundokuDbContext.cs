@@ -85,6 +85,11 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
     /// <summary>
+    /// Reading progress of the users
+    /// </summary>
+    public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
+
+    /// <summary>
     /// Commands that have already been applied
     /// </summary>
     public DbSet<CommandLog> CommandLogs => Set<CommandLog>();

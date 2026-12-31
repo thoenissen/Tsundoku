@@ -1,4 +1,5 @@
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -114,6 +115,26 @@ public static class SyncTestData
     }
 
     /// <summary>
+    /// Creates the reading progress of a user
+    /// </summary>
+    /// <param name="userId">Identifier of the user</param>
+    /// <param name="aniListMediaId">Identifier of the medium on AniList</param>
+    /// <returns>The reading progress</returns>
+    public static ReadingProgressDto CreateReadingProgress(Guid userId, int aniListMediaId = 1)
+    {
+        return new ReadingProgressDto
+               {
+                   Id = Guid.CreateVersion7(),
+                   Version = 1,
+                   UserId = userId,
+                   AniListMediaId = aniListMediaId,
+                   ProgressVolumes = 2,
+                   ProgressChapters = 14,
+                   ListStatus = ReadingListStatus.Current
+               };
+    }
+
+    /// <summary>
     /// Creates a response of the change feed
     /// </summary>
     /// <param name="cursor">New cursor</param>
@@ -140,6 +161,7 @@ public static class SyncTestData
                    Volumes = entities.OfType<VolumeDto>().ToList(),
                    Orders = entities.OfType<OrderDto>().ToList(),
                    OrderItems = entities.OfType<OrderItemDto>().ToList(),
+                   ReadingProgress = entities.OfType<ReadingProgressDto>().ToList(),
                    Cursor = cursor,
                    TimeZone = timeZone
                };

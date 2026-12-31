@@ -137,6 +137,36 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// The reading progress of all users is added, replaced by a later pull and hidden when it is deleted
+    /// </summary>
+    [Fact]
+    public void ReadingProgressIsAddedReplacedAndHidden()
+    {
+        var own = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
+        var other = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, own, other), []);
+
+        Assert.Equal(new[] { own, other }.OrderBy(entry => entry.Id), _store.GetReadingProgress().OrderBy(entry => entry.Id));
+
+        var changed = own with
+                          {
+                              Version = 2,
+                              ProgressVolumes = 3
+                          };
+
+        var deleted = other with
+                            {
+                                Version = 2,
+                                IsDeleted = true
+                            };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(2, changed, deleted), []);
+
+        Assert.Equal([changed], _store.GetReadingProgress());
+    }
+
+    /// <summary>
     /// Deleted entities are neither listed nor found
     /// </summary>
     [Fact]

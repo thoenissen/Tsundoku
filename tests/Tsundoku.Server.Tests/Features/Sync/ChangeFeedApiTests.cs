@@ -1,11 +1,13 @@
 using System.Net;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Data.Entities;
 using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Server.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Progress;
 
 namespace Tsundoku.Server.Tests.Features.Sync;
 
@@ -98,6 +100,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         Assert.Empty(second.Volumes);
         Assert.Empty(second.Orders);
         Assert.Empty(second.OrderItems);
+        Assert.Empty(second.ReadingProgress);
     }
 
     /// <summary>
@@ -144,6 +147,57 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// The reading progress of every user is returned with all values, moves the cursor, and is returned as a tombstone after its deletion
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReadingProgressMovesCursor()
+    {
+        using (await CreateSignedInClientAsync("Bob"))
+        {
+            var progress = await UseContextAsync(async context =>
+                                                 {
+                                                     var progress = await context.AppUsers
+                                                                                 .Select(user => new ReadingProgress
+                                                                                                 {
+                                                                                                     UserId = user.Id,
+                                                                                                     AniListMediaId = 1,
+                                                                                                     ProgressVolumes = 2,
+                                                                                                     ProgressChapters = 14,
+                                                                                                     ListStatus = ReadingListStatus.Paused
+                                                                                                 })
+                                                                                 .ToListAsync(TestContext.Current.CancellationToken);
+
+                                                     context.ReadingProgress.AddRange(progress);
+
+                                                     await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+                                                     return progress;
+                                                 });
+
+            Assert.Equal(2, progress.Count);
+
+            var created = await GetChangesAsync();
+
+            Assert.Equal(progress.Max(entity => entity.ChangeSequence), created.Cursor);
+            Assert.Equal(progress.Select(entity => (entity.Id, 1L, false, entity.UserId, 1, 2, 14, (ReadingListStatus?)ReadingListStatus.Paused)).Order(),
+                         created.ReadingProgress.Select(entity => (entity.Id, entity.Version, entity.IsDeleted, entity.UserId, entity.AniListMediaId, entity.ProgressVolumes, entity.ProgressChapters, entity.ListStatus)).Order());
+
+            await UseContextAsync(async context =>
+                                  {
+                                      context.ReadingProgress.Remove(await context.ReadingProgress.SingleAsync(entity => entity.Id == progress[0].Id, TestContext.Current.CancellationToken));
+
+                                      return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                                  });
+
+            var deleted = await GetChangesAsync(created.Cursor);
+
+            Assert.True(deleted.Cursor > created.Cursor);
+            Assert.Equal((progress[0].Id, true), (Assert.Single(deleted.ReadingProgress).Id, deleted.ReadingProgress[0].IsDeleted));
+        }
+    }
+
+    /// <summary>
     /// Every response contains the configured time zone, so a changed one arrives although the cursor stays the same
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -186,7 +240,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         {
             var root = document.RootElement;
 
-            Assert.Equal(["cursor", "editions", "orderItems", "orders", "series", "timeZone", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(["cursor", "editions", "orderItems", "orders", "readingProgress", "series", "timeZone", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             Assert.Equal(0, root.GetProperty("cursor").GetInt64());
         }
     }
