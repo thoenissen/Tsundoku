@@ -23,4 +23,4 @@ Verdict: running
 
 ## Next step
 
-The change is implemented (`03-implementer.md`). Reviewer writes `04-reviewer.md`.
+The review passed (`04-reviewer.md`). The run waits for the maintainer's decision on the follow-up candidate; then section 7 of `squad/lead.md` (delete this directory, open the pull request).
