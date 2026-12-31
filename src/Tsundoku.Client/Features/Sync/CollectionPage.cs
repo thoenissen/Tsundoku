@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 
+using Tsundoku.Client.Infrastructure.Controls;
 using Tsundoku.Shared.Features.Sync;
 
 namespace Tsundoku.Client.Features.Sync;
@@ -16,15 +17,9 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     #region Fields
 
     /// <summary>
-    /// Time for which commands are locked after the controls have been replaced, which is longer than the pause between the taps of a
-    /// double tap
+    /// Locks commands for a moment after the controls have been replaced
     /// </summary>
-    private static readonly TimeSpan _lockDuration = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// Ends the lock when the page is closed
-    /// </summary>
-    private readonly CancellationTokenSource _closed = new();
+    private readonly ControlLock _controlLock = new();
 
     /// <summary>
     /// Identifier of the entity the state of the page belongs to
@@ -44,16 +39,6 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// volumes twice, because the server accepts several volumes with the same number.
     /// </remarks>
     private IReadOnlyList<SyncCommand>? _unconfirmedCommands;
-
-    /// <summary>
-    /// State of the page that decided which controls were rendered last, or <see langword="null"/> before the first rendering
-    /// </summary>
-    private object? _renderedControls;
-
-    /// <summary>
-    /// Marks the running lock, or <see langword="null"/> if commands are not locked
-    /// </summary>
-    private object? _lock;
 
     #endregion // Fields
 
@@ -100,7 +85,7 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// Controls are replaced in place, so a button can appear under the finger that caused the change. Without the lock, the second tap
     /// of a double tap would send a command the user has not chosen.
     /// </remarks>
-    protected bool IsLocked => _lock != null || GetControls().Equals(_renderedControls) == false;
+    protected bool IsLocked => _controlLock.IsLocked(GetControls());
 
     #endregion // Properties
 
@@ -317,33 +302,8 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var controls = GetControls();
-
-        if (controls.Equals(_renderedControls))
+        if (await _controlLock.StartAsync(GetControls(), TimeProvider))
         {
-            return;
-        }
-
-        var currentLock = new object();
-
-        _renderedControls = controls;
-        _lock = currentLock;
-
-        // The lock starts after the rendering, because rendering many volumes can take longer than a double tap.
-        try
-        {
-            await Task.Delay(_lockDuration, TimeProvider, _closed.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        // The controls may have been replaced again in the meantime, which has started another lock.
-        if (_lock == currentLock)
-        {
-            _lock = null;
-
             StateHasChanged();
         }
     }
@@ -359,8 +319,7 @@ public abstract class CollectionPage : ComponentBase, IDisposable
 
         _visit = new object();
 
-        _closed.Cancel();
-        _closed.Dispose();
+        _controlLock.Dispose();
 
         GC.SuppressFinalize(this);
     }

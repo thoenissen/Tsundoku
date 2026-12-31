@@ -3,7 +3,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Sync;
 
 /// <summary>
-/// Provides the current date of the collection, which is the same for all users regardless of the time zone of their browser
+/// Provides the dates of the collection, which are the same for all users regardless of the time zone of their browser
 /// </summary>
 public sealed class CollectionCalendar
 {
@@ -41,11 +41,21 @@ public sealed class CollectionCalendar
     /// <summary>
     /// Current date in the configured time zone
     /// </summary>
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), GetTimeZone()).DateTime);
+    public DateOnly Today => GetDate(_timeProvider.GetUtcNow());
 
     #endregion // Properties
 
     #region Methods
+
+    /// <summary>
+    /// Gets the date of a point in time in the configured time zone
+    /// </summary>
+    /// <param name="time">Point in time</param>
+    /// <returns>The date</returns>
+    public DateOnly GetDate(DateTimeOffset time)
+    {
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time, GetTimeZone()).DateTime);
+    }
 
     /// <summary>
     /// Checks whether a volume is ordered but not released yet
