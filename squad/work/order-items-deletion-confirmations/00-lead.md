@@ -17,4 +17,4 @@ None yet.
 None yet.
 
 ## Next step
-Planner writes `01-planner.md`.
+Waiting for the maintainer to choose the text of the hint (open question of `01-planner.md`); then the plan reviewer.
