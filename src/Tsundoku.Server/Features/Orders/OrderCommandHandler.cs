@@ -127,6 +127,55 @@ public sealed class OrderCommandHandler
     }
 
     /// <summary>
+    /// Deletes an order with its items in every state. The volumes of its open items go back on the wishlist, unless they are not ordered or
+    /// open in another order
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The outcome</returns>
+    public async Task<SyncCommandOutcome> DeleteAsync(DeleteOrderCommand command, CancellationToken cancellationToken)
+    {
+        var order = await _context.Orders.FindIncludingDeletedAsync(command.EntityId, cancellationToken);
+
+        if (order == null)
+        {
+            return SyncCommandOutcome.Rejected(SyncCommandError.NotFound);
+        }
+
+        if (order.IsDeleted)
+        {
+            return SyncCommandOutcome.Applied();
+        }
+
+        var items = await _context.OrderItems
+                                  .Where(item => item.OrderId == order.Id)
+                                  .ToListAsync(cancellationToken);
+
+        var volumeIds = items.Where(IsOpen)
+                             .Select(item => item.VolumeId)
+                             .Distinct()
+                             .ToList();
+
+        var volumes = await _context.Volumes
+                                    .Where(volume => volumeIds.Contains(volume.Id))
+                                    .ToListAsync(cancellationToken);
+
+        var otherItems = await _context.OrderItems
+                                       .Where(item => item.OrderId != order.Id && volumeIds.Contains(item.VolumeId))
+                                       .ToListAsync(cancellationToken);
+
+        foreach (var volume in volumes)
+        {
+            volume.Status = OrderItemRules.GetStatusAfterCancellation(volume.Status, otherItems.Exists(item => item.VolumeId == volume.Id && IsOpen(item)));
+        }
+
+        _context.OrderItems.RemoveRange(items);
+        _context.Orders.Remove(order);
+
+        return SyncCommandOutcome.Changed(command, order);
+    }
+
+    /// <summary>
     /// Adds a volume to an order and sets it to ordered
     /// </summary>
     /// <param name="command">Command</param>
@@ -222,9 +271,19 @@ public sealed class OrderCommandHandler
                                        .ToListAsync(cancellationToken);
 
         item.IsCancelled = true;
-        volume.Status = OrderItemRules.GetStatusAfterCancellation(volume.Status, otherItems.Exists(entity => OrderItemRules.IsOpen(entity.IsCancelled, entity.DeliveredAt)));
+        volume.Status = OrderItemRules.GetStatusAfterCancellation(volume.Status, otherItems.Exists(IsOpen));
 
         return SyncCommandOutcome.Changed(command, item);
+    }
+
+    /// <summary>
+    /// Checks whether the delivery of an order item is outstanding
+    /// </summary>
+    /// <param name="item">Item</param>
+    /// <returns><see langword="true"/> if the item is open</returns>
+    private static bool IsOpen(OrderItem item)
+    {
+        return OrderItemRules.IsOpen(item.IsCancelled, item.DeliveredAt);
     }
 
     /// <summary>

@@ -28,6 +28,7 @@ namespace Tsundoku.Shared.Features.Sync;
 [JsonDerivedType(typeof(MarkVolumeReceivedCommand), "MarkVolumeReceived")]
 [JsonDerivedType(typeof(CreateOrderCommand), "CreateOrder")]
 [JsonDerivedType(typeof(UpdateOrderCommand), "UpdateOrder")]
+[JsonDerivedType(typeof(DeleteOrderCommand), "DeleteOrder")]
 [JsonDerivedType(typeof(AddOrderItemCommand), "AddOrderItem")]
 [JsonDerivedType(typeof(UpdateOrderItemCommand), "UpdateOrderItem")]
 [JsonDerivedType(typeof(CancelOrderItemCommand), "CancelOrderItem")]
