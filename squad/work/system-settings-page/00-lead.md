@@ -22,11 +22,13 @@ Verdict: running
 | The blocking finding and notes 2 to 5 of the plan review go into revision 1 of the plan | The finding contradicts maintainer answer 1; the notes are cheap to settle in the same revision | `03-plan-reviewer.md` |
 | Note 6 of the second plan review goes to the implementer without another plan revision | It only adds a clause to the concept text | `05-plan-reviewer.md` |
 | The three small deviations of the implementation are accepted | They are internal and follow from the plan's intent | `06-implementer.md` |
+| Notes 2 and 3 of the passed review go to the implementer as a small repair; note 1 becomes a follow-up candidate | An ambiguous sentence in the source of truth and a visible inconsistency are cheap to fix; the missing hint links affect every form | `07-reviewer.md` |
 
 ## Follow-up candidates
 
-- Disabled text inputs look like editable ones: `app.css` sets their colors and has no `:disabled` rule (`06-implementer.md`). Undecided.
+- Disabled text inputs look like editable ones: `app.css` sets their colors and has no `:disabled` rule (`06-implementer.md`, confirmed in `07-reviewer.md`). Undecided.
+- Hints below form fields are not linked with `aria-describedby` in any form of the app (`07-reviewer.md`). Undecided.
 
 ## Next step
 
-The implementation is done. A fresh reviewer writes `07-reviewer.md`; then the follow-up candidates go to the maintainer.
+The implementer repairs notes 2 and 3 of `07-reviewer.md` (`08-implementer.md`), then a fresh reviewer checks the repair (`09-reviewer.md`). The run also waits for the maintainer's decision on the two follow-up candidates; then the pull request is opened.
