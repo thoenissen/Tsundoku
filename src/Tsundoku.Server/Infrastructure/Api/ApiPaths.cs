@@ -22,6 +22,11 @@ public static class ApiPaths
     /// </summary>
     public const string AniListCovers = Prefix + "/anilist/covers";
 
+    /// <summary>
+    /// Path to which AniList redirects after a user has granted access; it is registered at AniList and therefore must not change
+    /// </summary>
+    public const string AniListCallback = Prefix + "/anilist/callback";
+
     #endregion // Constants
 
     #region Methods
