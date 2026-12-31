@@ -8,13 +8,14 @@ Verdict: running
 
 ## Maintainer answers
 - Text of the hint (`01-planner.md`, open question 1): option A, with the number of order items, in the wording the planner proposed.
+- Follow-up candidate: the smallest supported width is that of an iPhone Max (440 px on current models, 414 px on the oldest). The labels are cut off at 360 px only, not at 390 px or wider.
 
 ## Decisions
 | Decision | Reason | Source |
 |---|---|---|
 
 ## Follow-up candidates
-- At 360 px in German the bottom navigation cuts off "Bestellungen" and "Einstellungen" (`04-implementer.md`). Undecided.
+- At 360 px in German the bottom navigation cuts off "Bestellungen" and "Einstellungen" (`04-implementer.md`). dropped: below the smallest supported width.
 
 ## Next step
-Review passed at `0cb5053`. Waiting for the maintainer to decide the follow-up candidate; then publish (section 7 of the playbook).
+Publish.
