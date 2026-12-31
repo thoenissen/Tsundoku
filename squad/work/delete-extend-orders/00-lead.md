@@ -19,6 +19,7 @@ Verdict: running
 
 | Decision | Reason | Source |
 |---|---|---|
+| The test notes 1, 2 and 4 of the plan review are part of the implementation; note 3 needs no change | They close gaps in the tests the plan names, without changing the approach | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -26,4 +27,4 @@ None yet.
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+Implementer implements `02-planner.md` and writes `04-implementer.md`; then the reviewer.
