@@ -18,4 +18,4 @@ Verdict: running
 _None._
 
 ## Next step
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to the two open questions in `01-planner.md` (empty sections; target of an overdue delivery). Then the plan review, or a new plan if an answer differs from the recommendation.
