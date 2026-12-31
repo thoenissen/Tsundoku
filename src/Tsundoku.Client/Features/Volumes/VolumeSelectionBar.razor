@@ -4,4 +4,5 @@
         <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
     </div>
     <VolumeStatusButtons IsDisabled="@(Count == 0 || IsLocked)" OnStatusSelected="OnStatusSelected" />
+    <button type="button" class="button" disabled="@(CanOrder == false)" @onclick="OnOrdered">@L["SeriesDetail.OrderSelected"]</button>
 </div>

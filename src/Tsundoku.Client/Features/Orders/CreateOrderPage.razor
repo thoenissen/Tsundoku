@@ -1,3 +1,82 @@
 @page "/orders/new"
+@using Tsundoku.Client.Features.Sync
+@inherits CollectionPage
 
-<PlaceholderPage Title="@L["Pages.CreateOrder"]" />
+<PageTitle>@L["Common.PageTitle", L["Pages.CreateOrder"]]</PageTitle>
+
+<h1>@L["Pages.CreateOrder"]</h1>
+
+@if (Draft is not { } draft)
+{
+    if (Store.HasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["Collection.LoadFailed"]</p>
+            <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+        </section>
+    }
+    else
+    {
+        <LoadingIndicator />
+    }
+}
+else
+{
+    <fieldset class="fieldset" disabled="@(CanSubmit == false)">
+        <section class="card">
+            @* The browser would otherwise stop the submission with a message of its own, in its language and without the errors of the page. *@
+            <form id="create-order-form" class="form" novalidate @onsubmit="CreateAsync" @onsubmit:preventDefault>
+                <OrderFields Input="draft.Input" ShowErrors="_isValidated" Shops="Shops" OnChanged="StateHasChanged" />
+            </form>
+        </section>
+
+        @* The search and the values of the items are not part of the form, so that the enter key does not create the order there. *@
+        <h2>@L["CreateOrder.Volumes"]</h2>
+        <section class="card">
+            <OrderVolumePicker SelectedVolumeIds="draft.Items.Select(item => item.Volume.Id).ToHashSet()" OnVolumeToggled="ToggleVolume" />
+        </section>
+
+        @if (draft.ReceivedCount > 0)
+        {
+            <p id="create-order-received">@L["CreateOrder.ReceivedLeftOut", draft.ReceivedCount]</p>
+        }
+        @if (draft.Items.Count == 0)
+        {
+            if (_isValidated)
+            {
+                <p id="create-order-volumes-missing" class="form__error" role="alert">@L["CreateOrder.VolumesMissing"]</p>
+            }
+            else
+            {
+                <p id="create-order-no-items">@L["CreateOrder.NoItems"]</p>
+            }
+        }
+        @foreach (var item in draft.Items)
+        {
+            <section @key="item.Volume.Id" id="order-draft-item-@item.Volume.Id" class="card order-draft-item">
+                <OrderDraftItemEntry Item="item"
+                                     ShowErrors="_isValidated"
+                                     IsLocked="IsLocked"
+                                     OnChanged="StateHasChanged"
+                                     OnRemoved="() => RemoveItem(item.Volume.Id)" />
+            </section>
+        }
+
+        <div class="form__actions create-order-actions">
+            <button type="submit" form="create-order-form" class="button button--primary" disabled="@IsLocked">@L["CreateOrder.Create"]</button>
+        </div>
+    </fieldset>
+
+    @if (ProblemText != null)
+    {
+        <div class="action-bar">
+            <div class="action-bar__problem">
+                <p id="create-order-problem" class="form__error" role="alert">@ProblemText</p>
+                @if (_problem == CreateOrderProblem.Unconfirmed)
+                {
+                    <button type="button" class="button button--primary" @onclick="RetryAsync">@L["Common.TryAgain"]</button>
+                }
+            </div>
+        </div>
+    }
+}

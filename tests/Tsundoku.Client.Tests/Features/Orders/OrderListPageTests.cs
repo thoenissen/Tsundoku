@@ -194,6 +194,36 @@ public sealed class OrderListPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The button that creates an order is offered while the collection is loading, without orders and with orders
+    /// </summary>
+    [Fact]
+    public void OrderCanBeCreated()
+    {
+        var cut = Render<OrderListPage>();
+
+        AssertCreateLink(cut);
+
+        Store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".loading-indicator")));
+        AssertCreateLink(cut);
+
+        LoadOrders();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".order-list")));
+        AssertCreateLink(cut);
+    }
+
+    /// <summary>
+    /// Asserts that the button that creates an order is shown
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    private static void AssertCreateLink(IRenderedComponent<OrderListPage> cut)
+    {
+        Assert.Equal("New order", cut.Find("a[href='orders/new']").TextContent);
+    }
+
+    /// <summary>
     /// Formats a price the way the page shows it
     /// </summary>
     /// <param name="price">Price</param>

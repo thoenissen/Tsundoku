@@ -2,11 +2,12 @@ using System.Globalization;
 
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Tests.Features.Sync;
+using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Tests.Features.Orders;
 
 /// <summary>
-/// Tests the values entered to edit an order item
+/// Tests the values entered to create or edit an order item
 /// </summary>
 public sealed class OrderItemInputTests
 {
@@ -69,6 +70,65 @@ public sealed class OrderItemInputTests
         Assert.Null(input.Price);
         Assert.Null(input.ParsePrice());
         Assert.Null(input.ExpectedDeliveryDate);
+    }
+
+    /// <summary>
+    /// An ordered volume has its list price, shown with the decimal separator of the culture
+    /// </summary>
+    /// <param name="culture">Culture, or a blank text for the invariant one</param>
+    /// <param name="expected">Expected text</param>
+    [Theory]
+    [InlineData("", "7.50")]
+    [InlineData("de", "7,50")]
+    public void VolumeDefaultsToListPrice(string culture, string expected)
+    {
+        var volume = CreateVolume() with
+                                    {
+                                        ListPrice = 7.5m
+                                    };
+
+        Assert.Equal(expected, OrderItemInput.FromVolume(volume, new DateOnly(2026, 12, 10), CultureInfo.GetCultureInfo(culture)).Price);
+    }
+
+    /// <summary>
+    /// A volume without list price and release date has blank values
+    /// </summary>
+    [Fact]
+    public void VolumeWithoutValuesHasBlankDefaults()
+    {
+        var input = OrderItemInput.FromVolume(CreateVolume(), new DateOnly(2026, 12, 10), CultureInfo.InvariantCulture);
+
+        Assert.Null(input.Price);
+        Assert.Null(input.ExpectedDeliveryDate);
+    }
+
+    /// <summary>
+    /// The release date is the expected delivery date only if it is after today
+    /// </summary>
+    /// <param name="day">Day in December on which the volume is released; today is December 10</param>
+    /// <param name="isExpected">Whether the release date is taken over</param>
+    [Theory]
+    [InlineData(9, false)]
+    [InlineData(10, false)]
+    [InlineData(11, true)]
+    public void VolumeDefaultsToReleaseDateInFuture(int day, bool isExpected)
+    {
+        var volume = CreateVolume() with
+                                    {
+                                        ReleaseDate = new DateOnly(2026, 12, day)
+                                    };
+        var input = OrderItemInput.FromVolume(volume, new DateOnly(2026, 12, 10), CultureInfo.InvariantCulture);
+
+        Assert.Equal(isExpected ? volume.ReleaseDate : null, input.ExpectedDeliveryDate);
+    }
+
+    /// <summary>
+    /// Creates a volume
+    /// </summary>
+    /// <returns>The volume</returns>
+    private static VolumeDto CreateVolume()
+    {
+        return SyncTestData.CreateVolume(SyncTestData.CreateEdition(SyncTestData.CreateSeries()));
     }
 
     #endregion // Methods

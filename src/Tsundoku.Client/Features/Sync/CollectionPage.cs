@@ -5,7 +5,7 @@ using Tsundoku.Shared.Features.Sync;
 namespace Tsundoku.Client.Features.Sync;
 
 /// <summary>
-/// Page that shows an entity of the collection and changes it
+/// Page that shows or creates an entity of the collection and changes it
 /// </summary>
 /// <remarks>
 /// The page sends one change at a time and none while an earlier one is unanswered. Leaving the page or showing another entity ends the
