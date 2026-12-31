@@ -16,9 +16,11 @@ Verdict: running
 | Issues are read with `gh api repos/thoenissen/tsundoku/issues/<N>` (and `/comments`) | Only the REST API is served in this environment; `gh issue view` is refused | environment |
 | Integration tests are left to CI | Docker is not available here | `docker info` |
 | The wording of the new texts is not asked separately; it is named in the pull request instead | The question on empty sections showed the German empty text; the other texts are short labels that are easy to change in review | `02-planner.md` |
+| The three notes of the plan review are taken into the implementation without a new plan | They add tests and fix the list keys; the approach does not change | `03-plan-reviewer.md` |
+| The implementer runs the layout check; its stub and scripts stay outside the repository | It needs the finished change and may lead to corrections of it | `02-planner.md` |
 
 ## Follow-up candidates
 _None._
 
 ## Next step
-Plan review of `02-planner.md` in `03-plan-reviewer.md`.
+Implementation in `04-implementer.md`, then the review.
