@@ -27,6 +27,7 @@ No open pull request or branch claims either issue.
 
 ## Follow-up candidates
 - 7.2: volume 0 and `REPEATING` (`01-planner.md`); part of this run (maintainer answer 4).
+- The problem bar (`.action-bar`) on `/volumes/{id}`, probably also on `/series/{id}`, touches the last buttons of the page without a gap when scrolled to the end; existed before this run (`04-implementer.md`). Undecided.
 
 ## Next step
-Plan approved (`02-planner.md`, `03-plan-reviewer.md`). The implementer writes `04-implementer.md`.
+Implementation done (`04-implementer.md`). The reviewer writes `05-reviewer.md`.
