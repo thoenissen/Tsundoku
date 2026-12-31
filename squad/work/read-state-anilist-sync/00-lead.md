@@ -16,8 +16,17 @@ No open pull request or branch claims either issue.
 |---|---|---|
 | The implementer performs the Chromium layout check, the reviewer repeats it independently | The maintainer asks for it; the lead performs no role | lead |
 
+| The change feed carrying users (ID, display name, avatar) is asked as a question | It replaces a statement of the concept, section 9; a deviation from the concept is the maintainer's | `01-planner.md` |
+| The two gaps of 7.2 (volume 0, `REPEATING`) are asked now instead of as follow-ups | They are domain rules that this run implements for the first time and shows to users | `01-planner.md` |
+
 ## Follow-up candidates
-_None yet._
+- 7.2: volume 0 and `REPEATING` (`01-planner.md`); asked now as question 4.
 
 ## Next step
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to four questions:
+1. Whose read state may a user override: only their own (recommended), or everybody's.
+2. Marker for "currently reading" on a tile: book icon with the user's avatar (recommended), or one icon without a user.
+3. Users (ID, display name, avatar only) in the change feed (recommended), against section 9 of the concept.
+4. 7.2: volume 0 is read only from progress 1, and `REPEATING` counts as read like `COMPLETED` (recommended), or 7.2 as written.
+
+Then the planner writes a new plan with the answers, followed by the plan reviewer.
