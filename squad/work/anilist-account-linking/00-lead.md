@@ -39,8 +39,8 @@ Verdict: running
 
 - #74 (clean up unused cover images) counts only series and volumes as users of an image; stored avatars would be a further use. Source: `01-planner.md`. Open.
 
-- `/settings` overflows on phones when the version text contains the 40-character commit hash (builds from a Git checkout). Existed before this change. Source: `06-implementer.md`. Open.
+- `/settings` overflows on phones when the version text contains the commit hash. Source: `06-implementer.md`. Dropped: the merged `main` (#109) already fixes it, confirmed in `07-reviewer.md`.
 
 ## Next step
 
-A fresh reviewer writes `07-reviewer.md`.
+The review passed. Waiting for the maintainer's decision on #74, then publish.
