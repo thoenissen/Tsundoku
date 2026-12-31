@@ -239,9 +239,9 @@ public sealed class OrderCommandHandler
             return SyncCommandOutcome.Unavailable(volume);
         }
 
-        return volume.Status == VolumeStatus.Received
-                   ? SyncCommandOutcome.Rejected(SyncCommandError.VolumeReceived)
-                   : null;
+        return OrderItemRules.CanBeOrdered(volume.Status)
+                   ? null
+                   : SyncCommandOutcome.Rejected(SyncCommandError.VolumeReceived);
     }
 
     #endregion // Methods

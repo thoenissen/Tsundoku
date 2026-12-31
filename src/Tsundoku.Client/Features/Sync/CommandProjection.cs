@@ -555,7 +555,7 @@ public static class CommandProjection
     private static bool CanBeOrdered(CollectionState state, Guid volumeId)
     {
         return IsAvailable(state.Volumes, volumeId)
-               && state.Volumes[volumeId].Status != VolumeStatus.Received;
+               && OrderItemRules.CanBeOrdered(state.Volumes[volumeId].Status);
     }
 
     /// <summary>

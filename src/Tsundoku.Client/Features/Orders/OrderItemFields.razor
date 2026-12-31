@@ -1,0 +1,12 @@
+<div class="form__field">
+    <label for="@(IdPrefix)-price">@L["OrderItemFields.Price"]</label>
+    <input id="@(IdPrefix)-price" type="text" inputmode="decimal" autocomplete="off" @bind="Input.Price" @bind:after="OnChanged.InvokeAsync" />
+    @if (ShowErrors && Input.IsPriceValid == false)
+    {
+        <p class="form__error" role="alert">@L["VolumeFields.ListPriceInvalid"]</p>
+    }
+</div>
+<div class="form__field">
+    <label for="@(IdPrefix)-expected-delivery-date">@L["OrderItemFields.ExpectedDeliveryDate"]</label>
+    <input id="@(IdPrefix)-expected-delivery-date" type="date" max="9999-12-31" @bind="Input.ExpectedDeliveryDate" @bind:after="OnChanged.InvokeAsync" />
+</div>

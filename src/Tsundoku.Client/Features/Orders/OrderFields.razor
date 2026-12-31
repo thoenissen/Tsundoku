@@ -1,0 +1,52 @@
+@using Tsundoku.Shared.Features.Orders
+
+<div class="form__field">
+    <label for="order-form-shop">@L["OrderFields.Shop"]</label>
+    @* Some browsers may not show the suggestions if the automatic completion is switched off. *@
+    <input id="order-form-shop"
+           type="text"
+           autocomplete="@(Shops == null ? "off" : null)"
+           list="@(Shops == null ? null : "order-form-shops")"
+           required
+           maxlength="@OrderLimits.ShopLength"
+           @bind="Input.Shop"
+           @bind:after="OnChanged.InvokeAsync" />
+    @if (Shops != null)
+    {
+        <datalist id="order-form-shops">
+            @foreach (var shop in Shops)
+            {
+                <option @key="shop" value="@shop"></option>
+            }
+        </datalist>
+    }
+    @if (ShowErrors && Input.IsShopValid == false)
+    {
+        <p class="form__error" role="alert">@L["OrderFields.ShopInvalid", OrderLimits.ShopLength]</p>
+    }
+</div>
+<div class="form__field">
+    <label for="order-form-order-date">@L["OrderFields.OrderDate"]</label>
+    <input id="order-form-order-date" type="date" required max="9999-12-31" @bind="Input.OrderDate" @bind:after="OnChanged.InvokeAsync" />
+    @if (ShowErrors && Input.IsOrderDateValid == false)
+    {
+        <p class="form__error" role="alert">@L["OrderFields.OrderDateInvalid"]</p>
+    }
+</div>
+<div class="form__field">
+    <label for="order-form-url">@L["OrderFields.Url"]</label>
+    @* A field of the type "url" would report an address without scheme in the language of the browser, and a maximum length would silently cut off a pasted address. *@
+    <input id="order-form-url" type="text" inputmode="url" autocomplete="off" @bind="Input.Url" @bind:after="OnChanged.InvokeAsync" />
+    @if (ShowErrors && Input.IsUrlValid == false)
+    {
+        <p class="form__error" role="alert">@L["OrderFields.UrlInvalid"]</p>
+    }
+</div>
+<div class="form__field">
+    <label for="order-form-order-number">@L["OrderFields.OrderNumber"]</label>
+    <input id="order-form-order-number" type="text" autocomplete="off" maxlength="@OrderLimits.OrderNumberLength" @bind="Input.OrderNumber" @bind:after="OnChanged.InvokeAsync" />
+    @if (ShowErrors && Input.IsOrderNumberValid == false)
+    {
+        <p class="form__error" role="alert">@L["OrderFields.OrderNumberInvalid", OrderLimits.OrderNumberLength]</p>
+    }
+</div>
