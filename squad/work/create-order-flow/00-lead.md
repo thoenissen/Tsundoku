@@ -8,7 +8,15 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet to a question. Instruction given with the start of the run: in addition to the tests, check the layout of the changed pages in Chromium against a stubbed API, in phone and desktop width, in German and English. The merge is the maintainer's.
+The maintainer accepted every recommendation:
+
+1. Expected delivery date: the release date only if it is after today, otherwise blank (departs from the issue's text).
+2. "Order selected" leaves received volumes out and the form says how many; volumes already ordered are taken over with their status shown.
+3. `/orders` gets a "New order" button at the top, like "Add series" in the collection.
+4. The picker shows one block per matching edition with the volume tiles of the series page; a tap adds or removes a volume.
+5. A volume received or deleted while the form is open stays listed, marked, and blocks the order until it is removed. The picker shows at most 10 editions per search, with a hint to refine it.
+
+Instruction given with the start of the run: in addition to the tests, check the layout of the changed pages in Chromium against a stubbed API, in phone and desktop width, in German and English. The merge is the maintainer's.
 
 ## Decisions
 
@@ -22,4 +30,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answers to the four open questions in `01-planner.md` and to the two behaviors the planner wants confirmed: a volume received or deleted while the form is open stays listed, marked, and blocks the order until removed; the picker shows at most 10 editions per search with a hint to refine it. Then: the planner folds the answers into `02-planner.md`, followed by the plan reviewer.
+The planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
