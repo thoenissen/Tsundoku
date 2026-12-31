@@ -30,6 +30,10 @@ The server processes every request in this order (`src/Tsundoku.Server/Program.c
 
 Apart from the connection string, all settings are stored in the `system_settings` table and exposed through a configuration provider with the lowest priority (see [concept: Configuration](concept.md#5-configuration-and-first-run-setup)). Writing a setting reloads the configuration, so typed options (`OidcOptions`, `GeneralOptions`, ...) change without a restart. A change of the authority, client ID, client secret or `RequireHttpsMetadata` clears the cached options of the OpenID Connect handler; reloads that leave them unchanged keep the handler and its cached discovery document. The handler reaches Keycloak through an `IHttpClientFactory` client, so rebuilding its options does not create new connection pools.
 
+The system settings page reads and saves its values through `GET` and `PUT /api/settings/system`. They are neither synchronized entities nor commands, so the page uses `SystemSettingsClient` instead of the store. On the server, `SystemSettingsEditor` reads the values in effect from the typed options and reports secrets only as existing or missing. `SystemSettingsChangeBuilder` validates the edited values and turns them into changes for `SystemSettingsService`, and `SystemSettingOverrides` finds the settings fixed by another configuration source.
+
+The store takes the time zone only from the change feed. After saving, `SystemSettingsClient` therefore pulls if the returned time zone differs from the one in the store, so that the change applies at once in this app.
+
 ## Sign-in
 
 1. The client loads the signed-in user from `GET /api/account/me`. A `401` sends the browser to `/account/login`, a `503` with `X-Setup-Required` opens the setup wizard.
@@ -106,7 +110,7 @@ Orders and the status of their volumes depend on each other (see [7.1 of the con
 
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting returned to clients. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
 
 `CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 
