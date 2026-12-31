@@ -17,4 +17,4 @@ Verdict: running
 None yet.
 
 ## Next step
-Planner folds the answer into `02-planner.md`; then the plan reviewer.
+Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
