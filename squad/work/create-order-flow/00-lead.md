@@ -24,6 +24,8 @@ Instruction given with the start of the run: in addition to the tests, check the
 |---|---|---|
 | The implementer performs the Chromium layout check and lists the result in its handover; the reviewer repeats it on the reviewed commit. Scripts and screenshots stay outside the repository. | The lead performs no role, and the check produces nothing the product needs | Maintainer instruction |
 | The first plan revision addresses the blocking finding and all five notes of `03-plan-reviewer.md`. | Each note names a gap a user could hit or an unstated cost, and all lie within the run's scope | `03-plan-reviewer.md` |
+| `origin/main` (`667b6e0`, dashboard) is merged by the implementer after the first review passed; the merge conflicts in four files outside `squad/work/`. The result gets a fresh review. | The lead resolves no conflicts outside `squad/work/`, and the reviewed state is no longer the one to publish | `squad/lead.md`, section 5 |
+| Notes #8 and #9 of `09-reviewer.md` are repaired together with the merge; note #10 is not. | The missing tests are cheap now that another review runs anyway. The sticky bar behaves the same on the existing pages; the pull request mentions it | `09-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -31,4 +33,4 @@ None yet.
 
 ## Next step
 
-The implementation is done (`08-implementer.md`). A fresh reviewer writes `09-reviewer.md`.
+The implementer merges `origin/main`, adds the tests of notes #8 and #9, and writes `10-implementer.md`. Then a fresh reviewer writes `11-reviewer.md`.
