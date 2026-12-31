@@ -10,6 +10,11 @@ No open pull request or branch claims either issue.
 
 ## Maintainer answers
 - Standing instruction for this run: the layout of the changed pages is additionally checked in Chromium against a stubbed API, at phone and desktop width, in German and English. Scripts and screenshots of this check stay out of the repository.
+- 1. Whose read state may a user override? Only their own; the server rejects a command for somebody else.
+- 2. Marker for "currently reading" on a tile? A book icon together with the user's avatar, set apart from the avatars of the readers.
+- 3. Users in the change feed? Yes, with ID, display name and avatar only; the concept changes in the same pull request.
+- 4. Rules of 7.2? Both change, in the concept as well: volume 0 is read only from progress 1; `REPEATING` counts as completely read, like `COMPLETED`. It was explained that a user who reads a series again then gets no "currently reading" marker.
+- Announced without objection: a letter replaces a missing avatar; the volume page lists every user, those without AniList as unread until they set an override.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -20,13 +25,7 @@ No open pull request or branch claims either issue.
 | The two gaps of 7.2 (volume 0, `REPEATING`) are asked now instead of as follow-ups | They are domain rules that this run implements for the first time and shows to users | `01-planner.md` |
 
 ## Follow-up candidates
-- 7.2: volume 0 and `REPEATING` (`01-planner.md`); asked now as question 4.
+- 7.2: volume 0 and `REPEATING` (`01-planner.md`); part of this run (maintainer answer 4).
 
 ## Next step
-Waiting for the maintainer's answers to four questions:
-1. Whose read state may a user override: only their own (recommended), or everybody's.
-2. Marker for "currently reading" on a tile: book icon with the user's avatar (recommended), or one icon without a user.
-3. Users (ID, display name, avatar only) in the change feed (recommended), against section 9 of the concept.
-4. 7.2: volume 0 is read only from progress 1, and `REPEATING` counts as read like `COMPLETED` (recommended), or 7.2 as written.
-
-Then the planner writes a new plan with the answers, followed by the plan reviewer.
+Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
