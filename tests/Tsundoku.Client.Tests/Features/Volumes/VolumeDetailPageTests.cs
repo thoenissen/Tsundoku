@@ -956,6 +956,59 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The confirmation mentions the order items that are deleted with the volume, in every state
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionMentionsOrderItems()
+    {
+        var first = SyncTestData.CreateOrder();
+        var second = SyncTestData.CreateOrder();
+
+        _collection.Store(first,
+                          second,
+                          SyncTestData.CreateOrderItem(first.Id, _volume.Id),
+                          SyncTestData.CreateOrderItem(first.Id, _other.Id),
+                          SyncTestData.CreateOrderItem(second.Id, _volume.Id) with
+                                                                              {
+                                                                                  IsCancelled = true
+                                                                              });
+
+        var cut = await RenderPageAsync();
+        var title = cut.Find("h1").TextContent;
+
+        ClickButton(cut, "Delete volume");
+
+        Assert.Equal([$"Delete \"{title}\"? This cannot be undone.", "This also deletes order items (2). The orders stay, but without these items and their prices."],
+                     cut.FindComponent<DeleteVolumeConfirmation>().FindAll("p").Select(element => element.TextContent));
+    }
+
+    /// <summary>
+    /// The confirmation does not mention order items if the volume has none, even if another volume has one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionDoesNotMentionOrderItemsOfOtherVolume()
+    {
+        var order = SyncTestData.CreateOrder();
+
+        _collection.Store(order,
+                          SyncTestData.CreateOrderItem(order.Id, _other.Id),
+                          SyncTestData.CreateOrderItem(order.Id, _volume.Id) with
+                                                                             {
+                                                                                 IsDeleted = true
+                                                                             });
+
+        var cut = await RenderPageAsync();
+        var title = cut.Find("h1").TextContent;
+
+        ClickButton(cut, "Delete volume");
+
+        Assert.Equal([$"Delete \"{title}\"? This cannot be undone."],
+                     cut.FindComponent<DeleteVolumeConfirmation>().FindAll("p").Select(element => element.TextContent));
+    }
+
+    /// <summary>
     /// The volume is hidden before the server has confirmed its deletion, which must not be reported as a missing volume
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

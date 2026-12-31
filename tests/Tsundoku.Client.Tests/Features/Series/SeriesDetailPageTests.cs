@@ -1010,6 +1010,59 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The confirmation mentions the order items that are deleted with the volumes of the edition
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionOfEditionMentionsOrderItems()
+    {
+        var order = SyncTestData.CreateOrder();
+
+        _collection.Store(_series, _first, _second, order);
+
+        var volumes = AddVolumes(_first, 1, 2);
+        var otherVolume = Assert.Single(AddVolumes(_second, 1));
+
+        _collection.Store(SyncTestData.CreateOrderItem(order.Id, volumes[0].Id),
+                          SyncTestData.CreateOrderItem(order.Id, volumes[1].Id) with
+                                                                                {
+                                                                                    DeliveredAt = DateTimeOffset.UnixEpoch
+                                                                                },
+                          SyncTestData.CreateOrderItem(order.Id, otherVolume.Id));
+
+        var cut = await RenderPageAsync();
+
+        FindButton(FindSection(cut, _first), "Delete edition").Click();
+
+        Assert.Equal(["Delete the edition \"First\" with all its volumes (2)? This cannot be undone.", "This also deletes order items (2). The orders stay, but without these items and their prices."],
+                     cut.FindComponent<DeleteEditionConfirmation>().FindAll("p").Select(element => element.TextContent));
+    }
+
+    /// <summary>
+    /// The confirmation does not mention order items if only a volume of another edition has one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionOfEditionDoesNotMentionOrderItemsOfOtherEdition()
+    {
+        var order = SyncTestData.CreateOrder();
+
+        _collection.Store(_series, _first, _second, order);
+        AddVolumes(_first, 1, 2);
+
+        var otherVolume = Assert.Single(AddVolumes(_second, 1));
+
+        _collection.Store(SyncTestData.CreateOrderItem(order.Id, otherVolume.Id));
+
+        var cut = await RenderPageAsync();
+
+        FindButton(FindSection(cut, _first), "Delete edition").Click();
+
+        Assert.Equal(["Delete the edition \"First\" with all its volumes (2)? This cannot be undone."],
+                     cut.FindComponent<DeleteEditionConfirmation>().FindAll("p").Select(element => element.TextContent));
+    }
+
+    /// <summary>
     /// The button that confirms the deletion can appear under the finger that opened the confirmation, so a double tap must not delete
     /// the edition
     /// </summary>
@@ -1618,6 +1671,60 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         Assert.Equal((_series.Id, 5L), (command.EntityId, command.BaseVersion));
         AssertCollectionOpened();
+    }
+
+    /// <summary>
+    /// The confirmation mentions the order items that are deleted with the volumes of all editions
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionOfSeriesMentionsOrderItems()
+    {
+        var order = SyncTestData.CreateOrder();
+        var otherEdition = CreateEdition(AddOtherSeries(), "Ordered", 2);
+
+        _collection.Store(_series, _first, _second, otherEdition, order);
+
+        var volumes = AddVolumes(_first, 1, 2);
+        var secondVolume = Assert.Single(AddVolumes(_second, 1));
+        var otherVolume = Assert.Single(AddVolumes(otherEdition, 1));
+
+        _collection.Store(SyncTestData.CreateOrderItem(order.Id, volumes[1].Id),
+                          SyncTestData.CreateOrderItem(order.Id, secondVolume.Id),
+                          SyncTestData.CreateOrderItem(order.Id, otherVolume.Id));
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+
+        Assert.Equal(["Delete \"Series\" with all its editions (2) and volumes (3)? This cannot be undone.", "This also deletes order items (2). The orders stay, but without these items and their prices."],
+                     cut.FindComponent<DeleteSeriesConfirmation>().FindAll("p").Select(element => element.TextContent));
+    }
+
+    /// <summary>
+    /// The confirmation does not mention order items if only a volume of another series has one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionOfSeriesDoesNotMentionOrderItemsOfOtherSeries()
+    {
+        var order = SyncTestData.CreateOrder();
+        var otherEdition = CreateEdition(AddOtherSeries(), "Ordered", 2);
+
+        _collection.Store(_series, _first, _second, otherEdition, order);
+        AddVolumes(_first, 1, 2);
+        AddVolumes(_second, 1);
+
+        var otherVolume = Assert.Single(AddVolumes(otherEdition, 1));
+
+        _collection.Store(SyncTestData.CreateOrderItem(order.Id, otherVolume.Id));
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Delete series");
+
+        Assert.Equal(["Delete \"Series\" with all its editions (2) and volumes (3)? This cannot be undone."],
+                     cut.FindComponent<DeleteSeriesConfirmation>().FindAll("p").Select(element => element.TextContent));
     }
 
     /// <summary>

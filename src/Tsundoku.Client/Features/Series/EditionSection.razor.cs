@@ -37,6 +37,12 @@ public partial class EditionSection
     public SeriesDetailEditor Editor { get; set; }
 
     /// <summary>
+    /// Number of order items deleted with the edition, which is only set while the deletion is being confirmed
+    /// </summary>
+    [Parameter]
+    public int OrderItemCount { get; set; }
+
+    /// <summary>
     /// Whether the actions are offered, which is not the case while a form of the page is open
     /// </summary>
     [Parameter]
