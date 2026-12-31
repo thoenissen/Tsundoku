@@ -19,6 +19,7 @@ Verdict: running
 
 | Decision | Reason | Source |
 |---|---|---|
+| The blocking finding and notes 2 to 5 of the plan review go into revision 1 of the plan | The finding contradicts maintainer answer 1; the notes are cheap to settle in the same revision | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -26,4 +27,4 @@ _None yet._
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+A fresh planner writes revision 1 as `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
