@@ -32,8 +32,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- #74 (clean up unused cover images) counts only series and volumes as users of an image; stored avatars would be a further use. Source: `01-planner.md`. Open.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to: sharing one AniList account between users, confirmation before unlinking, and the additions to concept section 11 (callback without `X-CSRF` and without sign-in). Then the planner folds them into `02-planner.md`.
