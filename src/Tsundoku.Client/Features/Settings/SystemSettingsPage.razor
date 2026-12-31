@@ -96,7 +96,7 @@
                 @switch (_saveResult?.Status)
                 {
                     case SystemSettingsResultStatus.Succeeded:
-                        <p id="system-settings-saved" role="status">@L["SystemSettings.Saved"]</p>
+                        <p id="system-settings-saved" class="form__success" role="status">@L["SystemSettings.Saved"]</p>
                         break;
 
                     case SystemSettingsResultStatus.Rejected:

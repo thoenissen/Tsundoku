@@ -227,7 +227,7 @@ The uniqueness of `Isbn` and `AniListMediaId` ignores tombstones, so a deleted s
 
 An order is created together with its items and has at least one of them. The address of an order is shown as a link, so other schemes than `http` and `https` are rejected. Deleting a volume, alone or with its edition or series, tombstones its order items in every state. The order itself stays, even without items. Deleting an order tombstones its items in every state as well. The volumes stay, and their status follows [7.1](#71-volume-status).
 
-`SystemSetting` is never synchronized to clients; only the value of the time zone is returned with the change feed (see [9](#9-offline-support)). The system settings page reads the non-secret values through its own endpoint (see [5.1](#51-principle)). It does not derive from the common base entity, and `Key` is its primary key.
+`SystemSetting` is never synchronized to clients; only the value of the time zone is returned with the change feed (see [9](#9-offline-support)). It does not derive from the common base entity, and `Key` is its primary key. The system settings page reads the non-secret values through its own endpoint (see [5.1](#51-principle)).
 
 Cover images are stored in the database: they are included in backups, available offline, and no hotlinking to third parties is needed. Allowed are JPEG, PNG and WebP images of up to 5 MB; the type is taken from the signature of the file, not from the declared media type. SVG is excluded because it can contain scripts.
 
