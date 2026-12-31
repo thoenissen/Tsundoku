@@ -21,11 +21,12 @@ Verdict: running
 |---|---|---|
 | The blocking finding and notes 2 to 5 of the plan review go into revision 1 of the plan | The finding contradicts maintainer answer 1; the notes are cheap to settle in the same revision | `03-plan-reviewer.md` |
 | Note 6 of the second plan review goes to the implementer without another plan revision | It only adds a clause to the concept text | `05-plan-reviewer.md` |
+| The three small deviations of the implementation are accepted | They are internal and follow from the plan's intent | `06-implementer.md` |
 
 ## Follow-up candidates
 
-_None yet._
+- Disabled text inputs look like editable ones: `app.css` sets their colors and has no `:disabled` rule (`06-implementer.md`). Undecided.
 
 ## Next step
 
-The plan `04-planner.md` is approved. The implementer writes `06-implementer.md`; then the reviewer writes `07-reviewer.md`.
+The implementation is done. A fresh reviewer writes `07-reviewer.md`; then the follow-up candidates go to the maintainer.
