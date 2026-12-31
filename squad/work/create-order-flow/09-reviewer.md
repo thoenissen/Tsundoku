@@ -33,7 +33,7 @@ _N/A._
 - `dotnet build -c Release --no-incremental`: 0 warnings, 0 errors.
 - `dotnet test -c Release --no-build --filter "Category!=Integration"`: server 235 passed, client 785 passed, none failed or skipped.
 - Not run: the integration tests, because Docker is not available. They cover the changed `OrderCommandHandler.CheckVolume`, which I only read: its behavior is the same.
-- Effectiveness of the tests: 19 single changes to the production code in a clone outside the repository, client tests only. 16 were detected, among them `novalidate`, `OnChanged`, the order of the item IDs, the replaced history entry, the opened order after a lost answer, the filter of the picker, the defaults, and the lock after an invalid submission. The other 3 are findings 8 (two changes) and 9.
+- Effectiveness of the tests: 18 single changes to the production code in a clone outside the repository, client tests only. 15 were detected, among them `novalidate`, `OnChanged`, the order of the item IDs, the replaced history entry, the opened order after a lost answer, the filter of the picker, the defaults, and the lock after an invalid submission. The other 3 are findings 8 (two changes) and 9.
 
 ### Layout in Chromium
 Client published from the head SHA, 360 x 740 (touch) and 1280 x 800, each in `en` and `de`. Everything is in `/tmp/claude-0/s/038318435345/scratchpad/reviewer/`, outside the repository (`stub.js`, `check.js`, `shots/`).
@@ -45,7 +45,7 @@ The implementer's scripts:
 
 Result of my run: 116 checks passed, 16 reported the same thing, the label "Sonderband Jubiläumsausgabe" shortened to two lines in a volume tile. This is the existing `line-clamp` of the tile, which this change does not touch, so it is no finding. No error in the console.
 
-I looked at screenshots of `/orders`, `/orders/new`, `/series/{id}` with the selection bar, and `/orders/{id}` with both edit forms in all four combinations. For `/orders/new` this includes: empty, untouched form submitted, more than 10 matches, no match, results with items, all errors, prefilled, rejected with an unavailable volume, unconfirmed, load failed. I found no layout defect apart from the note 10. Of the desktop width, I did not open some additional screenshots of states already seen: the viewport ones with all errors and with the rejected order, the full page with the selection, and the lower ends of the edit form, the prefilled and the unconfirmed page.
+I looked at screenshots of `/orders`, `/orders/new`, `/series/{id}` with the selection bar, and `/orders/{id}` with both edit forms in all four combinations. For `/orders/new` this includes: empty, untouched form submitted, more than 10 matches, no match, results with items, all errors, prefilled, rejected with an unavailable volume, unconfirmed, load failed. I found no layout defect apart from note 10. Of the desktop width, I did not open some additional screenshots of states already seen: the viewport ones with all errors and with the rejected order, the full page with the selection, and the lower ends of the edit form, the prefilled and the unconfirmed page.
 
 Behavior confirmed in all four combinations:
 - The untouched form shows the errors of the page and sends nothing.
