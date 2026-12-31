@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Components;
@@ -93,24 +91,9 @@ public partial class OrderItemEntry
     /// <summary>
     /// Title of the series and the volume, or a placeholder if the volume does not exist
     /// </summary>
-    private string Title
-    {
-        get
-        {
-            if (Volume is not { } volume)
-            {
-                return ValueText.MissingValue;
-            }
-
-            var volumeTitle = string.IsNullOrWhiteSpace(volume.Label)
-                                  ? L["VolumeDetail.Title", VolumeText.FormatNumber(volume.Number, CultureInfo.CurrentCulture)].Value
-                                  : volume.Label;
-
-            return Series is { } series
-                       ? $"{series.TitleRomaji} – {volumeTitle}"
-                       : volumeTitle;
-        }
-    }
+    private string Title => Volume is { } volume
+                                ? VolumeText.GetTitle(volume, Series, L)
+                                : ValueText.MissingValue;
 
     #endregion // Properties
 
