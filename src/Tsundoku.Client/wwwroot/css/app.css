@@ -710,6 +710,11 @@ code {
     }
 }
 
+/* The version can contain a commit hash, which is wider than the screen of a phone */
+.app-version {
+    overflow-wrap: anywhere;
+}
+
 /* Loading */
 .app-loading {
     display: flex;
