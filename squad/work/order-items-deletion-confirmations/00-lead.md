@@ -17,4 +17,4 @@ Verdict: running
 - At 360 px in German the bottom navigation cuts off "Bestellungen" and "Einstellungen" (`04-implementer.md`). Undecided.
 
 ## Next step
-Implementation done. Reviewer writes `05-reviewer.md`; then the follow-up question to the maintainer.
+Review passed at `0cb5053`. Waiting for the maintainer to decide the follow-up candidate; then publish (section 7 of the playbook).
