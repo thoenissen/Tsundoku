@@ -23,6 +23,7 @@ Instruction given with the start of the run: in addition to the tests, check the
 | Decision | Reason | Source |
 |---|---|---|
 | The implementer performs the Chromium layout check and lists the result in its handover; the reviewer repeats it on the reviewed commit. Scripts and screenshots stay outside the repository. | The lead performs no role, and the check produces nothing the product needs | Maintainer instruction |
+| The first plan revision addresses the blocking finding and all five notes of `03-plan-reviewer.md`. | Each note names a gap a user could hit or an unstated cost, and all lie within the run's scope | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -30,4 +31,4 @@ None yet.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+Plan revision 1 of 2: a fresh planner writes `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
