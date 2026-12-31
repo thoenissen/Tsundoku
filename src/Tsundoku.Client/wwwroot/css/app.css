@@ -817,9 +817,10 @@ code {
     background: var(--color-surface);
 }
 
+/* The entries share only the space their labels leave; equal widths would cut off long labels on phones */
 .app-nav__item {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto;
     flex-direction: column;
     align-items: center;
     justify-content: center;
