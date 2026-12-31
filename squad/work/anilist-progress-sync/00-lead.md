@@ -9,6 +9,8 @@ Verdict: running
 ## Maintainer answers
 
 - With the start of the run: when pages change, additionally check their layout in Chromium against a stubbed API, at phone and desktop width, in German and English. Questions to the maintainer are asked in German in the session.
+- Q1 (progress on unlinking or linking another account): option A, delete it; the unlink confirmation says so. An expired link keeps the progress.
+- Q2 (manual sync): option A, endpoint only. The button is a follow-up candidate.
 
 ## Decisions
 
@@ -17,8 +19,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Button for the manual sync on `/settings` (`01-planner.md`), unless question Q2 brings it into this run. Undecided.
+- Button for the manual sync on `/settings` (`01-planner.md`). Undecided.
 
 ## Next step
 
-Waiting for the maintainer's answers to Q1 and Q2 of `01-planner.md` (asked in the session). Then the planner folds them into `02-planner.md`, and the plan reviewer runs.
+The planner folds the answers into `02-planner.md`; then the plan reviewer runs (`03-plan-reviewer.md`).
