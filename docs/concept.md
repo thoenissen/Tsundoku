@@ -147,6 +147,12 @@ Everything else is configured inside the app and stored in the database.
 
 Standard ASP.NET Core configuration (environment variables, `appsettings.json`) can still override any value, but is never required.
 
+The system settings page is available to every signed-in user and uses its own endpoint, `GET` and `PUT /api/settings/system`:
+
+- The page sends only the values the user edited, and the server stores only the ones that differ from the current value. A page that has been open for a while therefore does not undo a change made on another device. There is one exception: a new AniList client secret is sent together with the displayed client ID even if the ID was not edited, because AniList issues both as a pair. It replaces a client ID stored in the meantime.
+- A setting overridden by the server configuration is shown but locked, and the page says so. Values sent for it are ignored.
+- The time zone is selected from the IANA time zones known to the server; other values are rejected.
+
 Settings are stored in the `SystemSetting` table under their configuration key (for example `Oidc:ClientSecret`) and exposed through a configuration provider. The provider has the lowest priority, so every other configuration source overrides stored values. The settings are loaded on startup after the migrations have run. If the database is not reachable yet (for example because its container is still starting), the migration and the loading of the settings are retried with exponential backoff for up to 60 seconds; every attempt is logged without the connection string. Every change written through the settings service reloads them, even if the request is cancelled after the change has been stored, so the loaded configuration never falls behind the database. Change listeners are notified after the settings service has released its lock, and an older state never replaces a newer one. The typed options `OidcOptions`, `GeneralOptions`, `AniListOptions` and `MetadataOptions` are bound to the configuration, so `IOptionsMonitor` sees changes without a restart.
 
 Configuration keys are case-insensitive. The settings service stores known keys in their canonical casing (for example `Oidc:ClientSecret`), treats keys that only differ in casing as the same setting, and a unique index on `lower(key)` prevents duplicates in the database.
@@ -166,6 +172,8 @@ The public base URL is the canonical address of the app: the redirect URI (`<pub
 ### 5.3 Secrets
 
 Secrets stored in the database (OIDC client secret, AniList client secret, Google Books API key, AniList user tokens, VAPID private key) are encrypted with ASP.NET Core Data Protection. The system settings service keeps a fixed list of secret keys (OIDC client secret, AniList client secret, Google Books API key) and always encrypts their values, regardless of what the caller requests; other settings can additionally be flagged as secret. A secret that can no longer be decrypted is skipped with a warning that only names its key. The application database must be treated as sensitive, and so must its backups.
+
+Secrets are write-only: the system settings page only learns whether the AniList client secret and the Google Books API key exist. An empty field keeps the stored value, and a new value replaces it. Clearing the AniList client ID removes the client ID and the client secret together, and a checkbox removes the Google Books API key. Everything takes effect on saving.
 
 ## 6. Data Model
 
@@ -219,7 +227,7 @@ The uniqueness of `Isbn` and `AniListMediaId` ignores tombstones, so a deleted s
 
 An order is created together with its items and has at least one of them. The address of an order is shown as a link, so other schemes than `http` and `https` are rejected. Deleting a volume, alone or with its edition or series, tombstones its order items in every state. The order itself stays, even without items. Deleting an order tombstones its items in every state as well. The volumes stay, and their status follows [7.1](#71-volume-status).
 
-`SystemSetting` is never synchronized to clients; only the value of the time zone is returned with the change feed (see [9](#9-offline-support)). It does not derive from the common base entity, and `Key` is its primary key.
+`SystemSetting` is never synchronized to clients; only the value of the time zone is returned with the change feed (see [9](#9-offline-support)). It does not derive from the common base entity, and `Key` is its primary key. The system settings page reads the non-secret values through its own endpoint (see [5.1](#51-principle)).
 
 Cover images are stored in the database: they are included in backups, available offline, and no hotlinking to third parties is needed. Allowed are JPEG, PNG and WebP images of up to 5 MB; the type is taken from the signature of the file, not from the declared media type. SVG is excluded because it can contain scripts.
 
@@ -333,7 +341,7 @@ All schedules use the configured time zone.
 - **Client data access:** pages **always read from the local store** and **always write through the outbox**. The client data layer is designed this way from milestone M1 on, so M5 extends it instead of retrofitting offline support.
 - **Persistence:** request `navigator.storage.persist()`; recommend installing the PWA, because browsers (especially Safari) may evict storage of non-installed sites.
 - **Expired session while online:** show a notice, redirect to the Keycloak login, then flush the outbox. The outbox is never lost.
-- **Online-only features:** AniList search, taking the cover of a series from AniList, metadata lookup, AniList linking, push setup. They are visibly disabled while offline.
+- **Online-only features:** AniList search, taking the cover of a series from AniList, metadata lookup, AniList linking, push setup, system settings. They are visibly disabled while offline.
 
 ## 10. User Interface
 
@@ -352,7 +360,7 @@ Mobile-first layout: bottom navigation on phones, side navigation on desktop. No
 | `/scan` | Toggle Receive / Check, list of unresolved scans |
 | `/suggestions` | Accept or dismiss new volume suggestions |
 | `/settings` | Language, AniList linking, push notifications, force sync, about |
-| `/settings/system` | AniList API client, Google Books API key, time zone |
+| `/settings/system` | AniList API client with the redirect URL to register, Google Books API key, time zone |
 | `/setup` | First-run setup wizard (setup mode only) |
 
 ## 11. Cross-Cutting Concerns

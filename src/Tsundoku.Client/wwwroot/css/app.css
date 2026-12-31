@@ -257,6 +257,10 @@ code {
     font-weight: 600;
 }
 
+.form__success {
+    margin: 0;
+}
+
 .form__checkbox {
     display: flex;
     align-items: center;

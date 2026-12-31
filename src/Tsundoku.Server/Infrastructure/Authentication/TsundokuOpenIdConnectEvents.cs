@@ -52,36 +52,12 @@ public sealed class TsundokuOpenIdConnectEvents : OpenIdConnectEvents
 
     #endregion // Constructor
 
-    #region Methods
-
-    /// <summary>
-    /// Gets the origin of the configured public base URL
-    /// </summary>
-    /// <param name="origin">Scheme, host and port of the public base URL</param>
-    /// <returns><see langword="true"/> if a valid public base URL is configured</returns>
-    private bool TryGetPublicOrigin(out string origin)
-    {
-        origin = string.Empty;
-
-        if (Uri.TryCreate(_generalOptions.CurrentValue.PublicBaseUrl, UriKind.Absolute, out var uri) == false
-            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-        {
-            return false;
-        }
-
-        origin = uri.GetLeftPart(UriPartial.Authority);
-
-        return true;
-    }
-
-    #endregion // Methods
-
     #region OpenIdConnectEvents
 
     /// <inheritdoc/>
     public override Task RedirectToIdentityProvider(RedirectContext context)
     {
-        if (TryGetPublicOrigin(out var origin))
+        if (_generalOptions.CurrentValue.TryGetPublicOrigin(out var origin))
         {
             // The handler stores this URI in the state and sends it again when redeeming the code.
             context.ProtocolMessage.RedirectUri = origin + context.Options.CallbackPath;
@@ -93,7 +69,7 @@ public sealed class TsundokuOpenIdConnectEvents : OpenIdConnectEvents
     /// <inheritdoc/>
     public override Task RedirectToIdentityProviderForSignOut(RedirectContext context)
     {
-        if (TryGetPublicOrigin(out var origin))
+        if (_generalOptions.CurrentValue.TryGetPublicOrigin(out var origin))
         {
             context.ProtocolMessage.PostLogoutRedirectUri = origin + context.Options.SignedOutCallbackPath;
         }

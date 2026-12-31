@@ -1,3 +1,127 @@
 @page "/settings/system"
+@using Tsundoku.Shared.Features.Settings
 
-<PlaceholderPage Title="@L["Pages.SystemSettings"]" />
+<PageTitle>@L["Common.PageTitle", L["Pages.SystemSettings"]]</PageTitle>
+
+<h1>@L["Pages.SystemSettings"]</h1>
+
+@if (Connectivity.IsOnline == false)
+{
+    <p class="callout" role="status">@L["Common.OnlineOnly"]</p>
+}
+
+<fieldset class="fieldset" disabled="@(CanInteract == false)">
+    @if (_settings != null)
+    {
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <section class="card">
+                <h2>@L["SystemSettings.AniList"]</h2>
+                <div class="form">
+                    <div class="callout">
+                        <p>@L["SystemSettings.AniListIntro"]</p>
+                        <dl class="callout__list">
+                            <dt>@L["SystemSettings.RedirectUrl"]</dt>
+                            <dd><code id="system-settings-redirect-url">@_settings.AniListRedirectUrl</code></dd>
+                        </dl>
+                    </div>
+                    <div class="form__field">
+                        <label for="system-settings-anilist-client-id">@L["SystemSettings.AniListClientId"]</label>
+                        <input id="system-settings-anilist-client-id" type="text" autocomplete="off" spellcheck="false" disabled="@IsOverridden(SystemSettingsField.AniListClientId)" @bind="_aniListClientId" />
+                        @if (IsOverridden(SystemSettingsField.AniListClientId))
+                        {
+                            <small class="form__hint">@L["SystemSettings.Overridden"]</small>
+                        }
+                        else if (CanRemoveAniListClient)
+                        {
+                            <small class="form__hint">@L["SystemSettings.AniListClientIdHint"]</small>
+                        }
+                    </div>
+                    <div class="form__field">
+                        <label for="system-settings-anilist-client-secret">@L["SystemSettings.AniListClientSecret"]</label>
+                        <input id="system-settings-anilist-client-secret" type="password" autocomplete="new-password" disabled="@IsOverridden(SystemSettingsField.AniListClientSecret)" @bind="_aniListClientSecret" />
+                        @if (IsOverridden(SystemSettingsField.AniListClientSecret))
+                        {
+                            <small class="form__hint">@L["SystemSettings.Overridden"]</small>
+                        }
+                        else if (_settings.HasAniListClientSecret)
+                        {
+                            <small class="form__hint">@L["SystemSettings.SecretStored"]</small>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>@L["SystemSettings.GoogleBooks"]</h2>
+                <div class="form">
+                    <div class="form__field">
+                        <label for="system-settings-google-books-api-key">@L["SystemSettings.GoogleBooksApiKey"]</label>
+                        <input id="system-settings-google-books-api-key" type="password" autocomplete="new-password" disabled="@IsOverridden(SystemSettingsField.GoogleBooksApiKey)" @bind="_googleBooksApiKey" />
+                        @if (IsOverridden(SystemSettingsField.GoogleBooksApiKey))
+                        {
+                            <small class="form__hint">@L["SystemSettings.Overridden"]</small>
+                        }
+                        else if (_settings.HasGoogleBooksApiKey)
+                        {
+                            <small class="form__hint">@L["SystemSettings.SecretStored"]</small>
+                        }
+                    </div>
+                    @if (_settings.HasGoogleBooksApiKey && IsOverridden(SystemSettingsField.GoogleBooksApiKey) == false)
+                    {
+                        <label class="form__checkbox">
+                            <input id="system-settings-remove-google-books-api-key" type="checkbox" @bind="_removeGoogleBooksApiKey" />
+                            @L["SystemSettings.RemoveGoogleBooksApiKey"]
+                        </label>
+                    }
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>@L["SystemSettings.TimeZone"]</h2>
+                <div class="form">
+                    <div class="form__field">
+                        <label for="system-settings-time-zone">@L["SystemSettings.TimeZone"]</label>
+                        <select id="system-settings-time-zone" disabled="@IsOverridden(SystemSettingsField.TimeZone)" @bind="_timeZone">
+                            @foreach (var timeZone in _settings.TimeZones)
+                            {
+                                <option value="@timeZone">@timeZone</option>
+                            }
+                        </select>
+                        <small class="form__hint">@(IsOverridden(SystemSettingsField.TimeZone) ? L["SystemSettings.Overridden"] : L["SystemSettings.TimeZoneHint"])</small>
+                    </div>
+                </div>
+            </section>
+
+            <div class="form">
+                @switch (_saveResult?.Status)
+                {
+                    case SystemSettingsResultStatus.Succeeded:
+                        <p id="system-settings-saved" class="form__success" role="status">@L["SystemSettings.Saved"]</p>
+                        break;
+
+                    case SystemSettingsResultStatus.Rejected:
+                        <p class="form__error" role="alert">@L[$"SystemSettings.Error.{_saveResult.Error}"]</p>
+                        break;
+
+                    case SystemSettingsResultStatus.Failed:
+                        <p class="form__error" role="alert">@L["SystemSettings.SaveFailed"]</p>
+                        break;
+                }
+                <div class="form__actions">
+                    <button type="submit" class="button button--primary">@L["Common.Save"]</button>
+                </div>
+            </div>
+        </form>
+    }
+    else if (IsLoading)
+    {
+        <LoadingIndicator />
+    }
+    else if (_hasLoadFailed)
+    {
+        <section class="notice-page">
+            <p role="alert">@L["SystemSettings.LoadFailed"]</p>
+            <button type="button" class="button button--primary" @onclick="LoadAsync">@L["Common.TryAgain"]</button>
+        </section>
+    }
+</fieldset>
