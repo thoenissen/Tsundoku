@@ -23,4 +23,4 @@ Verdict: running
 - At 320 px width, the German labels "Bestellungen" and "Einstellungen" in the bottom navigation are cut off with an ellipsis (`04-implementer.md`): open
 
 ## Next step
-Fresh review of repair round 1 in `07-reviewer.md`, then the follow-up candidate is put to the maintainer.
+The review passed. Waiting for the maintainer's decision on the follow-up candidate, then publish.
