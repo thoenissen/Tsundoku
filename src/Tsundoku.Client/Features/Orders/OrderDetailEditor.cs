@@ -16,6 +16,11 @@ public enum OrderDetailEditor
     EditOrder,
 
     /// <summary>
+    /// Confirmation of the deletion of the order
+    /// </summary>
+    DeleteOrder,
+
+    /// <summary>
     /// Form that changes the values of an item
     /// </summary>
     EditItem,

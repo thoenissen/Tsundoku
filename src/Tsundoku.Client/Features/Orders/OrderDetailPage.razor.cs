@@ -135,6 +135,38 @@ public partial class OrderDetailPage
         OpenEditor(OrderDetailEditor.None, null);
     }
 
+    /// <summary>
+    /// Opens the list of the orders if the order was deleted, also if the answer was lost but the collection already shows the deletion
+    /// </summary>
+    /// <param name="commands">Commands of the change</param>
+    /// <returns><see langword="true"/> if the list was opened, so there is nothing more to show</returns>
+    private bool LeaveAfterDeletion(IReadOnlyList<SyncCommand> commands)
+    {
+        if (Order != null
+            || commands.OfType<DeleteOrderCommand>().Any() == false)
+        {
+            return false;
+        }
+
+        Navigation.NavigateTo("orders");
+
+        return true;
+    }
+
+    /// <summary>
+    /// Closes the open form and shows the answer of the server
+    /// </summary>
+    /// <param name="results">Results of the commands</param>
+    private void ShowResults(IReadOnlyList<SyncCommandResult> results)
+    {
+        CloseEditor();
+
+        if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+        {
+            _problem = OrderDetailProblem.NotSaved;
+        }
+    }
+
     #endregion // Methods
 
     #region ComponentBase
@@ -176,17 +208,18 @@ public partial class OrderDetailPage
 
             case SubmissionOutcome.Unanswered:
                 {
-                    _problem = OrderDetailProblem.Unconfirmed;
+                    if (LeaveAfterDeletion(commands) == false)
+                    {
+                        _problem = OrderDetailProblem.Unconfirmed;
+                    }
                 }
                 break;
 
             case SubmissionOutcome.Answered:
                 {
-                    CloseEditor();
-
-                    if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
+                    if (LeaveAfterDeletion(commands) == false)
                     {
-                        _problem = OrderDetailProblem.NotSaved;
+                        ShowResults(results);
                     }
                 }
                 break;

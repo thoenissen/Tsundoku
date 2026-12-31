@@ -710,6 +710,12 @@
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>„{0}“ stornieren? Das kann nicht rückgängig gemacht werden. Ein bestellter Band kommt zurück auf die Wunschliste, außer er ist in einer anderen Bestellung noch offen.</value>
   </data>
+  <data name="OrderDetail.Delete" xml:space="preserve">
+    <value>Bestellung löschen</value>
+  </data>
+  <data name="OrderDetail.DeleteQuestion" xml:space="preserve">
+    <value>Bestellung bei „{0}“ vom {1} löschen? Das kann nicht rückgängig gemacht werden. Ein bestellter Band kommt zurück auf die Wunschliste, außer er ist in einer anderen Bestellung noch offen. Ein erhaltener Band bleibt erhalten.</value>
+  </data>
   <data name="CreateOrder.Create" xml:space="preserve">
     <value>Bestellung anlegen</value>
   </data>

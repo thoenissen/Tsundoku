@@ -710,6 +710,12 @@
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>Cancel "{0}"? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order.</value>
   </data>
+  <data name="OrderDetail.Delete" xml:space="preserve">
+    <value>Delete order</value>
+  </data>
+  <data name="OrderDetail.DeleteQuestion" xml:space="preserve">
+    <value>Delete the order from "{0}" of {1}? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order. A received volume stays received.</value>
+  </data>
   <data name="CreateOrder.Create" xml:space="preserve">
     <value>Create order</value>
   </data>

@@ -62,6 +62,20 @@ public static class OrderCommands
     }
 
     /// <summary>
+    /// Creates the command that deletes an order with its items
+    /// </summary>
+    /// <param name="order">Order in the version the user has seen</param>
+    /// <returns>The command</returns>
+    public static DeleteOrderCommand Delete(OrderDto order)
+    {
+        return new DeleteOrderCommand
+               {
+                   EntityId = order.Id,
+                   BaseVersion = order.Version
+               };
+    }
+
+    /// <summary>
     /// Creates the command that replaces the values of an order item
     /// </summary>
     /// <param name="item">Item in the version the user has seen</param>
