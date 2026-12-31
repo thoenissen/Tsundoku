@@ -22,4 +22,4 @@ None yet.
 
 ## Next step
 
-Planner.
+Waiting for the maintainer's answers to the four open questions in `01-planner.md` and to the two behaviors the planner wants confirmed: a volume received or deleted while the form is open stays listed, marked, and blocks the order until removed; the picker shows at most 10 editions per search with a hint to refine it. Then: the planner folds the answers into `02-planner.md`, followed by the plan reviewer.
