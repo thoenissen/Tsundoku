@@ -54,6 +54,17 @@ public static class ApiPaths
     }
 
     /// <summary>
+    /// Checks whether a request is the return of a browser from AniList
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <returns><see langword="true"/> if it is a <c>GET</c> request for <see cref="AniListCallback"/></returns>
+    public static bool IsAniListCallbackRequest(HttpRequest request)
+    {
+        return HttpMethods.IsGet(request.Method)
+               && request.Path.Equals(AniListCallback, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Checks whether a path is below another one
     /// </summary>
     /// <param name="path">Path</param>

@@ -21,10 +21,10 @@ The server processes every request in this order (`src/Tsundoku.Server/Program.c
 
 1. **Forwarded headers** of the reverse proxy (scheme, host, client address).
 2. **Security headers** on every response.
-3. **Anti-CSRF:** `/api` requests without `X-CSRF: 1` are rejected, except `GET` requests for covers, which come from `<img>` elements.
+3. **Anti-CSRF:** `/api` requests without `X-CSRF: 1` are rejected, except `GET` requests for covers, which come from `<img>` elements, and the return from AniList (`GET /api/anilist/callback`), which is a navigation started by another site.
 4. **Setup mode:** while the sign-in is not configured, pages redirect to `/setup` and other API requests (including paths with a file extension) answer `503`.
 5. **Authentication** (cookie, OpenID Connect) and **authorization**. The cookie handler is the default challenge scheme, so endpoints that require a user answer `401` without contacting Keycloak.
-6. Endpoints: static files of the client, `/health`, `/account/login`, `/account/logout`, the API group `/api` (authenticated by default, unknown paths answer `404` anonymously) and the fallback to `index.html` for client routes.
+6. Endpoints: static files of the client, `/health`, `/account/login`, `/account/logout`, the API group `/api` (authenticated by default; the setup API and the return from AniList need no sign-in, and unknown paths answer `404` anonymously) and the fallback to `index.html` for client routes.
 
 ## Configuration
 
@@ -43,7 +43,7 @@ The store takes the time zone only from the change feed. After saving, `SystemSe
 
 ## AniList
 
-`Features/AniList` contains the typed client of the AniList GraphQL API. Every request passes these handlers, from the outside in:
+`Features/AniList` contains the typed clients of AniList: `AniListClient` for the GraphQL API and `AniListOAuthClient` for the authorization server, which is only used to [link an account](#account-linking). Every request to the GraphQL API passes these handlers, from the outside in:
 
 1. **Total timeout** of 90 seconds and **retry** with at most three retries. A `429` is retried after the delay AniList indicates; network errors, timeouts, `408` and `5xx` are retried with exponential backoff.
 2. **Rate limit:** the request waits while AniList limits the rate.
@@ -62,9 +62,19 @@ A series created from a search result gets its cover in two steps:
 
 An existing series only knows its media ID, from which the file name of the cover cannot be derived. The client therefore first requests the medium with `GET /api/anilist/media/{id}` and then follows the same two steps with `SetSeriesCoverCommand` (`AniListSearchClient.StoreCoverOfMediaAsync`).
 
+### Account linking
+
+`AniListLinkEndpoints` and `AniListLinkService` link a user with an AniList account (see [concept: AniList](concept.md#81-anilist-graphql-read-only)):
+
+1. `POST /api/anilist/link` creates an `AniListPendingLink`, which `AniListLinkStateProtector` encrypts into the cookie `__Host-Tsundoku-AniList`, and returns the address at AniList. `AniListRedirectUrl` creates the redirect URL for this address and for the system settings page, because AniList only accepts the registered one.
+2. `GET /api/anilist/callback` carries neither the sign-in nor the anti-CSRF header. It takes the user from the pending link and sets it as the user of the request, so that the change is recorded as made by this user.
+3. `AniListLinkService.CompleteAsync` redeems the code with `AniListOAuthClient`, requests the account with `AniListClient.GetViewerAsync` and downloads the avatar. Only then does it access the database, and it saves everything at once.
+
+`AniListOAuthClient` uses none of the handlers above: a code can be redeemed only once, so a request is never retried, and the rate limit belongs to the GraphQL API. The browser shows a blank page during the callback, and a reverse proxy may give up after 100 seconds. Token and account are therefore limited to 60 seconds together, after which the link fails, and the avatar to 10 seconds, after which the account is linked without it. Both limits use `TimeProvider`.
+
 ## Covers
 
-`Features/Covers` stores the cover images of series and volumes in the database and serves them (see [concept: Entities](concept.md#62-entities)).
+`Features/Covers` stores the cover images of series and volumes and the avatars of the linked AniList accounts in the database and serves them (see [concept: Entities](concept.md#62-entities)).
 
 - **Validation:** `CoverImageContent` can only be created from a valid image, so downloads and uploads follow the same rules. The stored media type is the one the signature of the file identifies.
 - **Download:** `CoverImageDownloader` only requests `https` URLs, does not follow redirects and limits size and time. The URLs must come from the server's own providers, never from a client. `CoverImageService.AddFromUrlAsync` adds the image to the context and leaves saving to the caller, so an image and the entity using it can be saved together. `CoverImageService.StoreFromUrlAsync` saves the image itself under an ID generated by the client, with the same results as an upload. Call both before starting a transaction: saving a synchronized entity takes a lock until the commit, which a download must not prolong. `SyncCommandExecutor` already takes this lock before it calls a command handler (see [Client data layer](#client-data-layer)), so a handler must not download a cover.
@@ -96,7 +106,7 @@ The server commits every command on its own, so a batch such as a series with it
 - It stores the cover before the command that refers to it. The server rejects a command with an unknown or deleted cover with `CoverNotFound`.
 - It dispatches the same instances again only if the server did not answer. Rejected commands are not recorded and would be rejected again, so after an answer a new attempt creates new commands.
 
-`CollectionPage`, the base class of `SeriesDetailPage`, `VolumeDetailPage`, `OrderDetailPage` and `CreateOrderPage`, keeps unanswered commands in the same way, because the server does not check whether a volume number already exists: new commands would add the volumes twice. The components of a page only raise events, so the page can block every other change until the unanswered commands are confirmed. In the same place it locks commands for a moment after the controls of the page were replaced, so that a double tap does not trigger a button that has just appeared under the finger. A new state that decides which controls are shown belongs into `GetControls` of the page.
+`CollectionPage`, the base class of `SeriesDetailPage`, `VolumeDetailPage`, `OrderDetailPage` and `CreateOrderPage`, keeps unanswered commands in the same way, because the server does not check whether a volume number already exists: new commands would add the volumes twice. The components of a page only raise events, so the page can block every other change until the unanswered commands are confirmed. With `ControlLock` (`Infrastructure/Controls`) it locks commands for a moment after the controls of the page were replaced, so that a double tap does not trigger a button that has just appeared under the finger. A new state that decides which controls are shown belongs into `GetControls` of the page. `AniListLinkSection`, which is not part of the collection, uses `ControlLock` in the same way.
 
 Leaving a page or showing another entity suppresses the outcome of a change, never the change itself. This also applies to commands that need a preparation, such as the upload of a cover: `PrepareAndSubmitAsync` sends them even if the user has left the page in the meantime. It does not regard the lock described above, so a page that starts it with a tap checks `IsLocked` itself.
 

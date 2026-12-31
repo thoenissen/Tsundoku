@@ -1,0 +1,90 @@
+<section id="anilist-link" class="card">
+    <h2>@L["AniListLink.Title"]</h2>
+    <div class="form">
+        @if (Connectivity.IsOnline == false)
+        {
+            <p class="callout anilist-link__text" role="status">@L["Common.OnlineOnly"]</p>
+        }
+        @if (VisibleMessage is { } message)
+        {
+            if (message == LinkedMessage)
+            {
+                <p class="form__success" role="status">@L[message]</p>
+            }
+            else
+            {
+                <p class="form__error" role="alert">@L[message]</p>
+            }
+        }
+        <fieldset class="fieldset" disabled="@(CanInteract == false)">
+            @if (_link != null)
+            {
+                <div class="form">
+                    @if (_link.Account is { } account)
+                    {
+                        <div class="anilist-account">
+                            @if (account.AvatarImageId is { } avatarImageId)
+                            {
+                                <img class="anilist-account__avatar" src="api/covers/@avatarImageId" alt="" width="48" height="48" />
+                            }
+                            <div class="anilist-account__text">
+                                <span class="anilist-account__name">@account.UserName</span>
+                                @if (IsExpired(account) == false)
+                                {
+                                    <span class="anilist-account__detail">@L["AniListLink.ValidUntil", FormatExpiry(account)]</span>
+                                }
+                            </div>
+                        </div>
+                        @if (IsExpired(account))
+                        {
+                            <p class="callout anilist-link__text">@L["AniListLink.Expired", FormatExpiry(account)]</p>
+                        }
+                    }
+                    else if (_link.IsConfigured)
+                    {
+                        <p class="anilist-link__text">@L["AniListLink.Intro"]</p>
+                    }
+                    @if (_link.IsConfigured == false)
+                    {
+                        <p class="anilist-link__text">@L["AniListLink.NotConfigured"] <a href="settings/system">@L["Pages.SystemSettings"]</a></p>
+                    }
+                    @if (_isConfirming && _link.Account != null)
+                    {
+                        <p class="anilist-link__text">@L["AniListLink.UnlinkQuestion", _link.Account.UserName]</p>
+                        <div class="form__actions">
+                            <button type="button" class="button" @onclick="CancelUnlink">@L["Common.Cancel"]</button>
+                            <button type="button" class="button button--danger" disabled="@IsLocked" @onclick="UnlinkAsync">@L["AniListLink.Unlink"]</button>
+                        </div>
+                    }
+                    else if (_link.Account != null)
+                    {
+                        <div class="form__actions">
+                            <button type="button" class="button" @onclick="AskToUnlink">@L["AniListLink.Unlink"]</button>
+                            @if (_link.IsConfigured)
+                            {
+                                <button type="button" class="button" disabled="@IsLocked" @onclick="LinkAsync">@L["AniListLink.LinkAgain"]</button>
+                            }
+                        </div>
+                    }
+                    else if (_link.IsConfigured)
+                    {
+                        <div class="form__actions">
+                            <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="LinkAsync">@L["AniListLink.Link"]</button>
+                        </div>
+                    }
+                </div>
+            }
+            else if (IsLoading)
+            {
+                <LoadingIndicator />
+            }
+            else if (_hasLoadFailed)
+            {
+                <div class="notice-page">
+                    <p role="alert">@L["AniListLink.LoadFailed"]</p>
+                    <button type="button" class="button button--primary" @onclick="LoadAsync">@L["Common.TryAgain"]</button>
+                </div>
+            }
+        </fieldset>
+    </div>
+</section>

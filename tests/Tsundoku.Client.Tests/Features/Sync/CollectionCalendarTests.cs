@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Features.Sync;
@@ -6,7 +8,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Tests.Features.Sync;
 
 /// <summary>
-/// Tests the current date of the collection
+/// Tests the dates of the collection
 /// </summary>
 public sealed class CollectionCalendarTests
 {
@@ -56,6 +58,24 @@ public sealed class CollectionCalendarTests
         _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("America/New_York", 1), []);
 
         Assert.Equal(new DateOnly(2026, 12, 24), _calendar.Today);
+    }
+
+    /// <summary>
+    /// The date of a point in time around midnight is the one in the configured time zone
+    /// </summary>
+    /// <param name="timeZone">Configured time zone</param>
+    /// <param name="hour">Hour of December 31 in UTC</param>
+    /// <param name="expected">Expected date</param>
+    [Theory]
+    [InlineData("Europe/Berlin", 22, "2026-12-31")]
+    [InlineData("Europe/Berlin", 23, "2027-01-01")]
+    [InlineData("America/New_York", 4, "2026-12-30")]
+    [InlineData("America/New_York", 5, "2026-12-31")]
+    public void DateFollowsConfiguredTimeZone(string timeZone, int hour, string expected)
+    {
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1), []);
+
+        Assert.Equal(DateOnly.Parse(expected, CultureInfo.InvariantCulture), _calendar.GetDate(new DateTimeOffset(2026, 12, 31, hour, 0, 0, TimeSpan.Zero)));
     }
 
     /// <summary>

@@ -40,6 +40,7 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
 builder.Services.AddScoped<SetupClient>();
 builder.Services.AddScoped<AniListSearchClient>();
+builder.Services.AddScoped<AniListLinkClient>();
 builder.Services.AddScoped<CoverClient>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SyncClient>();

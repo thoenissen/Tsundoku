@@ -37,5 +37,30 @@ public sealed class ApiPathsTests
         Assert.Equal(expected, ApiPaths.IsCoverImageRequest(request));
     }
 
+    /// <summary>
+    /// Only the return from AniList is recognized as such, because it is exempt from the anti-CSRF header
+    /// </summary>
+    /// <param name="method">HTTP method</param>
+    /// <param name="path">Path</param>
+    /// <param name="expected">Expected result</param>
+    [Theory]
+    [InlineData("GET", "/api/anilist/callback", true)]
+    [InlineData("POST", "/api/anilist/callback", false)]
+    [InlineData("DELETE", "/api/anilist/callback", false)]
+    [InlineData("GET", "/api/anilist/callback/", false)]
+    [InlineData("GET", "/api/anilist/callback/1", false)]
+    [InlineData("GET", "/api/anilist/callbackx", false)]
+    [InlineData("GET", "/api/anilist/link", false)]
+    [InlineData("GET", "/api", false)]
+    public void AniListCallbackRequestIsRecognized(string method, string path, bool expected)
+    {
+        var request = new DefaultHttpContext().Request;
+
+        request.Method = method;
+        request.Path = path;
+
+        Assert.Equal(expected, ApiPaths.IsAniListCallbackRequest(request));
+    }
+
     #endregion // Methods
 }

@@ -149,6 +149,51 @@
   <data name="Settings.Version" xml:space="preserve">
     <value>Version {0}</value>
   </data>
+  <data name="AniListLink.Title" xml:space="preserve">
+    <value>AniList</value>
+  </data>
+  <data name="AniListLink.Intro" xml:space="preserve">
+    <value>Verknüpfe dein AniList-Konto, damit Tsundoku deinen Lesefortschritt lesen kann.</value>
+  </data>
+  <data name="AniListLink.NotConfigured" xml:space="preserve">
+    <value>Zum Verknüpfen wird ein API-Client von AniList benötigt. Trage ihn zuerst in den Systemeinstellungen ein.</value>
+  </data>
+  <data name="AniListLink.Link" xml:space="preserve">
+    <value>AniList-Konto verknüpfen</value>
+  </data>
+  <data name="AniListLink.LinkAgain" xml:space="preserve">
+    <value>Erneut verknüpfen</value>
+  </data>
+  <data name="AniListLink.Unlink" xml:space="preserve">
+    <value>Verknüpfung aufheben</value>
+  </data>
+  <data name="AniListLink.UnlinkQuestion" xml:space="preserve">
+    <value>Verknüpfung mit dem AniList-Konto „{0}“ aufheben? Du kannst es jederzeit erneut verknüpfen.</value>
+  </data>
+  <data name="AniListLink.ValidUntil" xml:space="preserve">
+    <value>Gültig bis {0}</value>
+  </data>
+  <data name="AniListLink.Expired" xml:space="preserve">
+    <value>Die Verknüpfung ist am {0} abgelaufen. Verknüpfe dein Konto erneut.</value>
+  </data>
+  <data name="AniListLink.Outcome.Linked" xml:space="preserve">
+    <value>Dein AniList-Konto ist verknüpft.</value>
+  </data>
+  <data name="AniListLink.Outcome.Denied" xml:space="preserve">
+    <value>AniList wurde nicht verknüpft, weil der Zugriff abgelehnt wurde.</value>
+  </data>
+  <data name="AniListLink.Outcome.InvalidState" xml:space="preserve">
+    <value>Die Anfrage zum Verknüpfen von AniList ist ungültig oder abgelaufen. Bitte starte erneut.</value>
+  </data>
+  <data name="AniListLink.Outcome.Failed" xml:space="preserve">
+    <value>AniList konnte nicht verknüpft werden. Bitte versuche es erneut.</value>
+  </data>
+  <data name="AniListLink.LoadFailed" xml:space="preserve">
+    <value>Die Verknüpfung mit AniList konnte nicht geladen werden. Bitte versuche es erneut.</value>
+  </data>
+  <data name="AniListLink.UnlinkFailed" xml:space="preserve">
+    <value>Die Verknüpfung konnte nicht aufgehoben werden. Bitte versuche es erneut.</value>
+  </data>
   <data name="SystemSettings.AniList" xml:space="preserve">
     <value>AniList</value>
   </data>

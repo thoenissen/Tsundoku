@@ -239,6 +239,68 @@ public sealed class AniListClientTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// The account of an access token is requested with this token and mapped
+    /// </summary>
+    /// <param name="avatar">Avatar in the response</param>
+    /// <param name="expectedAvatarUrl">Expected address of the avatar</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("""{ "large": "https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7.png" }""", "https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7.png")]
+    [InlineData("""{ "large": null }""", null)]
+    [InlineData("null", null)]
+    public async Task GetViewerReturnsAccount(string avatar, string? expectedAvatarUrl)
+    {
+        _server.Respond(200, $$$"""{ "data": { "Viewer": { "id": 7, "name": "Alice", "avatar": {{{avatar}}} } } }""");
+
+        var account = await _client.GetViewerAsync("access-token", TestContext.Current.CancellationToken);
+
+        Assert.Equal((7, "Alice", expectedAvatarUrl), (account.Id, account.Name, account.AvatarUrl));
+
+        var request = Assert.Single(_server.Requests);
+
+        Assert.NotNull(request.Headers);
+        Assert.Equal("Bearer access-token", Assert.Single(request.Headers["Authorization"]));
+        Assert.Contains("Viewer", request.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The queries that need no account are sent without an access token
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task QueriesForMediaCarryNoToken()
+    {
+        _server.Respond(200, """{ "data": { "Viewer": { "id": 7, "name": "Alice" } } }""");
+        _server.Respond(200, FakeAniListServer.EmptyResult);
+        _server.Respond(200, """{ "data": { "Media": { "id": 42, "format": "MANGA" } } }""");
+
+        await _client.GetViewerAsync("access-token", TestContext.Current.CancellationToken);
+        await _client.SearchAsync("query", TestContext.Current.CancellationToken);
+        await _client.GetMediaAsync(42, TestContext.Current.CancellationToken);
+
+        Assert.Equal([true, false, false], _server.Requests.Select(request => request.Headers?.ContainsKey("Authorization")));
+    }
+
+    /// <summary>
+    /// A rejected token and a response without an account are reported as a failure of AniList
+    /// </summary>
+    /// <param name="statusCode">Status code of the response</param>
+    /// <param name="body">Body of the response</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(401, """{ "errors": [{ "message": "Invalid token", "status": 401 }], "data": null }""")]
+    [InlineData(200, """{ "data": { "Viewer": null } }""")]
+    [InlineData(200, """{ "data": { "Viewer": { "id": 7 } } }""")]
+    public async Task UnavailableViewerIsReported(int statusCode, string body)
+    {
+        _server.Respond(statusCode, body);
+
+        await Assert.ThrowsAsync<AniListException>(() => _client.GetViewerAsync("access-token", TestContext.Current.CancellationToken));
+
+        Assert.Single(_server.Requests);
+    }
+
+    /// <summary>
     /// A response the client cannot use is reported as a failure of AniList
     /// </summary>
     /// <param name="statusCode">Status code of the response</param>

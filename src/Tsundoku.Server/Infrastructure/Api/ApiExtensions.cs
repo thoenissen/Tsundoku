@@ -15,7 +15,7 @@ public static class ApiExtensions
     #region Methods
 
     /// <summary>
-    /// Rejects API requests without the anti-CSRF header, except those reading a cover image
+    /// Rejects API requests without the anti-CSRF header, except those reading a cover image and the return from AniList
     /// </summary>
     /// <param name="app">Builder of the request pipeline</param>
     /// <returns>The builder</returns>
@@ -41,6 +41,7 @@ public static class ApiExtensions
         api.MapSetupEndpoints();
         api.MapAccountApiEndpoints();
         api.MapAniListEndpoints();
+        api.MapAniListLinkEndpoints();
         api.MapCoverEndpoints();
         api.MapSyncEndpoints();
         api.MapSystemSettingsEndpoints();

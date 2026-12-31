@@ -45,6 +45,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<AccountService>();
         Services.AddScoped<SetupClient>();
         Services.AddScoped<AniListSearchClient>();
+        Services.AddScoped<AniListLinkClient>();
         Services.AddScoped<CoverClient>();
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<SyncClient>();

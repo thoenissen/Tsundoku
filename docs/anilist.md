@@ -16,8 +16,21 @@ Tsundoku needs an AniList API client so that users can link their AniList accoun
 
 Tsundoku stores the client secret encrypted and never shows it again.
 
+## Link an account
+
+Every user links their own AniList account. Two users may link the same one.
+
+1. Open **Settings** (`/settings`) and choose **Link AniList account**.
+2. Sign in to AniList if necessary and approve the access within 15 minutes. AniList returns you to the settings page, which shows the linked account and the date the link expires.
+
+- **Link again:** a link is valid for one year and cannot be extended. Choose **Link again** to renew it or to link another account. This also updates the name and the avatar.
+- **Unlink:** choose **Unlink** and confirm. Tsundoku removes the account and its access token. To revoke the access at AniList as well, remove the application in the settings of your AniList account.
+
+If the request is reported as invalid, start again from the address under which Tsundoku is registered at AniList: the link has to be started and finished in the same browser and on the same host.
+
 ## Change the API client
 
 - **Public base URL changed:** update the redirect URL of the application at AniList to the one shown on the system settings page.
 - **Switch to another application:** enter its client ID and its client secret together. If the secret field stays empty, Tsundoku keeps the secret of the previous application, which does not belong to the new ID.
+- **Existing links:** accounts that are already linked stay linked when the client is changed or removed. New links use the new client.
 - **Remove the client:** clear the client ID and save. This removes the client ID and the client secret from Tsundoku. AniList does not allow deleting an application, so it remains in your AniList account.

@@ -1,10 +1,10 @@
 namespace Tsundoku.Data.Entities;
 
 /// <summary>
-/// Cover image of a series or a volume, stored in the database
+/// Cover image of a series or a volume, or avatar of a user, stored in the database
 /// </summary>
 /// <remarks>
-/// <see cref="Data"/> and <see cref="ContentType"/> never change after the image was stored. Browsers keep a cover without asking
+/// <see cref="Data"/> and <see cref="ContentType"/> never change after the image was stored. Browsers keep an image without asking
 /// again and its identifier is used as entity tag, so another image is always a new entity with a new identifier.
 /// </remarks>
 public class CoverImage : EntityBase

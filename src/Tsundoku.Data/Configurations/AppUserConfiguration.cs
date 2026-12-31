@@ -24,6 +24,13 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(user => user.Culture)
                .HasMaxLength(35);
 
+        builder.Property(user => user.AniListUserName)
+               .HasMaxLength(100);
+
+        builder.HasOne<CoverImage>()
+               .WithMany()
+               .HasForeignKey(user => user.AniListAvatarImageId);
+
         builder.HasIndex(user => user.KeycloakSubject)
                .IsUnique();
     }
