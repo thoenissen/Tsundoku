@@ -31,7 +31,7 @@ No blocking finding.
 
 Own script and own publish of the reviewed tree: `/tmp/claude-0/s/201615350304/scratchpad/layout-review/review.js`, screenshots in `shots` next to it.
 
-- 390x844 and 1280x900, each in `de` and `en`, with a stubbed API and a redirect URL of 85 characters. States: empty, stored, end of the page, rejected, saving, saved, save failed, offline, all overridden, only the secret overridden, load failed. 68 checks, 0 failed: overflow, save button not covered by the bottom navigation, sent bodies and CSRF header, kept input, pull after a changed time zone, locked form while offline.
+- 390x844 and 1280x900, each in `de` and `en`, with a stubbed API and a redirect URL of 87 characters. States: empty, stored, end of the page, rejected, saving, saved, save failed, offline, all overridden, only the secret overridden, load failed. 68 checks, 0 failed: overflow, save button not covered by the bottom navigation, sent bodies and CSRF header, kept input, pull after a changed time zone, locked form while offline.
 - Looked at, phone: every state, each in at least one language; overridden, rejected, save failed and offline partly in both. Desktop: stored, rejected, offline and overridden in `de`; saved, overridden and only the secret overridden in `en`. The other screenshots were only checked by the script.
 - Result: cards, fields and hints are aligned, the long URL wraps inside its box on the phone, no text is cut off on the page. Locked text fields look like editable ones (see *Follow-up candidates*); the hint below them explains the lock. The cut-off label in the German bottom navigation is the subject of #104.
 - The implementer's script asserts what `06-implementer.md` says. It was read, not run again.
