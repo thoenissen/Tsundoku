@@ -88,6 +88,8 @@ Unchanged progress is not written, because every write gets a new change sequenc
 
 A rejected token is reported by `AniListException.IsTokenInvalid`. The link is then marked as expired by setting its expiry to the current time, unless the account was linked again in the meantime.
 
+In the client, `ReadingProgressClient` starts the manual sync and pulls after a success. The pull belongs to this client and not to `AniListLinkSection`, because components have no access to `SyncService`, and because it then also runs if the user has left the page.
+
 ## Covers
 
 `Features/Covers` stores the cover images of series and volumes and the avatars of the linked AniList accounts in the database and serves them (see [concept: Entities](concept.md#62-entities)).

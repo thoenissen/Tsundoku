@@ -7,14 +7,18 @@
         }
         @if (VisibleMessage is { } message)
         {
-            if (message == LinkedMessage)
+            if (IsSuccess(message))
             {
-                <p class="form__success" role="status">@L[message]</p>
+                <p class="form__success" role="status">@L[message, _waitingSeconds]</p>
             }
             else
             {
-                <p class="form__error" role="alert">@L[message]</p>
+                <p class="form__error" role="alert">@L[message, _waitingSeconds]</p>
             }
+        }
+        @if (_isSyncing)
+        {
+            <p class="anilist-link__text" role="status">@L["AniListLink.Syncing"]</p>
         }
         <fieldset class="fieldset" disabled="@(CanInteract == false)">
             @if (_link != null)
@@ -63,6 +67,10 @@
                             @if (_link.IsConfigured)
                             {
                                 <button type="button" class="button" disabled="@IsLocked" @onclick="LinkAsync">@L["AniListLink.LinkAgain"]</button>
+                            }
+                            @if (HasUsableLink)
+                            {
+                                <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="SyncAsync">@L["AniListLink.Sync"]</button>
                             }
                         </div>
                     }

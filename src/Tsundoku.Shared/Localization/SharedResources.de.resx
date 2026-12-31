@@ -194,6 +194,33 @@
   <data name="AniListLink.UnlinkFailed" xml:space="preserve">
     <value>Die Verknüpfung konnte nicht aufgehoben werden. Bitte versuche es erneut.</value>
   </data>
+  <data name="AniListLink.Sync" xml:space="preserve">
+    <value>Lesefortschritt synchronisieren</value>
+  </data>
+  <data name="AniListLink.Syncing" xml:space="preserve">
+    <value>Dein Lesefortschritt wird synchronisiert. Das kann bis zu 90 Sekunden dauern.</value>
+  </data>
+  <data name="AniListLink.Sync.Synchronized" xml:space="preserve">
+    <value>Dein Lesefortschritt ist auf dem neuesten Stand.</value>
+  </data>
+  <data name="AniListLink.Sync.NotLoaded" xml:space="preserve">
+    <value>Dein Lesefortschritt wurde synchronisiert, konnte aber nicht in die App geladen werden. Lade die App neu, um ihn zu sehen.</value>
+  </data>
+  <data name="AniListLink.Sync.NotLinked" xml:space="preserve">
+    <value>Die Verknüpfung mit AniList kann nicht mehr verwendet werden, daher wurde nichts synchronisiert. Prüfe die Verknüpfung und verknüpfe dein Konto bei Bedarf erneut.</value>
+  </data>
+  <data name="AniListLink.Sync.TooRecent" xml:space="preserve">
+    <value>Die letzte Synchronisierung ist weniger als eine Minute her. Versuche es in {0} s erneut.</value>
+  </data>
+  <data name="AniListLink.Sync.RateLimited" xml:space="preserve">
+    <value>AniList begrenzt gerade die Anfragen. Versuche es in {0} s erneut.</value>
+  </data>
+  <data name="AniListLink.Sync.AniListFailed" xml:space="preserve">
+    <value>AniList hat deinen Lesefortschritt nicht geliefert. Bitte versuche es später erneut.</value>
+  </data>
+  <data name="AniListLink.Sync.Failed" xml:space="preserve">
+    <value>Dein Lesefortschritt konnte nicht synchronisiert werden. Bitte versuche es erneut.</value>
+  </data>
   <data name="SystemSettings.AniList" xml:space="preserve">
     <value>AniList</value>
   </data>

@@ -194,6 +194,33 @@
   <data name="AniListLink.UnlinkFailed" xml:space="preserve">
     <value>The link could not be removed. Please try again.</value>
   </data>
+  <data name="AniListLink.Sync" xml:space="preserve">
+    <value>Sync reading progress</value>
+  </data>
+  <data name="AniListLink.Syncing" xml:space="preserve">
+    <value>Your reading progress is being synchronized. This can take up to 90 seconds.</value>
+  </data>
+  <data name="AniListLink.Sync.Synchronized" xml:space="preserve">
+    <value>Your reading progress is up to date.</value>
+  </data>
+  <data name="AniListLink.Sync.NotLoaded" xml:space="preserve">
+    <value>Your reading progress was synchronized, but the app could not load it. Reload the app to see it.</value>
+  </data>
+  <data name="AniListLink.Sync.NotLinked" xml:space="preserve">
+    <value>The link to AniList can no longer be used, so nothing was synchronized. Check the link and link your account again if necessary.</value>
+  </data>
+  <data name="AniListLink.Sync.TooRecent" xml:space="preserve">
+    <value>The last synchronization was less than a minute ago. Try again in {0} s.</value>
+  </data>
+  <data name="AniListLink.Sync.RateLimited" xml:space="preserve">
+    <value>AniList is currently limiting requests. Try again in {0} s.</value>
+  </data>
+  <data name="AniListLink.Sync.AniListFailed" xml:space="preserve">
+    <value>AniList did not provide your reading progress. Please try again later.</value>
+  </data>
+  <data name="AniListLink.Sync.Failed" xml:space="preserve">
+    <value>Your reading progress could not be synchronized. Please try again.</value>
+  </data>
   <data name="SystemSettings.AniList" xml:space="preserve">
     <value>AniList</value>
   </data>

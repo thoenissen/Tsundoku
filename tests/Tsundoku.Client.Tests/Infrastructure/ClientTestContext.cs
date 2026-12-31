@@ -7,6 +7,7 @@ using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Orders;
+using Tsundoku.Client.Features.Progress;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Settings;
 using Tsundoku.Client.Features.Setup;
@@ -46,6 +47,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<SetupClient>();
         Services.AddScoped<AniListSearchClient>();
         Services.AddScoped<AniListLinkClient>();
+        Services.AddScoped<ReadingProgressClient>();
         Services.AddScoped<CoverClient>();
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<SyncClient>();
