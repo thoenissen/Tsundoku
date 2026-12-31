@@ -22,4 +22,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer to answer Q1 to Q4 of `01-planner.md`; then the plan reviewer (or the planner first, when an answer departs from option A).
