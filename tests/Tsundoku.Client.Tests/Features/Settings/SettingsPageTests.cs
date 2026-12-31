@@ -5,6 +5,7 @@ using Microsoft.JSInterop;
 using Tsundoku.Client.Features.Settings;
 using Tsundoku.Client.Infrastructure.Localization;
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.AniList;
 
 namespace Tsundoku.Client.Tests.Features.Settings;
 
@@ -21,6 +22,14 @@ public sealed class SettingsPageTests : ClientTestContext
     public SettingsPageTests()
     {
         AddAuthorization().SetAuthorized("Alice");
+
+        Server.Respond(HttpMethod.Get,
+                       "/api/anilist/link",
+                       HttpStatusCode.OK,
+                       new AniListLinkResponse
+                       {
+                           IsConfigured = true
+                       });
     }
 
     #endregion // Constructor
@@ -42,6 +51,17 @@ public sealed class SettingsPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The page contains the section that links an AniList account
+    /// </summary>
+    [Fact]
+    public void RendersAniListLink()
+    {
+        var cut = Render<SettingsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Link AniList account", cut.Find("#anilist-link").TextContent, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// Selecting a language stores it for the user and in the browser, then reloads the application
     /// </summary>
     [Fact]
@@ -55,7 +75,7 @@ public sealed class SettingsPageTests : ClientTestContext
 
         cut.WaitForAssertion(() => Assert.True(Navigation.History.FirstOrDefault()?.Options.ForceLoad));
 
-        Assert.Contains("\"de\"", Server.Requests.Single().Body, StringComparison.Ordinal);
+        Assert.Contains("\"de\"", Server.Requests.Single(request => request.Method == HttpMethod.Put).Body, StringComparison.Ordinal);
 
         var invocation = JSInterop.VerifyInvoke("localStorage.setItem");
 
