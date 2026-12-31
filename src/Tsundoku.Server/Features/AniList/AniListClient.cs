@@ -18,6 +18,20 @@ namespace Tsundoku.Server.Features.AniList;
 /// </remarks>
 public sealed class AniListClient
 {
+    #region Constants
+
+    /// <summary>
+    /// Number of list entries requested at once, which is the maximum of AniList
+    /// </summary>
+    public const int ListChunkSize = 500;
+
+    /// <summary>
+    /// Message of a response to a request with an invalid access token
+    /// </summary>
+    private const string InvalidTokenMessage = "Invalid token";
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
@@ -135,6 +149,34 @@ public sealed class AniListClient
     }
 
     /// <summary>
+    /// Gets the complete manga list of an account
+    /// </summary>
+    /// <param name="userId">Identifier of the account on AniList</param>
+    /// <param name="accessToken">Access token of the user, which also makes private entries visible</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The entries, one per medium</returns>
+    /// <exception cref="AniListException">AniList did not answer successfully</exception>
+    /// <remarks>
+    /// The caller deletes what is not on the list. A response that could be incomplete is therefore a failure and never a shorter list.
+    /// </remarks>
+    public Task<IReadOnlyList<AniListListEntry>> GetMediaListAsync(int userId, string accessToken, CancellationToken cancellationToken)
+    {
+        return ReportFailuresAsync<IReadOnlyList<AniListListEntry>>(async () =>
+                                                                    {
+                                                                        var entries = new Dictionary<int, AniListListEntry>();
+                                                                        var chunk = 1;
+
+                                                                        while (await AddListChunkAsync(entries, userId, accessToken, chunk, cancellationToken))
+                                                                        {
+                                                                            chunk++;
+                                                                        }
+
+                                                                        return entries.Values.ToList();
+                                                                    },
+                                                                    cancellationToken);
+    }
+
+    /// <summary>
     /// Creates the variables of a query with a single one
     /// </summary>
     /// <param name="name">Name of the variable</param>
@@ -155,6 +197,84 @@ public sealed class AniListClient
     private static AniListException CreateMissingDataException()
     {
         return new AniListException("The response of AniList does not contain the requested data.");
+    }
+
+    /// <summary>
+    /// Checks whether AniList rejected a request because of its access token
+    /// </summary>
+    /// <param name="response">Response without success</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns><see langword="true"/> if the token is invalid</returns>
+    /// <remarks>
+    /// AniList answers an invalid token with 400 as well. A faulty query has the same status code, but another message.
+    /// </remarks>
+    private static async Task<bool> IsTokenRejectedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode != HttpStatusCode.BadRequest)
+        {
+            return response.StatusCode == HttpStatusCode.Unauthorized;
+        }
+
+        try
+        {
+            await using (var content = await response.Content.ReadAsStreamAsync(cancellationToken))
+            {
+                var result = await JsonSerializer.DeserializeAsync<AniListResponse<object>>(content, JsonSerializerOptions.Web, cancellationToken);
+
+                return result?.Errors?.Any(error => string.Equals(error?.Message, InvalidTokenMessage, StringComparison.OrdinalIgnoreCase)) == true;
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Requests a chunk of the manga list of an account
+    /// </summary>
+    /// <param name="entries">Entries by the identifier of their medium, to which the ones of the chunk are added</param>
+    /// <param name="userId">Identifier of the account on AniList</param>
+    /// <param name="accessToken">Access token of the user</param>
+    /// <param name="chunk">Number of the chunk, starting with 1</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns><see langword="true"/> if there is another chunk</returns>
+    /// <remarks>
+    /// All lists are read, because an entry can be hidden from the status lists and then only occurs in custom ones. An entry that occurs in several lists has the same values in each of them.
+    /// </remarks>
+    private async Task<bool> AddListChunkAsync(Dictionary<int, AniListListEntry> entries, int userId, string accessToken, int chunk, CancellationToken cancellationToken)
+    {
+        var variables = new Dictionary<string, object>
+                        {
+                            ["userId"] = userId,
+                            ["chunk"] = chunk,
+                            ["perChunk"] = ListChunkSize
+                        };
+
+        using (var response = await SendAsync(AniListQueries.MediaList, variables, accessToken, cancellationToken))
+        {
+            var data = await ReadDataAsync<AniListMediaListData>(response, cancellationToken);
+
+            if (data.MediaListCollection is not { HasNextChunk: { } hasNextChunk, Lists: { } lists })
+            {
+                throw CreateMissingDataException();
+            }
+
+            var isEmpty = true;
+
+            foreach (var entry in lists.SelectMany(list => list?.Entries ?? throw CreateMissingDataException()))
+            {
+                entries.TryAdd(entry?.MediaId ?? throw CreateMissingDataException(), AniListListEntryMapper.Map(entry));
+                isEmpty = false;
+            }
+
+            if (isEmpty && hasNextChunk)
+            {
+                throw CreateMissingDataException();
+            }
+
+            return hasNextChunk;
+        }
     }
 
     /// <summary>
@@ -233,7 +353,8 @@ public sealed class AniListClient
                   {
                       RetryAfter = response.StatusCode == HttpStatusCode.TooManyRequests
                                        ? _rateLimiter.GetRetryDelay(response)
-                                       : null
+                                       : null,
+                      IsTokenInvalid = await IsTokenRejectedAsync(response, cancellationToken)
                   };
         }
 

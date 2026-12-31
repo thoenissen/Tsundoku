@@ -14,5 +14,10 @@ internal sealed class AniListResponse<TData>
     /// </summary>
     public TData? Data { get; init; }
 
+    /// <summary>
+    /// Reasons why the query failed
+    /// </summary>
+    public IReadOnlyList<AniListError?>? Errors { get; init; }
+
     #endregion // Properties
 }

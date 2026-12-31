@@ -4,7 +4,7 @@ namespace Tsundoku.Server.Features.AniList;
 /// GraphQL documents sent to AniList
 /// </summary>
 /// <remarks>
-/// The queries for media are limited to the formats Tsundoku supports, so media of any other kind is never returned.
+/// The search and the query for a single media are limited to the formats Tsundoku supports, so they never return media of any other kind.
 /// </remarks>
 internal static class AniListQueries
 {
@@ -56,6 +56,18 @@ internal static class AniListQueries
                                    }
                                  }
                                  """;
+
+    /// <summary>
+    /// Gets a chunk of the manga list of an account
+    /// </summary>
+    public const string MediaList = """
+                                    query ($userId: Int, $chunk: Int, $perChunk: Int) {
+                                      MediaListCollection(userId: $userId, type: MANGA, sort: [MEDIA_ID], chunk: $chunk, perChunk: $perChunk) {
+                                        hasNextChunk
+                                        lists { entries { mediaId status progress progressVolumes } }
+                                      }
+                                    }
+                                    """;
 
     #endregion // Constants
 }
