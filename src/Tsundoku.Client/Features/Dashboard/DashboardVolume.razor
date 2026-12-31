@@ -1,0 +1,22 @@
+@using Tsundoku.Client.Features.Volumes
+
+<a class="order-list__item" href="@Href">
+    <span class="media-summary">
+        @if (Volume.CoverImageId == null)
+        {
+            <span class="media-summary__cover"></span>
+        }
+        else
+        {
+            <img class="media-summary__cover" src="api/covers/@Volume.CoverImageId" alt="" width="64" height="96" loading="lazy" />
+        }
+        <span class="media-summary__text">
+            <span class="media-summary__title">@VolumeText.GetTitle(Volume, Series, L)</span>
+            @if (Edition != null)
+            {
+                <span class="media-summary__detail">@Edition.Name</span>
+            }
+            @ChildContent
+        </span>
+    </span>
+</a>

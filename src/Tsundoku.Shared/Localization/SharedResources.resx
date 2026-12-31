@@ -707,4 +707,19 @@
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>Cancel "{0}"? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order.</value>
   </data>
+  <data name="Dashboard.Releases" xml:space="preserve">
+    <value>Releases this week</value>
+  </data>
+  <data name="Dashboard.OverdueDeliveries" xml:space="preserve">
+    <value>Overdue deliveries</value>
+  </data>
+  <data name="Dashboard.ReleaseDate" xml:space="preserve">
+    <value>Release: {0}</value>
+  </data>
+  <data name="Dashboard.ExpectedDelivery" xml:space="preserve">
+    <value>Expected: {0}</value>
+  </data>
+  <data name="Dashboard.Empty" xml:space="preserve">
+    <value>Nothing needs your attention right now.</value>
+  </data>
 </root>

@@ -707,4 +707,19 @@
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>„{0}“ stornieren? Das kann nicht rückgängig gemacht werden. Ein bestellter Band kommt zurück auf die Wunschliste, außer er ist in einer anderen Bestellung noch offen.</value>
   </data>
+  <data name="Dashboard.Releases" xml:space="preserve">
+    <value>Neuerscheinungen dieser Woche</value>
+  </data>
+  <data name="Dashboard.OverdueDeliveries" xml:space="preserve">
+    <value>Überfällige Lieferungen</value>
+  </data>
+  <data name="Dashboard.ReleaseDate" xml:space="preserve">
+    <value>Erscheint: {0}</value>
+  </data>
+  <data name="Dashboard.ExpectedDelivery" xml:space="preserve">
+    <value>Erwartet: {0}</value>
+  </data>
+  <data name="Dashboard.Empty" xml:space="preserve">
+    <value>Im Moment gibt es nichts zu tun.</value>
+  </data>
 </root>
