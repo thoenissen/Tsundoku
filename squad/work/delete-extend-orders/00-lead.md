@@ -10,6 +10,10 @@ Verdict: running
 ## Maintainer answers
 
 - With the start of the run (applies to both issues): in addition to the automated tests, check the layout of the changed pages in Chromium against a stubbed API, at phone and desktop width, in German and English. The implementer does this check and the reviewer repeats it; the scripts and screenshots stay outside the repository.
+- Q1 (#91), volumes of open items of a deleted order: A, the same rule as for cancelling an item.
+- Q2 (#91), order with delivered items: A, it can be deleted; received volumes stay received with their date.
+- Q3 (#95), volume that is already open in the order: A, the picker does not offer it; a volume whose item was cancelled can be added again.
+- Q4 (both), placement and texts: A, as in the plan, including the changed text `CreateOrder.VolumeUnavailable`.
 
 ## Decisions
 
@@ -22,4 +26,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer to answer Q1 to Q4 of `01-planner.md`; then the plan reviewer (or the planner first, when an answer departs from option A).
+Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
