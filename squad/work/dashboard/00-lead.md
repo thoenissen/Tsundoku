@@ -7,6 +7,8 @@ Verdict: running
 
 ## Maintainer answers
 - With the start of the run: besides the tests, the layout of the changed pages is checked in Chromium against a stubbed API, in phone and desktop width, in German and English.
+- Question 1 of `01-planner.md` (section without entries): option A. Empty sections are hidden; if there is nothing at all, one text says so.
+- Question 2 of `01-planner.md` (target of an overdue delivery): option A. The entry opens the order.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -18,4 +20,4 @@ Verdict: running
 _None._
 
 ## Next step
-Waiting for the maintainer's answers to the two open questions in `01-planner.md` (empty sections; target of an overdue delivery). Then the plan review, or a new plan if an answer differs from the recommendation.
+Planner folds the answers into `02-planner.md`, then the plan review.
