@@ -32,6 +32,7 @@ Verdict: running
 | Decision | Reason | Source |
 |---|---|---|
 | The first plan revision also addresses the notes 3 to 7 of the plan review | They are cheap to settle while the plan is being revised | `03-plan-reviewer.md` |
+| The notes #8 and #9 of the approving review are settled during implementation, without another plan revision | Both are small and unambiguous | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -39,4 +40,4 @@ Verdict: running
 
 ## Next step
 
-First plan revision: a fresh planner writes `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The plan `04-planner.md` is approved. The implementer implements it and writes `06-implementer.md`.
