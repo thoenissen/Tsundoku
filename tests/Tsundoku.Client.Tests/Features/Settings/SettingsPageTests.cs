@@ -1,4 +1,6 @@
 using System.Net;
+using System.Reflection;
+using System.Text.RegularExpressions;
 
 using Microsoft.JSInterop;
 
@@ -12,7 +14,7 @@ namespace Tsundoku.Client.Tests.Features.Settings;
 /// <summary>
 /// Tests the personal settings page
 /// </summary>
-public sealed class SettingsPageTests : ClientTestContext
+public sealed partial class SettingsPageTests : ClientTestContext
 {
     #region Constructor
 
@@ -159,6 +161,30 @@ public sealed class SettingsPageTests : ClientTestContext
 
         Assert.Contains(cut.FindAll("h2"), heading => heading.TextContent == "About Tsundoku");
     }
+
+    /// <summary>
+    /// The version may break at any character, because the commit hash it can contain is wider than the screen of a phone
+    /// </summary>
+    [Fact]
+    public void LongVersionWrapsInsideCard()
+    {
+        var version = typeof(SettingsPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        var cut = Render<SettingsPage>();
+
+        Assert.Equal($"Version {version}", cut.Find(".card .app-version").TextContent);
+
+        var stylesheet = File.ReadAllText(Path.Combine(RepositoryPaths.ClientSourceDirectory, "wwwroot", "css", "app.css"));
+        var rule = Assert.Single(VersionRulePattern().Matches(stylesheet));
+
+        Assert.Matches(@"(?<![\w-])overflow-wrap:\s*anywhere;", rule.Groups["declarations"].Value);
+    }
+
+    /// <summary>
+    /// Pattern of the stylesheet rule for the version
+    /// </summary>
+    /// <returns>The regular expression</returns>
+    [GeneratedRegex(@"^\.app-version\s*\{(?<declarations>[^}]*)\}", RegexOptions.Multiline)]
+    private static partial Regex VersionRulePattern();
 
     #endregion // Methods
 }
