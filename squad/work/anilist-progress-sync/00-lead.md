@@ -17,8 +17,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-None yet.
+- Button for the manual sync on `/settings` (`01-planner.md`), unless question Q2 brings it into this run. Undecided.
 
 ## Next step
 
-Planner writes the plan (`01-planner.md`).
+Waiting for the maintainer's answers to Q1 and Q2 of `01-planner.md` (asked in the session). Then the planner folds them into `02-planner.md`, and the plan reviewer runs.
