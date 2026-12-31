@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+using Tsundoku.Server.Features.Progress;
 using Tsundoku.Server.Features.Setup;
 using Tsundoku.Server.Infrastructure.Database;
 using Tsundoku.Server.Tests.Infrastructure.Logging;
@@ -59,6 +61,14 @@ public sealed class TsundokuApplicationFactory : WebApplicationFactory<Program>
     /// Log entries written by the server
     /// </summary>
     public CapturingLoggerProvider Logs { get; } = new();
+
+    /// <summary>
+    /// Whether the server synchronizes the reading progress at startup and every hour
+    /// </summary>
+    /// <remarks>
+    /// The run at startup would otherwise compete with the tests that link an account.
+    /// </remarks>
+    public bool IsProgressSyncEnabled { get; init; }
 
     #endregion // Properties
 
@@ -122,6 +132,16 @@ public sealed class TsundokuApplicationFactory : WebApplicationFactory<Program>
         }
 
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
+
+        if (IsProgressSyncEnabled == false)
+        {
+            builder.ConfigureTestServices(services =>
+                                          {
+                                              var service = services.Single(descriptor => descriptor.ImplementationType == typeof(ReadingProgressBackgroundService));
+
+                                              services.Remove(service);
+                                          });
+        }
     }
 
     #endregion // WebApplicationFactory
