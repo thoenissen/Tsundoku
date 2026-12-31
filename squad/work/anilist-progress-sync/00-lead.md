@@ -16,11 +16,15 @@ Verdict: running
 
 | Decision | Reason | Source |
 |---|---|---|
+| Limit the manual sync to one per user every 60 seconds; write only changed progress, so `SyncedAt` is the last sync that changed an entry | Internal; the issue asks only for a throttle, and unchanged writes would resend all progress hourly | `02-planner.md` |
+| The six notes of the plan review are part of the implementation. Note 1 is met when a deadlock leads to the outcome `Failed` or a retry instead of a `500` in the code this run touches | They close gaps in correctness and test coverage without changing the scope | `03-plan-reviewer.md` |
+| Integration tests may be run locally against the PostgreSQL 16 of the sandbox from an uncommitted copy of the tree outside the repository; the committed fixture stays on Testcontainers | Docker is not available, and most of the sync behavior is covered by integration tests only | Lead |
 
 ## Follow-up candidates
 
 - Button for the manual sync on `/settings` (`01-planner.md`). Undecided.
+- The other writers of `AppUser` (`AccountApiEndpoints`, `UserProvisioningService`) do not take the change sequence lock first, so they can deadlock with a sync or a link (`03-plan-reviewer.md`). Undecided.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer runs (`03-plan-reviewer.md`).
+The implementer implements `02-planner.md` with the notes of `03-plan-reviewer.md` (`04-implementer.md`).
