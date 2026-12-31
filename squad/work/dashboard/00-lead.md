@@ -20,7 +20,7 @@ Verdict: running
 | The implementer runs the layout check; its stub and scripts stay outside the repository | It needs the finished change and may lead to corrections of it | `02-planner.md` |
 
 ## Follow-up candidates
-- At 320 px width, the German labels "Bestellungen" and "Einstellungen" in the bottom navigation are cut off with an ellipsis (`04-implementer.md`): open
+- At 320 px width, the German labels "Bestellungen" and "Einstellungen" in the bottom navigation are cut off with an ellipsis (`04-implementer.md`): dropped
 
 ## Next step
-The review passed. Waiting for the maintainer's decision on the follow-up candidate, then publish.
+Publish: delete this folder and open the pull request.
