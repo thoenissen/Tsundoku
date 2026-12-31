@@ -23,8 +23,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-None yet.
+- German labels "Bestellungen" and "Einstellungen" of the bottom navigation touch each other at 390 px and are cut off at 360 px, on every page (`04-implementer.md`): undecided.
 
 ## Next step
 
-Implementer implements `02-planner.md` and writes `04-implementer.md`; then the reviewer.
+Reviewer writes `05-reviewer.md` on the pushed head.
