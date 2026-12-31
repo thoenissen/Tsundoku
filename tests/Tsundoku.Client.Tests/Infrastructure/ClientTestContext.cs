@@ -8,6 +8,7 @@ using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Series;
+using Tsundoku.Client.Features.Settings;
 using Tsundoku.Client.Features.Setup;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
@@ -51,6 +52,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<CollectionCalendar>();
         Services.AddScoped<SyncService>();
         Services.AddScoped<CommandDispatcher>();
+        Services.AddScoped<SystemSettingsClient>();
         Services.AddScoped<SeriesFilter>();
         Services.AddScoped<OrderFilter>();
         Services.AddSingleton<CultureService>();

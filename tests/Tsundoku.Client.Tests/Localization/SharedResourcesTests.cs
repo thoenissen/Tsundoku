@@ -7,6 +7,7 @@ using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
 using Tsundoku.Shared.Features.Series;
+using Tsundoku.Shared.Features.Settings;
 using Tsundoku.Shared.Features.Setup;
 using Tsundoku.Shared.Features.Volumes;
 using Tsundoku.Shared.Localization;
@@ -69,6 +70,20 @@ public sealed partial class SharedResourcesTests
         var english = LoadTexts(CultureInfo.InvariantCulture);
         var missing = Enum.GetValues<SetupError>()
                           .Select(error => $"Setup.Error.{error}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every reason of rejected system settings has a text, which the system settings page resolves by the name of the reason
+    /// </summary>
+    [Fact]
+    public void EverySystemSettingsErrorHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<SystemSettingsError>()
+                          .Select(error => $"SystemSettings.Error.{error}")
                           .Where(key => english.ContainsKey(key) == false);
 
         Assert.Empty(missing);

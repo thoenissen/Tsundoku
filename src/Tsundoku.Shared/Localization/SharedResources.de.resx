@@ -149,6 +149,63 @@
   <data name="Settings.Version" xml:space="preserve">
     <value>Version {0}</value>
   </data>
+  <data name="SystemSettings.AniList" xml:space="preserve">
+    <value>AniList</value>
+  </data>
+  <data name="SystemSettings.AniListIntro" xml:space="preserve">
+    <value>Erstelle in den Entwicklereinstellungen von AniList eine Anwendung mit dieser Redirect-URL. Trage danach ihre Client-ID und ihr Client-Secret hier ein.</value>
+  </data>
+  <data name="SystemSettings.RedirectUrl" xml:space="preserve">
+    <value>Redirect-URL</value>
+  </data>
+  <data name="SystemSettings.AniListClientId" xml:space="preserve">
+    <value>Client-ID</value>
+  </data>
+  <data name="SystemSettings.AniListClientIdHint" xml:space="preserve">
+    <value>Leere dieses Feld, um Client-ID und Client-Secret zu entfernen.</value>
+  </data>
+  <data name="SystemSettings.AniListClientSecret" xml:space="preserve">
+    <value>Client-Secret</value>
+  </data>
+  <data name="SystemSettings.SecretStored" xml:space="preserve">
+    <value>Ein Wert ist gespeichert. Lass das Feld leer, um ihn zu behalten.</value>
+  </data>
+  <data name="SystemSettings.GoogleBooks" xml:space="preserve">
+    <value>Google Books</value>
+  </data>
+  <data name="SystemSettings.GoogleBooksApiKey" xml:space="preserve">
+    <value>API-Schlüssel (optional)</value>
+  </data>
+  <data name="SystemSettings.RemoveGoogleBooksApiKey" xml:space="preserve">
+    <value>Gespeicherten API-Schlüssel entfernen</value>
+  </data>
+  <data name="SystemSettings.TimeZone" xml:space="preserve">
+    <value>Zeitzone</value>
+  </data>
+  <data name="SystemSettings.TimeZoneHint" xml:space="preserve">
+    <value>Bestimmt das aktuelle Datum, zum Beispiel ob ein bestellter Band schon erschienen ist.</value>
+  </data>
+  <data name="SystemSettings.Overridden" xml:space="preserve">
+    <value>Durch die Serverkonfiguration festgelegt. Hier nicht änderbar.</value>
+  </data>
+  <data name="SystemSettings.Saved" xml:space="preserve">
+    <value>Die Einstellungen wurden gespeichert.</value>
+  </data>
+  <data name="SystemSettings.LoadFailed" xml:space="preserve">
+    <value>Die Einstellungen konnten nicht geladen werden. Bitte versuche es erneut.</value>
+  </data>
+  <data name="SystemSettings.SaveFailed" xml:space="preserve">
+    <value>Die Einstellungen konnten nicht gespeichert werden. Bitte versuche es erneut.</value>
+  </data>
+  <data name="SystemSettings.Error.MissingAniListClientId" xml:space="preserve">
+    <value>Gib die Client-ID von AniList ein.</value>
+  </data>
+  <data name="SystemSettings.Error.MissingAniListClientSecret" xml:space="preserve">
+    <value>Gib das Client-Secret von AniList ein.</value>
+  </data>
+  <data name="SystemSettings.Error.UnknownTimeZone" xml:space="preserve">
+    <value>Wähle eine Zeitzone aus der Liste.</value>
+  </data>
   <data name="Setup.Title" xml:space="preserve">
     <value>Tsundoku einrichten</value>
   </data>
