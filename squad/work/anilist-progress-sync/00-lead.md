@@ -27,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-The implementer implements `02-planner.md` with the notes of `03-plan-reviewer.md` (`04-implementer.md`).
+A fresh reviewer reviews the branch (`05-reviewer.md`).
