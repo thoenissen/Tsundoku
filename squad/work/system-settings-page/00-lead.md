@@ -12,7 +12,8 @@ Verdict: running
 
 ## Maintainer answers
 
-_None yet._
+1. How the page treats a stored secret: option A of `01-planner.md`. The field stays empty with a hint that a value is stored; clearing the AniList client ID removes ID and secret together; a checkbox removes the Google Books key; everything applies with "Save".
+2. A setting overridden by the server configuration: option A of `01-planner.md`. The field is disabled and says that the server configuration sets it.
 
 ## Decisions
 
@@ -25,4 +26,4 @@ _None yet._
 
 ## Next step
 
-Waiting for the maintainer's answers to the two open questions of `01-planner.md`; then the planner folds them into `02-planner.md`.
+Planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
