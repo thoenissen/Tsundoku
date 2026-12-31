@@ -31,6 +31,7 @@ Tsundoku is a self-hosted progressive web app for tracking a shared manga and li
 - [Architecture](docs/architecture.md): short overview for contributors
 - [Operations](docs/operations.md): containers, reverse proxy, setup token, updates, backup and lock-out recovery
 - [Keycloak](docs/keycloak.md): realm and client configuration
+- [AniList](docs/anilist.md): registration of the AniList API client
 
 ## Deployment
 
