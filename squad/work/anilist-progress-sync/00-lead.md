@@ -23,8 +23,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Button for the manual sync on `/settings` (`01-planner.md`). Undecided.
-- The other writers of `AppUser` (`AccountApiEndpoints`, `UserProvisioningService`) do not take the change sequence lock first, so they can deadlock with a sync or a link (`03-plan-reviewer.md`). Undecided.
+- Button for the manual sync on `/settings` (`01-planner.md`). Decided: issue #111.
+- The other writers of `AppUser` (`AccountApiEndpoints`, `UserProvisioningService`) do not take the change sequence lock first, so they can deadlock with a sync or a link (`03-plan-reviewer.md`). Decided: issue #112.
 
 ## Next step
 
