@@ -25,6 +25,7 @@ No open pull request or branch claims either issue.
 | The two gaps of 7.2 (volume 0, `REPEATING`) are asked now instead of as follow-ups | They are domain rules that this run implements for the first time and shows to users | `01-planner.md` |
 | Notes 1, 2, 4 and 5 of the plan review are taken into the implementation without a plan revision; note 3 stays as planned | Small and internal; note 3 is acceptable according to the review itself | `03-plan-reviewer.md` |
 | Repair round 1 covers findings #1 (blocking) and #2 (note) of the review | Both are in the same style rules of the volume tile; the uneven numbers are introduced by this change | `05-reviewer.md` |
+| Note #3 of the second review (wording of one style comment) is not repaired | It does not justify another repair and review round | `07-reviewer.md` |
 
 ## Follow-up candidates
 - 7.2: volume 0 and `REPEATING` (`01-planner.md`); part of this run (maintainer answer 4).
@@ -33,4 +34,4 @@ No open pull request or branch claims either issue.
 - In German at 320 px, the labels of the bottom navigation touch each other; existed before this run (`06-implementer.md`). Undecided.
 
 ## Next step
-Repair round 1 done (`06-implementer.md`). A fresh reviewer writes `07-reviewer.md`.
+Review passed (`07-reviewer.md`, both issues). Waiting for the maintainer's decision on the three undecided follow-up candidates (recommended: one common issue). Then delete `squad/work/read-state-anilist-sync/` and open the pull request.
