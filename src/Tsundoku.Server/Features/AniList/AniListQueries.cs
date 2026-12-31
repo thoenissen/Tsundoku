@@ -4,7 +4,7 @@ namespace Tsundoku.Server.Features.AniList;
 /// GraphQL documents sent to AniList
 /// </summary>
 /// <remarks>
-/// Both queries are limited to the formats Tsundoku supports, so media of any other kind is never returned.
+/// The queries for media are limited to the formats Tsundoku supports, so media of any other kind is never returned.
 /// </remarks>
 internal static class AniListQueries
 {
@@ -43,6 +43,19 @@ internal static class AniListQueries
                                   }
                                 }
                                 """;
+
+    /// <summary>
+    /// Gets the account the access token of the request belongs to
+    /// </summary>
+    public const string Viewer = """
+                                 query {
+                                   Viewer {
+                                     id
+                                     name
+                                     avatar { large }
+                                   }
+                                 }
+                                 """;
 
     #endregion // Constants
 }

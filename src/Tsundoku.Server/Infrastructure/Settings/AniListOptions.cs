@@ -26,5 +26,11 @@ public sealed class AniListOptions
     /// </summary>
     public string? ClientSecret { get; set; }
 
+    /// <summary>
+    /// Whether the client ID and the client secret are set, without which no account can be linked
+    /// </summary>
+    public bool IsConfigured => string.IsNullOrWhiteSpace(ClientId) == false
+                                && string.IsNullOrWhiteSpace(ClientSecret) == false;
+
     #endregion // Properties
 }

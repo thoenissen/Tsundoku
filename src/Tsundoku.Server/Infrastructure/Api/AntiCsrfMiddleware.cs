@@ -3,7 +3,7 @@ using Tsundoku.Shared.Api;
 namespace Tsundoku.Server.Infrastructure.Api;
 
 /// <summary>
-/// Rejects API requests without the anti-CSRF header, except those reading a cover image
+/// Rejects API requests without the anti-CSRF header, except those reading a cover image and the return from AniList
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,6 +14,10 @@ namespace Tsundoku.Server.Infrastructure.Api;
 /// <c>GET</c> requests for cover images are exempt, because an <c>img</c> element cannot send the header. They change no stored
 /// data, the <c>SameSite=Strict</c> cookie keeps out other sites, and <c>Cross-Origin-Resource-Policy: same-origin</c> prevents
 /// other hosts of the same site from embedding the images.
+/// </para>
+/// <para>
+/// The return from AniList is exempt as well, because it is a navigation started by another site. It is protected by a random
+/// <c>state</c>, which has to match the encrypted <c>SameSite=Lax</c> cookie of the browser that started the link.
 /// </para>
 /// </remarks>
 public sealed class AntiCsrfMiddleware
@@ -51,6 +55,7 @@ public sealed class AntiCsrfMiddleware
     {
         if (ApiPaths.IsApiRequest(context.Request)
             && ApiPaths.IsCoverImageRequest(context.Request) == false
+            && ApiPaths.IsAniListCallbackRequest(context.Request) == false
             && string.Equals(context.Request.Headers[ApiHeaders.Csrf], ApiHeaders.CsrfValue, StringComparison.Ordinal) == false)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;

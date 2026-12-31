@@ -9,7 +9,7 @@ using Polly.Retry;
 namespace Tsundoku.Server.Features.AniList;
 
 /// <summary>
-/// Extension methods to register the AniList client
+/// Extension methods to register the AniList clients and the account linking
 /// </summary>
 public static class AniListExtensions
 {
@@ -57,12 +57,13 @@ public static class AniListExtensions
     #region Methods
 
     /// <summary>
-    /// Registers <see cref="AniListClient"/> with its rate limit handling and resilience pipeline
+    /// Registers <see cref="AniListClient"/> with its rate limit handling and resilience pipeline, and the services linking the accounts of the users
     /// </summary>
     /// <param name="services">Service collection</param>
     /// <returns>The service collection</returns>
     /// <remarks>
     /// The handlers are registered from the outside in. The timeout of an attempt is the innermost one, so waiting for the rate limit does not count as a slow attempt.
+    /// <see cref="AniListOAuthClient"/> uses none of them: a code can be redeemed only once, and the rate limit belongs to the GraphQL API.
     /// </remarks>
     public static IServiceCollection AddTsundokuAniList(this IServiceCollection services)
     {
@@ -84,6 +85,20 @@ public static class AniListExtensions
         client.AddResilienceHandler("retry", ConfigureRetry);
         client.AddHttpMessageHandler<AniListRateLimitHandler>();
         client.AddResilienceHandler("attempt", ConfigureAttempt);
+
+        services.AddHttpClient<AniListOAuthClient>(oauthClient =>
+                                                   {
+                                                       oauthClient.BaseAddress = new Uri(AniListOAuthClient.BaseAddress);
+                                                       oauthClient.Timeout = AniListOAuthClient.RequestTimeout;
+                                                       oauthClient.MaxResponseContentBufferSize = MaxResponseSize;
+                                                   })
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                                                          {
+                                                              AllowAutoRedirect = false
+                                                          });
+
+        services.AddSingleton<AniListLinkStateProtector>();
+        services.AddScoped<AniListLinkService>();
 
         return services;
     }

@@ -149,6 +149,51 @@
   <data name="Settings.Version" xml:space="preserve">
     <value>Version {0}</value>
   </data>
+  <data name="AniListLink.Title" xml:space="preserve">
+    <value>AniList</value>
+  </data>
+  <data name="AniListLink.Intro" xml:space="preserve">
+    <value>Link your AniList account so that Tsundoku can read your reading progress.</value>
+  </data>
+  <data name="AniListLink.NotConfigured" xml:space="preserve">
+    <value>Linking needs an AniList API client. Enter it in the system settings first.</value>
+  </data>
+  <data name="AniListLink.Link" xml:space="preserve">
+    <value>Link AniList account</value>
+  </data>
+  <data name="AniListLink.LinkAgain" xml:space="preserve">
+    <value>Link again</value>
+  </data>
+  <data name="AniListLink.Unlink" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
+  <data name="AniListLink.UnlinkQuestion" xml:space="preserve">
+    <value>Unlink the AniList account "{0}"? You can link it again at any time.</value>
+  </data>
+  <data name="AniListLink.ValidUntil" xml:space="preserve">
+    <value>Valid until {0}</value>
+  </data>
+  <data name="AniListLink.Expired" xml:space="preserve">
+    <value>The link expired on {0}. Link your account again.</value>
+  </data>
+  <data name="AniListLink.Outcome.Linked" xml:space="preserve">
+    <value>Your AniList account is linked.</value>
+  </data>
+  <data name="AniListLink.Outcome.Denied" xml:space="preserve">
+    <value>AniList was not linked because access was denied.</value>
+  </data>
+  <data name="AniListLink.Outcome.InvalidState" xml:space="preserve">
+    <value>The request to link AniList is invalid or has expired. Please start again.</value>
+  </data>
+  <data name="AniListLink.Outcome.Failed" xml:space="preserve">
+    <value>AniList could not be linked. Please try again.</value>
+  </data>
+  <data name="AniListLink.LoadFailed" xml:space="preserve">
+    <value>The AniList link could not be loaded. Please try again.</value>
+  </data>
+  <data name="AniListLink.UnlinkFailed" xml:space="preserve">
+    <value>The link could not be removed. Please try again.</value>
+  </data>
   <data name="SystemSettings.AniList" xml:space="preserve">
     <value>AniList</value>
   </data>

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-using Tsundoku.Server.Infrastructure.Api;
+using Tsundoku.Server.Features.AniList;
 using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Shared.Features.Settings;
 
@@ -87,14 +87,9 @@ public sealed class SystemSettingsEditor
         var general = _generalOptions.CurrentValue;
         var aniList = _aniListOptions.CurrentValue;
 
-        if (general.TryGetPublicOrigin(out var origin) == false)
-        {
-            origin = $"{request.Scheme}://{request.Host}{request.PathBase}";
-        }
-
         return new SystemSettingsResponse
                {
-                   AniListRedirectUrl = origin + ApiPaths.AniListCallback,
+                   AniListRedirectUrl = AniListRedirectUrl.Create(general, request),
                    AniListClientId = aniList.ClientId,
                    HasAniListClientSecret = string.IsNullOrWhiteSpace(aniList.ClientSecret) == false,
                    HasGoogleBooksApiKey = string.IsNullOrWhiteSpace(_metadataOptions.CurrentValue.GoogleBooksApiKey) == false,

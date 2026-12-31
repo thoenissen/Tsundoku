@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
@@ -13,7 +14,7 @@ namespace Tsundoku.Server.Features.AniList;
 /// Client of the AniList GraphQL API
 /// </summary>
 /// <remarks>
-/// Every failure is reported as <see cref="AniListException"/> and logged without the search text.
+/// Every failure is reported as <see cref="AniListException"/> and logged without the search text and the access token.
 /// </remarks>
 public sealed class AniListClient
 {
@@ -66,7 +67,7 @@ public sealed class AniListClient
     {
         return ReportFailuresAsync<IReadOnlyList<AniListMediaResponse>>(async () =>
                                                                         {
-                                                                            using (var response = await SendAsync(AniListQueries.Search, "search", query, cancellationToken))
+                                                                            using (var response = await SendAsync(AniListQueries.Search, CreateVariables("search", query), null, cancellationToken))
                                                                             {
                                                                                 var data = await ReadDataAsync<AniListSearchData>(response, cancellationToken);
                                                                                 var media = data.Page?.Media ?? throw CreateMissingDataException();
@@ -90,7 +91,7 @@ public sealed class AniListClient
     {
         return ReportFailuresAsync(async () =>
                                    {
-                                       using (var response = await SendAsync(AniListQueries.Media, "id", id, cancellationToken))
+                                       using (var response = await SendAsync(AniListQueries.Media, CreateVariables("id", id), null, cancellationToken))
                                        {
                                            if (response.StatusCode == HttpStatusCode.NotFound)
                                            {
@@ -103,6 +104,48 @@ public sealed class AniListClient
                                        }
                                    },
                                    cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the account an access token belongs to
+    /// </summary>
+    /// <param name="accessToken">Access token of the user</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The account</returns>
+    /// <exception cref="AniListException">AniList did not answer successfully</exception>
+    public Task<AniListAccount> GetViewerAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        return ReportFailuresAsync(async () =>
+                                   {
+                                       using (var response = await SendAsync(AniListQueries.Viewer, new Dictionary<string, object>(), accessToken, cancellationToken))
+                                       {
+                                           var data = await ReadDataAsync<AniListViewerData>(response, cancellationToken);
+
+                                           return data.Viewer is { Name: { } name } viewer
+                                                      ? new AniListAccount
+                                                        {
+                                                            Id = viewer.Id,
+                                                            Name = name,
+                                                            AvatarUrl = viewer.Avatar?.Large
+                                                        }
+                                                      : throw CreateMissingDataException();
+                                       }
+                                   },
+                                   cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the variables of a query with a single one
+    /// </summary>
+    /// <param name="name">Name of the variable</param>
+    /// <param name="value">Value of the variable</param>
+    /// <returns>The variables</returns>
+    private static Dictionary<string, object> CreateVariables(string name, object value)
+    {
+        return new Dictionary<string, object>
+               {
+                   [name] = value
+               };
     }
 
     /// <summary>
@@ -143,27 +186,29 @@ public sealed class AniListClient
     }
 
     /// <summary>
-    /// Sends a GraphQL query with a single variable
+    /// Sends a GraphQL query
     /// </summary>
     /// <param name="query">GraphQL document</param>
-    /// <param name="variableName">Name of the variable</param>
-    /// <param name="variableValue">Value of the variable</param>
+    /// <param name="variables">Values of the variables of the document</param>
+    /// <param name="accessToken">Access token of the user, or <see langword="null"/> for a query that needs none</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>The response</returns>
-    private async Task<HttpResponseMessage> SendAsync(string query, string variableName, object variableValue, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(string query, IReadOnlyDictionary<string, object> variables, string? accessToken, CancellationToken cancellationToken)
     {
         var body = new AniListRequest
                    {
                        Query = query,
-                       Variables = new Dictionary<string, object>
-                                   {
-                                       [variableName] = variableValue
-                                   }
+                       Variables = variables
                    };
 
         using (var request = new HttpRequestMessage(HttpMethod.Post, string.Empty))
         {
             request.Content = new StringContent(JsonSerializer.Serialize(body, JsonSerializerOptions.Web), Encoding.UTF8, "application/json");
+
+            if (accessToken != null)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            }
 
             _rateLimiter.StartDeadline(request);
 

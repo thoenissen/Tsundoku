@@ -148,6 +148,17 @@ public sealed class FakeAniListServer : IDisposable
     }
 
     /// <summary>
+    /// Lets the registered client of the authorization server send its requests to this server
+    /// </summary>
+    /// <param name="services">Service collection</param>
+    public void ConfigureOAuthClient(IServiceCollection services)
+    {
+        var url = _server.Url ?? throw new InvalidOperationException("The server is not running.");
+
+        services.AddHttpClient<AniListOAuthClient>(client => client.BaseAddress = new Uri(url));
+    }
+
+    /// <summary>
     /// Adds a response, which is repeated if it is the last one
     /// </summary>
     /// <param name="statusCode">Status code</param>
