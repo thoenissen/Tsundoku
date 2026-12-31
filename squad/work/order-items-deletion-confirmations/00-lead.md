@@ -7,7 +7,7 @@ Verdict: running
 - Maintainer's instruction for this run: additionally check the layout of the changed pages in Chromium against a stubbed API, at phone and desktop width, in German and English.
 
 ## Maintainer answers
-None yet.
+- Text of the hint (`01-planner.md`, open question 1): option A, with the number of order items, in the wording the planner proposed.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -17,4 +17,4 @@ None yet.
 None yet.
 
 ## Next step
-Waiting for the maintainer to choose the text of the hint (open question of `01-planner.md`); then the plan reviewer.
+Planner folds the answer into `02-planner.md`; then the plan reviewer.
