@@ -68,6 +68,18 @@ else
                 <OrderForm Order="Order" IsLocked="IsLocked" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
             </section>
         }
+        else if (editor == OrderDetailEditor.AddItems)
+        {
+            <AddOrderItemsForm Draft="_itemsDraft"
+                               ExcludedVolumeIds="GetExcludedVolumeIds()"
+                               ShowErrors="_isValidated"
+                               IsLocked="IsLocked"
+                               OnVolumeToggled="ToggleVolume"
+                               OnItemRemoved="RemoveDraftItem"
+                               OnChanged="StateHasChanged"
+                               OnSubmitted="AddItemsAsync"
+                               OnCancelled="CloseEditor" />
+        }
         else if (editor == OrderDetailEditor.DeleteOrder)
         {
             <section class="card">
@@ -77,8 +89,9 @@ else
         }
         else if (editor == OrderDetailEditor.None)
         {
-            <div class="edition__actions">
+            <div class="edition__actions order-actions">
                 <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.EditOrder, null)">@L["OrderDetail.Edit"]</button>
+                <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.AddItems, null)">@L["OrderDetail.AddItems"]</button>
                 <button type="button" class="button" @onclick="() => OpenEditor(OrderDetailEditor.DeleteOrder, null)">@L["OrderDetail.Delete"]</button>
             </div>
         }

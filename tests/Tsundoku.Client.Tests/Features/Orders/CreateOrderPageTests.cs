@@ -43,7 +43,7 @@ public sealed class CreateOrderPageTests : ClientTestContext
     /// <summary>
     /// Text shown at an item whose volume cannot be ordered any more
     /// </summary>
-    private const string UnavailableText = "This volume was received or deleted in the meantime. Remove it to create the order.";
+    private const string UnavailableText = "This volume was received or deleted in the meantime. Remove it to continue.";
 
     #endregion // Constants
 

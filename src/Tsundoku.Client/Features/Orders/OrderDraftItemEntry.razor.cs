@@ -7,7 +7,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Orders;
 
 /// <summary>
-/// Volume of an order that is not created yet, with the values entered for it
+/// Volume chosen for a new or an existing order, with the values entered for it
 /// </summary>
 /// <remarks>
 /// The component only raises events; the page changes the draft.

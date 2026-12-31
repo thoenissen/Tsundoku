@@ -15,7 +15,7 @@ public sealed class OrderDraft
     /// <summary>
     /// Chosen volumes
     /// </summary>
-    private readonly List<OrderDraftItem> _items = [];
+    private readonly OrderItemsDraft _itemsDraft = new();
 
     #endregion // Fields
 
@@ -29,7 +29,7 @@ public sealed class OrderDraft
     /// <summary>
     /// Chosen volumes, each of them once
     /// </summary>
-    public IReadOnlyList<OrderDraftItem> Items => _items;
+    public IReadOnlyList<OrderDraftItem> Items => _itemsDraft.Items;
 
     /// <summary>
     /// Number of volumes of the initial selection that were left out, because they are already received
@@ -82,22 +82,7 @@ public sealed class OrderDraft
     /// <param name="culture">Culture deciding about the decimal separator</param>
     public void Add(CollectionStore store, Guid volumeId, DateOnly today, CultureInfo culture)
     {
-        if (_items.Exists(item => item.Volume.Id == volumeId)
-            || store.FindVolume(volumeId) is not { } volume
-            || OrderItemRules.CanBeOrdered(volume.Status) == false
-            || store.FindEdition(volume.EditionId) is not { } edition
-            || store.FindSeries(edition.SeriesId) is not { } series)
-        {
-            return;
-        }
-
-        _items.Add(new OrderDraftItem
-                   {
-                       Volume = volume,
-                       Edition = edition,
-                       Series = series,
-                       Input = OrderItemInput.FromVolume(volume, today, culture)
-                   });
+        _itemsDraft.Add(store, volumeId, today, culture);
     }
 
     /// <summary>
@@ -107,7 +92,7 @@ public sealed class OrderDraft
     /// <returns><see langword="true"/> if the volume was part of the draft</returns>
     public bool Remove(Guid volumeId)
     {
-        return _items.RemoveAll(item => item.Volume.Id == volumeId) > 0;
+        return _itemsDraft.Remove(volumeId);
     }
 
     /// <summary>
@@ -118,8 +103,7 @@ public sealed class OrderDraft
     public bool IsValid(CollectionStore store)
     {
         return Input.IsValid
-               && _items.Count > 0
-               && _items.TrueForAll(item => item.Input.IsPriceValid && item.IsAvailable(store));
+               && _itemsDraft.IsValid(store);
     }
 
     #endregion // Methods

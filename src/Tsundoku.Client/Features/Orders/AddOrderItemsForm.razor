@@ -1,0 +1,32 @@
+<h2>@L["OrderDetail.AddItems"]</h2>
+<section class="card">
+    <OrderVolumePicker SelectedVolumeIds="Draft.Items.Select(item => item.Volume.Id).ToHashSet()" ExcludedVolumeIds="ExcludedVolumeIds" OnVolumeToggled="OnVolumeToggled" />
+</section>
+
+@if (Draft.Items.Count == 0)
+{
+    if (ShowErrors)
+    {
+        <p id="add-order-items-missing" class="form__error" role="alert">@L["CreateOrder.VolumesMissing"]</p>
+    }
+    else
+    {
+        <p id="add-order-items-none">@L["CreateOrder.NoItems"]</p>
+    }
+}
+@foreach (var item in Draft.Items)
+{
+    <section @key="item.Volume.Id" id="order-draft-item-@item.Volume.Id" class="card order-draft-item">
+        <OrderDraftItemEntry Item="item"
+                             ShowErrors="ShowErrors"
+                             IsLocked="IsLocked"
+                             OnChanged="OnChanged"
+                             OnRemoved="() => OnItemRemoved.InvokeAsync(item.Volume.Id)" />
+    </section>
+}
+
+@* There is no form element, so that the enter key does not add the volumes in the search. *@
+<div class="form__actions create-order-actions">
+    <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+    <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="OnSubmitted">@L["OrderDetail.AddItems"]</button>
+</div>

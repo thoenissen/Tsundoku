@@ -16,6 +16,11 @@ public enum OrderDetailProblem
     NotSaved,
 
     /// <summary>
+    /// At least one of the volumes to add was refused, for example because it was received in the meantime; the others are added
+    /// </summary>
+    ItemsNotAdded,
+
+    /// <summary>
     /// The server did not answer, so it is not known whether the change is saved
     /// </summary>
     Unconfirmed

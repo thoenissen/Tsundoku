@@ -6,7 +6,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Orders;
 
 /// <summary>
-/// Volume chosen for an order that is not created yet
+/// Volume chosen for a new or an existing order, to which it is not added yet
 /// </summary>
 /// <remarks>
 /// The volume, its edition and its series are kept as they were when the volume was added, so that the item can still be recognized

@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Features.Series;
@@ -46,6 +48,12 @@ public partial class OrderVolumePicker : IDisposable
     public required IReadOnlySet<Guid> SelectedVolumeIds { get; set; }
 
     /// <summary>
+    /// Identifiers of volumes that are not offered, although they can be ordered
+    /// </summary>
+    [Parameter]
+    public IReadOnlySet<Guid> ExcludedVolumeIds { get; set; } = FrozenSet<Guid>.Empty;
+
+    /// <summary>
     /// Raised with the identifier of a volume when the user selects or deselects it
     /// </summary>
     [Parameter]
@@ -64,10 +72,15 @@ public partial class OrderVolumePicker : IDisposable
     /// <summary>
     /// Finds the editions matching the search
     /// </summary>
-    /// <returns>The editions, at most one more than are shown</returns>
+    /// <returns>The editions with at least one offered volume, at most one more than are shown</returns>
     private IReadOnlyList<OrderableEdition> FindMatches()
     {
         return _editions.Where(entry => TitleSearch.Matches(_search, entry.Series.TitleRomaji, entry.Series.TitleEnglish, entry.Series.TitleNative, entry.Edition.Name))
+                        .Select(entry => entry with
+                                               {
+                                                   Volumes = entry.Volumes.Where(volume => ExcludedVolumeIds.Contains(volume.Id) == false).ToList()
+                                               })
+                        .Where(entry => entry.Volumes.Count > 0)
                         .Take(MaxEditionCount + 1)
                         .ToList();
     }
