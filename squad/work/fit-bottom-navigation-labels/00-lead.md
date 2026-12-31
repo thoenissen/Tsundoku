@@ -18,8 +18,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-None.
+- Wrap a long version text on the settings page, which widens `/settings` beyond a phone's screen (`01-planner.md`). Undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Plan is ready without open questions (`01-planner.md`). Plan reviewer writes `02-plan-reviewer.md`.
