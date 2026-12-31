@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231200947_AddAniListAccount";
+    public override string LastMigrationId => "20261231212203_AddReadingProgress";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -399,6 +399,74 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("order_items");
             });
 
+        modelBuilder.Entity("Tsundoku.Data.Entities.ReadingProgress", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AniListMediaId")
+                    .HasColumnType("integer")
+                    .HasColumnName("ani_list_media_id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("ListStatus")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("list_status");
+
+                b.Property<int>("ProgressChapters")
+                    .HasColumnType("integer")
+                    .HasColumnName("progress_chapters");
+
+                b.Property<int>("ProgressVolumes")
+                    .HasColumnType("integer")
+                    .HasColumnName("progress_volumes");
+
+                b.Property<DateTimeOffset>("SyncedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("synced_at");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_reading_progress");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_reading_progress_change_sequence");
+
+                b.HasIndex("UserId", "AniListMediaId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_reading_progress_user_id_ani_list_media_id")
+                    .HasFilter("NOT is_deleted");
+
+                b.ToTable("reading_progress");
+            });
+
         modelBuilder.Entity("Tsundoku.Data.Entities.Series", b =>
             {
                 b.Property<Guid>("Id")
@@ -630,6 +698,16 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired()
                     .HasConstraintName("fk_order_items_volumes_volume_id");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.ReadingProgress", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_reading_progress_app_users_user_id");
             });
 
         modelBuilder.Entity("Tsundoku.Data.Entities.Series", b =>

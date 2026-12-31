@@ -1,4 +1,5 @@
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -243,6 +244,18 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the reading progress of all users
+    /// </summary>
+    /// <returns>The reading progress in no particular order</returns>
+    public IReadOnlyList<ReadingProgressDto> GetReadingProgress()
+    {
+        return _view.ReadingProgress
+                    .Values
+                    .Where(progress => progress.IsDeleted == false)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Adds dispatched commands, whose changes are visible at once
     /// </summary>
     /// <param name="commands">Commands</param>
@@ -315,6 +328,7 @@ public sealed class CollectionStore
         Upsert(_confirmed.Volumes, changes.Volumes);
         Upsert(_confirmed.Orders, changes.Orders);
         Upsert(_confirmed.OrderItems, changes.OrderItems);
+        Upsert(_confirmed.ReadingProgress, changes.ReadingProgress);
 
         _pending.RemoveAll(pending => pending.IsAcknowledged);
 

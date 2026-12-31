@@ -137,6 +137,30 @@ public sealed class FakeAniListServer : IDisposable
     #region Methods
 
     /// <summary>
+    /// Creates the answer to a request for a manga list
+    /// </summary>
+    /// <param name="hasNextChunk">Whether the list has another chunk</param>
+    /// <param name="entries">Entries of the only list as JSON objects</param>
+    /// <returns>The body of the response</returns>
+    public static string CreateListResult(bool hasNextChunk, params string[] entries)
+    {
+        return $$"""{ "data": { "MediaListCollection": { "hasNextChunk": {{(hasNextChunk ? "true" : "false")}}, "lists": [{ "entries": [{{string.Join(", ", entries)}}] }] } } }""";
+    }
+
+    /// <summary>
+    /// Creates an entry of a manga list
+    /// </summary>
+    /// <param name="mediaId">Identifier of the medium</param>
+    /// <param name="volumes">Number of volumes read</param>
+    /// <param name="chapters">Number of chapters read</param>
+    /// <param name="status">Status at AniList</param>
+    /// <returns>The JSON object</returns>
+    public static string CreateListEntry(int mediaId, int volumes = 1, int chapters = 10, string status = "CURRENT")
+    {
+        return $$"""{ "mediaId": {{mediaId}}, "status": "{{status}}", "progress": {{chapters}}, "progressVolumes": {{volumes}} }""";
+    }
+
+    /// <summary>
     /// Lets the registered AniList client send its requests to this server
     /// </summary>
     /// <param name="services">Service collection</param>
@@ -183,6 +207,35 @@ public sealed class FakeAniListServer : IDisposable
         {
             Respond(429, string.Empty, ("Retry-After", retryAfter));
         }
+    }
+
+    /// <summary>
+    /// Adds a response with a complete manga list, which is repeated if it is the last one
+    /// </summary>
+    /// <param name="entries">Entries created by <see cref="CreateListEntry"/></param>
+    public void RespondList(params string[] entries)
+    {
+        Respond(200, CreateListResult(false, entries));
+    }
+
+    /// <summary>
+    /// Adds a response that is held back until it is released or the server is disposed
+    /// </summary>
+    /// <param name="statusCode">Status code</param>
+    /// <param name="body">Body</param>
+    /// <returns>Source whose completion releases the response</returns>
+    public TaskCompletionSource HoldResponse(int statusCode, string body)
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        AddResponse(async () =>
+                    {
+                        await Task.WhenAny(release.Task, _release.Task);
+
+                        return CreateResponse(statusCode, body, []);
+                    });
+
+        return release;
     }
 
     /// <summary>

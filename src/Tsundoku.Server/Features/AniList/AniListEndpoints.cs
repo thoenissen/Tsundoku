@@ -42,6 +42,24 @@ public static class AniListEndpoints
     }
 
     /// <summary>
+    /// Creates the answer to a request AniList did not answer successfully
+    /// </summary>
+    /// <param name="exception">Failure of AniList</param>
+    /// <param name="response">Current response</param>
+    /// <returns>503 with <c>Retry-After</c> if AniList limits the rate; otherwise 502</returns>
+    internal static IResult CreateFailureResponse(AniListException exception, HttpResponse response)
+    {
+        if (exception.RetryAfter == null)
+        {
+            return Results.StatusCode(StatusCodes.Status502BadGateway);
+        }
+
+        response.Headers.RetryAfter = Math.Ceiling(exception.RetryAfter.Value.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    /// <summary>
     /// Searches AniList for manga, light novels and one-shots
     /// </summary>
     /// <param name="query">Search text</param>
@@ -86,24 +104,6 @@ public static class AniListEndpoints
         {
             return CreateFailureResponse(exception, response);
         }
-    }
-
-    /// <summary>
-    /// Creates the answer to a request AniList did not answer successfully
-    /// </summary>
-    /// <param name="exception">Failure of AniList</param>
-    /// <param name="response">Current response</param>
-    /// <returns>503 with <c>Retry-After</c> if AniList limits the rate; otherwise 502</returns>
-    private static IResult CreateFailureResponse(AniListException exception, HttpResponse response)
-    {
-        if (exception.RetryAfter == null)
-        {
-            return Results.StatusCode(StatusCodes.Status502BadGateway);
-        }
-
-        response.Headers.RetryAfter = Math.Ceiling(exception.RetryAfter.Value.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-
-        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     /// <summary>

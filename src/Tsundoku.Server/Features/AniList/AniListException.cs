@@ -26,5 +26,10 @@ public sealed class AniListException : Exception
     /// </summary>
     public TimeSpan? RetryAfter { get; init; }
 
+    /// <summary>
+    /// Whether AniList did not accept the access token, so only linking the account again helps
+    /// </summary>
+    public bool IsTokenInvalid { get; init; }
+
     #endregion // Properties
 }

@@ -398,6 +398,85 @@ public sealed class AniListLinkApiTests : IClassFixture<PostgreSqlFixture>, IAsy
     }
 
     /// <summary>
+    /// Unlinking marks the reading progress of the user as deleted, but not the one of another user with the same account
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnlinkDeletesProgress()
+    {
+        RespondAccount("token-1", 7, "Alice");
+        RespondAccount("token-2", 7, "Alice");
+
+        using (var first = await CreateSignedInClientAsync("user-1"))
+        {
+            using (var second = await CreateSignedInClientAsync("user-2"))
+            {
+                Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(first));
+                Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(second));
+
+                await AddProgressAsync("user-1");
+                await AddProgressAsync("user-2");
+                await UnlinkAsync(first);
+            }
+        }
+
+        Assert.Equal([true, true], await GetProgressAsync("user-1"));
+        Assert.Equal([false, false], await GetProgressAsync("user-2"));
+    }
+
+    /// <summary>
+    /// Linking another account marks the reading progress of the previous one as deleted, but not the one of other users
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LinkingOtherAccountDeletesProgress()
+    {
+        RespondAccount("token-1", 7, "Alice");
+        RespondAccount("token-2", 8, "Bob");
+        RespondAccount("token-3", 8, "Bob");
+
+        using (var first = await CreateSignedInClientAsync("user-1"))
+        {
+            using (var second = await CreateSignedInClientAsync("user-2"))
+            {
+                Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(first));
+                Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(second));
+
+                await AddProgressAsync("user-1");
+                await AddProgressAsync("user-2");
+
+                Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(first));
+            }
+        }
+
+        Assert.Equal([true, true], await GetProgressAsync("user-1"));
+        Assert.Equal([false, false], await GetProgressAsync("user-2"));
+    }
+
+    /// <summary>
+    /// Linking the same account again keeps its reading progress
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RenewingLinkKeepsProgress()
+    {
+        RespondAccount("token-1", 7, "Alice");
+        RespondAccount("token-2", 7, "Alice");
+
+        using (var client = await CreateSignedInClientAsync("user-1"))
+        {
+            Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(client));
+
+            await AddProgressAsync("user-1");
+
+            Assert.Equal(AniListLinkOutcome.Linked, await LinkAsync(client));
+        }
+
+        Assert.Equal((7, "token-2"), await GetStoredAccountAsync("user-1"));
+        Assert.Equal([false, false], await GetProgressAsync("user-1"));
+    }
+
+    /// <summary>
     /// If AniList does not issue a token, an existing link stays as it is
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -623,6 +702,50 @@ public sealed class AniListLinkApiTests : IClassFixture<PostgreSqlFixture>, IAsy
                               .AppUsers
                               .AsNoTracking()
                               .SingleAsync(user => user.KeycloakSubject == subject, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Stores the reading progress of a user for two media
+    /// </summary>
+    /// <param name="subject">Subject at the OpenID Connect provider</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AddProgressAsync(string subject)
+    {
+        var user = await GetUserAsync(subject);
+
+        await using (var scope = Application.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<TsundokuDbContext>();
+
+            context.ReadingProgress.AddRange(new[] { 1, 2 }.Select(mediaId => new ReadingProgress
+                                                                              {
+                                                                                  UserId = user.Id,
+                                                                                  AniListMediaId = mediaId
+                                                                              }));
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Gets whether the reading progress of a user is deleted
+    /// </summary>
+    /// <param name="subject">Subject at the OpenID Connect provider</param>
+    /// <returns>One value per stored progress</returns>
+    private async Task<IReadOnlyList<bool>> GetProgressAsync(string subject)
+    {
+        var user = await GetUserAsync(subject);
+
+        await using (var scope = Application.Services.CreateAsyncScope())
+        {
+            return await scope.ServiceProvider
+                              .GetRequiredService<TsundokuDbContext>()
+                              .ReadingProgress
+                              .IgnoreQueryFilters()
+                              .Where(progress => progress.UserId == user.Id)
+                              .Select(progress => progress.IsDeleted)
+                              .ToListAsync(TestContext.Current.CancellationToken);
         }
     }
 

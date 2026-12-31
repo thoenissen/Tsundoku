@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Server.Features.AniList;
 using Tsundoku.Shared.Features.AniList;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 
 namespace Tsundoku.Server.Tests.Features.AniList;
@@ -297,6 +298,151 @@ public sealed class AniListClientTests : IAsyncDisposable
 
         await Assert.ThrowsAsync<AniListException>(() => _client.GetViewerAsync("access-token", TestContext.Current.CancellationToken));
 
+        Assert.Single(_server.Requests);
+    }
+
+    /// <summary>
+    /// The manga list is requested with the token of the user and mapped to the terms of Tsundoku
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task GetMediaListReturnsMappedEntries()
+    {
+        _server.RespondList(FakeAniListServer.CreateListEntry(1, 2, 14),
+                            FakeAniListServer.CreateListEntry(2, 0, 0, "PLANNING"),
+                            FakeAniListServer.CreateListEntry(3, 12, 110, "COMPLETED"),
+                            FakeAniListServer.CreateListEntry(4, 1, 5, "DROPPED"),
+                            FakeAniListServer.CreateListEntry(5, 3, 20, "PAUSED"),
+                            FakeAniListServer.CreateListEntry(6, 4, 30, "REPEATING"),
+                            FakeAniListServer.CreateListEntry(7, 5, 40, "SOMETHING_NEW"),
+                            """{ "mediaId": 8 }""",
+                            """{ "mediaId": 9, "status": null, "progress": null, "progressVolumes": null }""");
+
+        var entries = await _client.GetMediaListAsync(7, "access-token", TestContext.Current.CancellationToken);
+
+        Assert.Equal([
+                         (1, 2, 14, ReadingListStatus.Current),
+                         (2, 0, 0, ReadingListStatus.Planning),
+                         (3, 12, 110, ReadingListStatus.Completed),
+                         (4, 1, 5, ReadingListStatus.Dropped),
+                         (5, 3, 20, ReadingListStatus.Paused),
+                         (6, 4, 30, ReadingListStatus.Repeating),
+                         (7, 5, 40, null),
+                         (8, 0, 0, null),
+                         (9, 0, 0, null)
+                     ],
+                     entries.Select(entry => (entry.MediaId, entry.ProgressVolumes, entry.ProgressChapters, entry.Status)));
+
+        var request = Assert.Single(_server.Requests);
+
+        Assert.Equal("Bearer access-token", request.Headers?["Authorization"].ToString());
+        Assert.NotNull(request.Body);
+
+        using (var document = JsonDocument.Parse(request.Body))
+        {
+            Assert.Contains("type: MANGA", document.RootElement.GetProperty("query").GetString(), StringComparison.Ordinal);
+            Assert.Equal(7, document.RootElement.GetProperty("variables").GetProperty("userId").GetInt32());
+        }
+    }
+
+    /// <summary>
+    /// A long list is requested in chunks until AniList announces no further one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task MediaListIsReadInChunks()
+    {
+        _server.Respond(200, FakeAniListServer.CreateListResult(true, FakeAniListServer.CreateListEntry(1), FakeAniListServer.CreateListEntry(2)));
+        _server.RespondList(FakeAniListServer.CreateListEntry(3));
+
+        var entries = await _client.GetMediaListAsync(7, "access-token", TestContext.Current.CancellationToken);
+
+        Assert.Equal([1, 2, 3], entries.Select(entry => entry.MediaId));
+        Assert.Equal([(1, AniListClient.ListChunkSize), (2, AniListClient.ListChunkSize)],
+                     _server.Requests.Select(request =>
+                                             {
+                                                 using (var document = JsonDocument.Parse(request.Body ?? string.Empty))
+                                                 {
+                                                     var variables = document.RootElement.GetProperty("variables");
+
+                                                     return (variables.GetProperty("chunk").GetInt32(), variables.GetProperty("perChunk").GetInt32());
+                                                 }
+                                             }));
+    }
+
+    /// <summary>
+    /// An entry that occurs in the status list and in custom ones is returned once, and one that only occurs in a custom list is not lost
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EntryOfSeveralListsIsReturnedOnce()
+    {
+        _server.Respond(200, $$$"""{ "data": { "MediaListCollection": { "hasNextChunk": false, "lists": [{ "entries": [{{{FakeAniListServer.CreateListEntry(1)}}}] }, { "entries": [{{{FakeAniListServer.CreateListEntry(1)}}}, {{{FakeAniListServer.CreateListEntry(2)}}}] }] } } }""");
+
+        var entries = await _client.GetMediaListAsync(7, "access-token", TestContext.Current.CancellationToken);
+
+        Assert.Equal([1, 2], entries.Select(entry => entry.MediaId));
+    }
+
+    /// <summary>
+    /// An account without entries has an empty list
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EmptyMediaListIsReturned()
+    {
+        _server.Respond(200, """{ "data": { "MediaListCollection": { "hasNextChunk": false, "lists": [] } } }""");
+
+        Assert.Empty(await _client.GetMediaListAsync(7, "access-token", TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// A list that could be incomplete is a failure, because the progress of missing entries would be deleted
+    /// </summary>
+    /// <param name="body">Body of the response</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("""{ "data": { "MediaListCollection": null } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "hasNextChunk": false } } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "lists": [] } } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "hasNextChunk": false, "lists": [null] } } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "hasNextChunk": false, "lists": [{ "entries": null }] } } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "hasNextChunk": false, "lists": [{ "entries": [null] }] } } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "hasNextChunk": true, "lists": [] } } }""")]
+    [InlineData("""{ "data": { "MediaListCollection": { "hasNextChunk": true, "lists": [{ "entries": [] }] } } }""")]
+    public async Task MissingMediaListIsReported(string body)
+    {
+        _server.Respond(200, body);
+
+        var exception = await Assert.ThrowsAsync<AniListException>(() => _client.GetMediaListAsync(7, "access-token", TestContext.Current.CancellationToken));
+
+        Assert.False(exception.IsTokenInvalid);
+        Assert.Single(_server.Requests);
+    }
+
+    /// <summary>
+    /// A rejected token is distinguished from every other failure, because only it ends the link
+    /// </summary>
+    /// <param name="statusCode">Status code of the response</param>
+    /// <param name="body">Body of the response</param>
+    /// <param name="expected">Whether the token is reported as invalid</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(401, "", true)]
+    [InlineData(400, """{ "data": null, "errors": [{ "message": "Invalid token", "status": 400 }] }""", true)]
+    [InlineData(400, """{ "data": null, "errors": [{ "message": "invalid TOKEN", "status": 400 }] }""", true)]
+    [InlineData(400, """{ "data": null, "errors": [{ "message": "Syntax Error" }, null] }""", false)]
+    [InlineData(400, """{ "data": null }""", false)]
+    [InlineData(400, "<html></html>", false)]
+    [InlineData(403, """{ "errors": [{ "message": "Invalid token" }] }""", false)]
+    [InlineData(404, """{ "errors": [{ "message": "User not found" }] }""", false)]
+    public async Task RejectedTokenIsReported(int statusCode, string body, bool expected)
+    {
+        _server.Respond(statusCode, body);
+
+        var exception = await Assert.ThrowsAsync<AniListException>(() => _client.GetMediaListAsync(7, "access-token", TestContext.Current.CancellationToken));
+
+        Assert.Equal(expected, exception.IsTokenInvalid);
         Assert.Single(_server.Requests);
     }
 

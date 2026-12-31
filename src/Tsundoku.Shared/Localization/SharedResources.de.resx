@@ -168,7 +168,7 @@
     <value>Verknüpfung aufheben</value>
   </data>
   <data name="AniListLink.UnlinkQuestion" xml:space="preserve">
-    <value>Verknüpfung mit dem AniList-Konto „{0}“ aufheben? Du kannst es jederzeit erneut verknüpfen.</value>
+    <value>Verknüpfung mit dem AniList-Konto „{0}“ aufheben? Dabei wird auch dein Lesefortschritt aus Tsundoku entfernt. Du kannst das Konto jederzeit erneut verknüpfen.</value>
   </data>
   <data name="AniListLink.ValidUntil" xml:space="preserve">
     <value>Gültig bis {0}</value>

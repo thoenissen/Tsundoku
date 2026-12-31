@@ -9,6 +9,7 @@ using Tsundoku.Server.Features.AniList;
 using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Infrastructure.Database;
 using Tsundoku.Server.Infrastructure.Settings;
+using Tsundoku.Server.Tests.Features.Account;
 using Tsundoku.Server.Tests.Features.Covers;
 using Tsundoku.Server.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
@@ -16,7 +17,7 @@ using Tsundoku.Shared.Features.AniList;
 namespace Tsundoku.Server.Tests.Features.AniList;
 
 /// <summary>
-/// Tests the time limits of <see cref="AniListLinkService"/> against a database
+/// Tests the time limits of <see cref="AniListLinkService"/> and its handling of simultaneous changes against a database
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class AniListLinkServiceTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
@@ -27,6 +28,11 @@ public sealed class AniListLinkServiceTests : IClassFixture<PostgreSqlFixture>, 
     /// Address of the avatar on AniList
     /// </summary>
     private const string AvatarUrl = "https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7.jpg";
+
+    /// <summary>
+    /// Configuration key of the connection string
+    /// </summary>
+    private const string ConnectionStringKey = $"ConnectionStrings:{DatabaseServiceCollectionExtensions.ConnectionStringName}";
 
     #endregion // Constants
 
@@ -56,6 +62,11 @@ public sealed class AniListLinkServiceTests : IClassFixture<PostgreSqlFixture>, 
     /// Clock of the service
     /// </summary>
     private readonly TimerRecordingTimeProvider _timeProvider = new();
+
+    /// <summary>
+    /// Action to run before the link is saved for the first time
+    /// </summary>
+    private Func<CancellationToken, Task>? _beforeFirstSave;
 
     /// <summary>
     /// Services of the application
@@ -144,6 +155,32 @@ public sealed class AniListLinkServiceTests : IClassFixture<PostgreSqlFixture>, 
 
         Assert.Equal((7, "Alice", null), (user.AniListUserId, user.AniListUserName, user.AniListAvatarImageId));
         Assert.Empty(await GetImagesAsync());
+    }
+
+    /// <summary>
+    /// If the user is changed at the same time and the database aborts the link because of a deadlock, the link is repeated and both changes are stored
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LinkIsRepeatedAfterDeadlock()
+    {
+        var userId = await CreateLinkedUserAsync();
+        var update = new CompetingUserUpdate(Services.GetRequiredService<IConfiguration>()[ConnectionStringKey] ?? string.Empty, userId);
+
+        _beforeFirstSave = update.StartAsync;
+
+        _oauthServer.Respond(200, """{ "access_token": "access-token", "expires_in": 3600 }""");
+        _server.Respond(200, $$$"""{ "data": { "Viewer": { "id": 7, "name": "Alice", "avatar": { "large": "{{{AvatarUrl}}}" } } } }""");
+        _coverServer.Respond(AvatarUrl, "image/jpeg", CoverTestImages.CreateJpeg());
+
+        Assert.Equal(AniListLinkOutcome.Linked, await CompleteAsync(userId));
+
+        await update.Completion;
+
+        var user = await GetUserAsync(userId);
+
+        Assert.Equal((7, "Alice", "de", 3), (user.AniListUserId, user.AniListUserName, user.Culture, user.Version));
+        Assert.Equal(user.AniListAvatarImageId, Assert.Single(await GetImagesAsync()).Id);
     }
 
     /// <summary>
@@ -247,7 +284,7 @@ public sealed class AniListLinkServiceTests : IClassFixture<PostgreSqlFixture>, 
     /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new($"ConnectionStrings:{DatabaseServiceCollectionExtensions.ConnectionStringName}", await _database.CreateDatabaseAsync())])
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new(ConnectionStringKey, await _database.CreateDatabaseAsync())])
                                                       .Build();
         var services = new ServiceCollection();
 
@@ -261,6 +298,13 @@ public sealed class AniListLinkServiceTests : IClassFixture<PostgreSqlFixture>, 
                                                options.ClientSecret = "anilist-client-secret";
                                            });
         services.AddTsundokuDatabase();
+        services.ConfigureDbContext<TsundokuDbContext>(options =>
+                                                       {
+                                                           if (_beforeFirstSave != null)
+                                                           {
+                                                               options.AddInterceptors(new BeforeFirstSaveInterceptor(_beforeFirstSave));
+                                                           }
+                                                       });
         services.AddTsundokuCovers();
         services.AddTsundokuAniList();
         _oauthServer.ConfigureOAuthClient(services);

@@ -194,7 +194,7 @@ public sealed class TsundokuDbContextTests
     [Fact]
     public void IsbnIndexIsUniqueAndFiltered()
     {
-        AssertUniqueIndex(typeof(Volume), nameof(Volume.Isbn), "isbn IS NOT NULL AND NOT is_deleted");
+        AssertUniqueIndex(typeof(Volume), "isbn IS NOT NULL AND NOT is_deleted", nameof(Volume.Isbn));
     }
 
     /// <summary>
@@ -203,7 +203,16 @@ public sealed class TsundokuDbContextTests
     [Fact]
     public void AniListMediaIdIndexIsUniqueAndFiltered()
     {
-        AssertUniqueIndex(typeof(Series), nameof(Series.AniListMediaId), "NOT is_deleted");
+        AssertUniqueIndex(typeof(Series), "NOT is_deleted", nameof(Series.AniListMediaId));
+    }
+
+    /// <summary>
+    /// A user has one reading progress per medium, not counting deleted ones
+    /// </summary>
+    [Fact]
+    public void ReadingProgressIndexIsUniqueAndFiltered()
+    {
+        AssertUniqueIndex(typeof(ReadingProgress), "NOT is_deleted", nameof(ReadingProgress.UserId), nameof(ReadingProgress.AniListMediaId));
     }
 
     /// <summary>
@@ -250,12 +259,12 @@ public sealed class TsundokuDbContextTests
     }
 
     /// <summary>
-    /// Asserts that a property has a unique index with a filter
+    /// Asserts that properties have a unique index with a filter
     /// </summary>
     /// <param name="entityType">Type of the entity</param>
-    /// <param name="propertyName">Name of the indexed property</param>
     /// <param name="filter">Expected SQL filter of the index</param>
-    private static void AssertUniqueIndex(Type entityType, string propertyName, string filter)
+    /// <param name="propertyNames">Names of the indexed properties</param>
+    private static void AssertUniqueIndex(Type entityType, string filter, params string[] propertyNames)
     {
         using (var context = new TsundokuDbContextFactory().CreateDbContext([]))
         {
@@ -264,7 +273,7 @@ public sealed class TsundokuDbContextTests
                                .Model
                                .FindEntityType(entityType)
                                ?.GetIndexes()
-                               .SingleOrDefault(entry => entry.Properties.Count == 1 && entry.Properties[0].Name == propertyName);
+                               .SingleOrDefault(entry => entry.Properties.Select(property => property.Name).SequenceEqual(propertyNames));
 
             Assert.NotNull(index);
             Assert.True(index.IsUnique);

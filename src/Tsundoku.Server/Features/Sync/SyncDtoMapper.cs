@@ -1,5 +1,6 @@
 using Tsundoku.Data.Entities;
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -118,6 +119,26 @@ public static class SyncDtoMapper
                    ExpectedDeliveryDate = item.ExpectedDeliveryDate,
                    IsCancelled = item.IsCancelled,
                    DeliveredAt = item.DeliveredAt
+               };
+    }
+
+    /// <summary>
+    /// Maps the reading progress of a user
+    /// </summary>
+    /// <param name="progress">Reading progress</param>
+    /// <returns>The DTO</returns>
+    public static ReadingProgressDto ToDto(ReadingProgress progress)
+    {
+        return new ReadingProgressDto
+               {
+                   Id = progress.Id,
+                   Version = progress.Version,
+                   IsDeleted = progress.IsDeleted,
+                   UserId = progress.UserId,
+                   AniListMediaId = progress.AniListMediaId,
+                   ProgressVolumes = progress.ProgressVolumes,
+                   ProgressChapters = progress.ProgressChapters,
+                   ListStatus = progress.ListStatus
                };
     }
 

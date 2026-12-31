@@ -51,7 +51,7 @@ The store takes the time zone only from the change feed. After saving, `SystemSe
 
 AniList limits the server as a whole, so the state of the rate limit is a singleton shared by all requests. One `429` therefore pauses every request instead of letting each one collect its own.
 
-A wait only starts when it and one further attempt fit into the 90 seconds. Otherwise the `429` is returned at once, so the caller learns how long the limit lasts; running into the total timeout would lose that delay. The endpoints for the search and for a single medium report it as `503` with `Retry-After`.
+A wait only starts when it and one further attempt fit into the 90 seconds. Otherwise the `429` is returned at once, so the caller learns how long the limit lasts; running into the total timeout would lose that delay. The endpoints for the search, for a single medium and for the manual progress sync report it as `503` with `Retry-After`.
 
 The search response does not contain AniList's cover addresses. `AniListMediaMapper` turns them into paths of the endpoint `GET /api/anilist/covers/{size}/{fileName}`, and `AniListCoverReference` converts between the two. The endpoint loads the image through `CoverImageDownloader` (see [Covers](#covers)). These downloads go to another host than the GraphQL API and do not pass the handlers above.
 
@@ -68,9 +68,25 @@ An existing series only knows its media ID, from which the file name of the cove
 
 1. `POST /api/anilist/link` creates an `AniListPendingLink`, which `AniListLinkStateProtector` encrypts into the cookie `__Host-Tsundoku-AniList`, and returns the address at AniList. `AniListRedirectUrl` creates the redirect URL for this address and for the system settings page, because AniList only accepts the registered one.
 2. `GET /api/anilist/callback` carries neither the sign-in nor the anti-CSRF header. It takes the user from the pending link and sets it as the user of the request, so that the change is recorded as made by this user.
-3. `AniListLinkService.CompleteAsync` redeems the code with `AniListOAuthClient`, requests the account with `AniListClient.GetViewerAsync` and downloads the avatar. Only then does it access the database, and it saves everything at once.
+3. `AniListLinkService.CompleteAsync` redeems the code with `AniListOAuthClient`, requests the account with `AniListClient.GetViewerAsync` and downloads the avatar. Only then does it access the database: in one transaction, which first takes the lock of the change sequence, it saves the account and deletes the reading progress of a previous other account.
+
+`UnlinkAsync` deletes the reading progress in the same way. Both use `ExecuteWithChangeSequenceLockAsync`, which repeats the transaction after a deadlock with a writer that has locked the user first.
 
 `AniListOAuthClient` uses none of the handlers above: a code can be redeemed only once, so a request is never retried, and the rate limit belongs to the GraphQL API. The browser shows a blank page during the callback, and a reverse proxy may give up after 100 seconds. Token and account are therefore limited to 60 seconds together, after which the link fails, and the avatar to 10 seconds, after which the account is linked without it. Both limits use `TimeProvider`.
+
+### Progress sync
+
+`Features/Progress` stores the reading progress of the linked users (see [concept: AniList](concept.md#81-anilist-graphql-read-only)). `ReadingProgressBackgroundService` synchronizes all users at startup and every hour, each in a scope of its own, and `ReadingProgressEndpoints` offers the manual sync. Both use `ReadingProgressSyncService`:
+
+1. It reads the user and decrypts the access token. Without a usable link it ends without a request.
+2. `AniListClient.GetMediaListAsync` requests the complete list, before any transaction is started. Everything that is not on the list is deleted later, so a response that could be incomplete is a failure.
+3. In a transaction that first takes the lock of the change sequence, it reads the user again and stops if the account was unlinked or replaced in the meantime. It then compares the list with the series and the stored progress and saves the difference.
+
+Unchanged progress is not written, because every write gets a new change sequence and is sent to all clients again.
+
+`ReadingProgressSyncGate` lets only one user be synchronized at a time, so an older list never overwrites a newer one. A manual sync waits for at most the user being processed. `ReadingProgressSyncThrottle` limits the manual sync to one per user and minute. It checks and records an attempt in one step and keeps the attempts in memory.
+
+A rejected token is reported by `AniListException.IsTokenInvalid`. The link is then marked as expired by setting its expiry to the current time, unless the account was linked again in the meantime.
 
 ## Covers
 
@@ -120,7 +136,7 @@ Orders and the status of their volumes depend on each other (see [7.1 of the con
 
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders and order items changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items and the reading progress of all users changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
 
 `CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 
