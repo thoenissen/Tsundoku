@@ -566,6 +566,10 @@ public sealed class CreateOrderPageTests : ClientTestContext
 
         await PullAsync();
 
+        // The message moves the buttons below it, so they are locked again.
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".order-draft-item .form__error")));
+        Assert.All([0, 1], index => Assert.True(FindRemoveButton(cut, index).HasAttribute("disabled")));
+
         await AssertFirstItemBlocksOrderAsync(cut);
     }
 
@@ -666,6 +670,35 @@ public sealed class CreateOrderPageTests : ClientTestContext
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0].Select(command => command.CommandId), _collection.SentCommands[1].Select(command => command.CommandId));
         AssertOrderOpened(Assert.IsType<CreateOrderCommand>(Assert.Single(_collection.SentCommands[1])));
+    }
+
+    /// <summary>
+    /// The volumes of an unanswered order stay as they were sent, also if a tap arrives before the controls are rendered as disabled
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnansweredOrderCannotBeChanged()
+    {
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+        var cut = await RenderPageAsync(_volume.Id);
+
+        cut.Find("#order-form-shop").Change("Shop");
+
+        await SubmitAsync(cut);
+
+        AssertProblem(cut, UnconfirmedText);
+
+        // Without the lock, only the unanswered order prevents the change.
+        await WaitForUnlockAsync(cut);
+
+        PickVolume(cut, "Berserk", _secondVolume);
+
+        Assert.Equal(["Akira – Volume 1"], GetTitles(cut));
+
+        await FindRemoveButton(cut, 0).ClickAsync();
+
+        Assert.Equal(["Akira – Volume 1"], GetTitles(cut));
     }
 
     /// <summary>
