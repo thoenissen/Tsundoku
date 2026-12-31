@@ -1,0 +1,25 @@
+Role: lead
+Commit: f241e81b4f24531b117cca8b044926c81c9f2349
+Verdict: running
+
+## Issues
+
+- #104 "Fit the German labels of the bottom navigation on phones". Depends on #12 (closed). No comments.
+
+## Maintainer answers
+
+- Given with the start of the run: in addition to the tests, check the layout of the changed pages in Chromium against a stubbed API, at phone and desktop width, in German and English.
+
+## Decisions
+
+| Decision | Reason | Source |
+|---|---|---|
+| The implementer and the reviewer each run the Chromium check and record widths, languages and measurements in their handovers; its scripts and screenshots stay outside the repository | The maintainer asked for the check, not for a new test dependency | lead |
+
+## Follow-up candidates
+
+None.
+
+## Next step
+
+Planner writes `01-planner.md`.
