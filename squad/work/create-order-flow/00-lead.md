@@ -31,4 +31,4 @@ None yet.
 
 ## Next step
 
-The plan (`06-planner.md`) is approved by `07-plan-reviewer.md`. The implementer writes `08-implementer.md`, then the reviewer writes `09-reviewer.md`.
+The implementation is done (`08-implementer.md`). A fresh reviewer writes `09-reviewer.md`.
