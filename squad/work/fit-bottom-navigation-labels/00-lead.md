@@ -25,4 +25,4 @@ Verdict: running
 
 ## Next step
 
-Implementer fixes the version text on `/settings` and writes `05-implementer.md`; then a fresh reviewer writes `06-reviewer.md`.
+The settings page fix is implemented (`05-implementer.md`). A fresh reviewer writes `06-reviewer.md`; when it passes, section 7 of `squad/lead.md`.
