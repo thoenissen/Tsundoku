@@ -28,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-The implementer repairs the note of `05-reviewer.md` (`06-implementer.md`), then a fresh reviewer checks the repair (`07-reviewer.md`). In parallel, waiting for the maintainer's decision on the two follow-up candidates; then publish.
+The repair passed its review (`07-reviewer.md`). Waiting for the maintainer's decision on the two follow-up candidates; then create the approved issues and publish (section 7 of the playbook).
