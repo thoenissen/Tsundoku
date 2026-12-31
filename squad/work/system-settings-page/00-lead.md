@@ -26,9 +26,9 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Disabled text inputs look like editable ones: `app.css` sets their colors and has no `:disabled` rule (`06-implementer.md`, confirmed in `07-reviewer.md`). Undecided.
-- Hints below form fields are not linked with `aria-describedby` in any form of the app (`07-reviewer.md`). Undecided.
+- Disabled text inputs look like editable ones: `app.css` sets their colors and has no `:disabled` rule (`06-implementer.md`, confirmed in `07-reviewer.md`). issue #106
+- Hints below form fields are not linked with `aria-describedby` in any form of the app (`07-reviewer.md`). issue #107
 
 ## Next step
 
-The implementer repairs notes 2 and 3 of `07-reviewer.md` (`08-implementer.md`), then a fresh reviewer checks the repair (`09-reviewer.md`). The run also waits for the maintainer's decision on the two follow-up candidates; then the pull request is opened.
+The repair review passed (`09-reviewer.md`). Delete this directory and open the pull request.
