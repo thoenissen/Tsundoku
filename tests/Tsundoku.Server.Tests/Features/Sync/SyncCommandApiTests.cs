@@ -583,6 +583,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                      SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
                                      SyncCommandFactory.SetStatus(volume.EntityId, 2, VolumeStatus.Wishlist),
                                      SyncCommandFactory.SetCover(volume.EntityId, 3, coverId),
+                                     SyncCommandFactory.SetReadOverride(await GetUserIdAsync(), volume.EntityId, true),
                                      order,
                                      SyncCommandFactory.UpdateOrder(order.EntityId, 1),
                                      secondItem,

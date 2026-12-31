@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.AniList;
 
 namespace Tsundoku.Client.Features.AniList;
@@ -29,6 +30,11 @@ public sealed class AniListLinkClient
     /// </summary>
     private readonly HttpClient _client;
 
+    /// <summary>
+    /// Loads the effects of a removed link into the store
+    /// </summary>
+    private readonly SyncService _syncService;
+
     #endregion // Fields
 
     #region Constructor
@@ -37,9 +43,11 @@ public sealed class AniListLinkClient
     /// Initializes a new instance of the <see cref="AniListLinkClient"/> class
     /// </summary>
     /// <param name="client">Client of the server API</param>
-    public AniListLinkClient(HttpClient client)
+    /// <param name="syncService">Loads the effects of a removed link into the store</param>
+    public AniListLinkClient(HttpClient client, SyncService syncService)
     {
         _client = client;
+        _syncService = syncService;
     }
 
     #endregion // Constructor
@@ -70,9 +78,20 @@ public sealed class AniListLinkClient
     /// Removes the link
     /// </summary>
     /// <returns><see langword="true"/> if no account is linked anymore; <see langword="false"/> if the request failed</returns>
-    public Task<bool> UnlinkAsync()
+    /// <remarks>
+    /// The server deletes the reading progress and the avatar with the link, so they are removed from the collection as well. If the changes
+    /// cannot be loaded, unlinking still succeeds; the next synchronization catches up.
+    /// </remarks>
+    public async Task<bool> UnlinkAsync()
     {
-        return SendAsync(HttpMethod.Delete, _ => Task.FromResult(true));
+        var isUnlinked = await SendAsync(HttpMethod.Delete, _ => Task.FromResult(true));
+
+        if (isUnlinked)
+        {
+            await _syncService.PullAsync();
+        }
+
+        return isUnlinked;
     }
 
     /// <summary>

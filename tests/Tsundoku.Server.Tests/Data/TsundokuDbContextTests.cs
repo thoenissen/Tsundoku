@@ -216,6 +216,15 @@ public sealed class TsundokuDbContextTests
     }
 
     /// <summary>
+    /// A user has one manual read state per volume, not counting deleted ones
+    /// </summary>
+    [Fact]
+    public void VolumeReadOverrideIndexIsUniqueAndFiltered()
+    {
+        AssertUniqueIndex(typeof(VolumeReadOverride), "NOT is_deleted", nameof(VolumeReadOverride.UserId), nameof(VolumeReadOverride.VolumeId));
+    }
+
+    /// <summary>
     /// Enums are stored as text, so reordering their members does not change the meaning of stored rows
     /// </summary>
     [Fact]

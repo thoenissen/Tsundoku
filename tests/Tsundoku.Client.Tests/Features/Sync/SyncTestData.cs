@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
@@ -135,6 +136,41 @@ public static class SyncTestData
     }
 
     /// <summary>
+    /// Creates a user
+    /// </summary>
+    /// <param name="displayName">Name of the user</param>
+    /// <param name="day">Day of the creation, which decides about the order of the users</param>
+    /// <returns>The user without an avatar</returns>
+    public static UserDto CreateUser(string displayName, int day = 1)
+    {
+        return new UserDto
+               {
+                   Id = Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(day)),
+                   Version = 1,
+                   DisplayName = displayName
+               };
+    }
+
+    /// <summary>
+    /// Creates a manual read state
+    /// </summary>
+    /// <param name="userId">Identifier of the user</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <param name="isRead">Whether the user has read the volume</param>
+    /// <returns>The manual read state</returns>
+    public static VolumeReadOverrideDto CreateReadOverride(Guid userId, Guid volumeId, bool isRead = true)
+    {
+        return new VolumeReadOverrideDto
+               {
+                   Id = Guid.CreateVersion7(),
+                   Version = 1,
+                   UserId = userId,
+                   VolumeId = volumeId,
+                   IsRead = isRead
+               };
+    }
+
+    /// <summary>
     /// Creates a response of the change feed
     /// </summary>
     /// <param name="cursor">New cursor</param>
@@ -162,6 +198,8 @@ public static class SyncTestData
                    Orders = entities.OfType<OrderDto>().ToList(),
                    OrderItems = entities.OfType<OrderItemDto>().ToList(),
                    ReadingProgress = entities.OfType<ReadingProgressDto>().ToList(),
+                   VolumeReadOverrides = entities.OfType<VolumeReadOverrideDto>().ToList(),
+                   Users = entities.OfType<UserDto>().ToList(),
                    Cursor = cursor,
                    TimeZone = timeZone
                };
@@ -243,7 +281,7 @@ public static class SyncTestData
     }
 
     /// <summary>
-    /// Creates a valid command of every type that changes a series, an edition or a single volume
+    /// Creates a valid command of every type that changes a series, an edition, a single volume or its read state
     /// </summary>
     /// <returns>The commands</returns>
     private static IReadOnlyList<SyncCommand> CreateCollectionCommands()
@@ -350,6 +388,14 @@ public static class SyncTestData
                    {
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 11
+                   },
+                   new SetVolumeReadOverrideCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 16,
+                       UserId = Guid.CreateVersion7(),
+                       VolumeId = Guid.CreateVersion7(),
+                       IsRead = true
                    }
                ];
     }

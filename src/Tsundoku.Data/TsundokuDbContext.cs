@@ -90,6 +90,11 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
 
     /// <summary>
+    /// Read states of volumes the users have set manually
+    /// </summary>
+    public DbSet<VolumeReadOverride> VolumeReadOverrides => Set<VolumeReadOverride>();
+
+    /// <summary>
     /// Commands that have already been applied
     /// </summary>
     public DbSet<CommandLog> CommandLogs => Set<CommandLog>();

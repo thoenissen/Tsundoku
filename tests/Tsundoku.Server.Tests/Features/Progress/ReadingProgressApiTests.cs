@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using Tsundoku.Client.Features.Progress;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
@@ -136,6 +137,40 @@ public sealed class ReadingProgressApiTests : IClassFixture<PostgreSqlFixture>, 
         }
 
         AssertTokenIsNotExposed();
+    }
+
+    /// <summary>
+    /// Two users with different progress on AniList see different read states of the same volume
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UsersHaveDifferentReadStates()
+    {
+        _server.RespondList(FakeAniListServer.CreateListEntry(1, 2));
+        _server.RespondList(FakeAniListServer.CreateListEntry(1));
+
+        using (var first = await CreateSignedInClientAsync("user-1"))
+        {
+            using (var second = await CreateSignedInClientAsync("user-2"))
+            {
+                var firstUserId = await LinkAsync("user-1");
+                var secondUserId = await LinkAsync("user-2");
+
+                await CreateSeriesAsync(1);
+                await CreateVolumeAsync(2);
+
+                Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(first)).StatusCode);
+                Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(second)).StatusCode);
+
+                var store = new CollectionStore();
+
+                await new SyncService(new SyncClient(first), store).PullAsync();
+
+                var states = new VolumeReadStates(store, Assert.Single(store.GetSeries())).GetStates(Assert.Single(store.GetVolumes()));
+
+                Assert.Equal([(firstUserId, ReadState.Read), (secondUserId, ReadState.CurrentlyReading)], states.Select(state => (state.User.Id, state.State)));
+            }
+        }
     }
 
     /// <summary>
@@ -330,6 +365,34 @@ public sealed class ReadingProgressApiTests : IClassFixture<PostgreSqlFixture>, 
                                                       });
 
                                    return context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                               });
+    }
+
+    /// <summary>
+    /// Adds a volume with an edition to the only series of the collection
+    /// </summary>
+    /// <param name="number">Number of the volume</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task CreateVolumeAsync(decimal number)
+    {
+        return UseContextAsync(async context =>
+                               {
+                                   var edition = new Edition
+                                                 {
+                                                     Id = Guid.CreateVersion7(),
+                                                     SeriesId = await context.Series.Select(series => series.Id).SingleAsync(TestContext.Current.CancellationToken),
+                                                     Name = "Edition",
+                                                     Language = EditionLanguage.De
+                                                 };
+
+                                   context.Editions.Add(edition);
+                                   context.Volumes.Add(new Volume
+                                                       {
+                                                           EditionId = edition.Id,
+                                                           Number = number
+                                                       });
+
+                                   return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
                                });
     }
 

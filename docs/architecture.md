@@ -70,7 +70,7 @@ An existing series only knows its media ID, from which the file name of the cove
 2. `GET /api/anilist/callback` carries neither the sign-in nor the anti-CSRF header. It takes the user from the pending link and sets it as the user of the request, so that the change is recorded as made by this user.
 3. `AniListLinkService.CompleteAsync` redeems the code with `AniListOAuthClient`, requests the account with `AniListClient.GetViewerAsync` and downloads the avatar. Only then does it access the database: in one transaction, which first takes the lock of the change sequence, it saves the account and deletes the reading progress of a previous other account.
 
-`UnlinkAsync` deletes the reading progress in the same way. Both use `ExecuteWithChangeSequenceLockAsync`, which repeats the transaction after a deadlock with a writer that has locked the user first.
+`UnlinkAsync` deletes the reading progress in the same way. Both use `ExecuteWithChangeSequenceLockAsync`, which repeats the transaction after a deadlock with a writer that has locked the user first. In the client, `AniListLinkClient` pulls after a link was removed, because the pages would otherwise keep showing the deleted progress and avatar. A new link loads the whole app again.
 
 `AniListOAuthClient` uses none of the handlers above: a code can be redeemed only once, so a request is never retried, and the rate limit belongs to the GraphQL API. The browser shows a blank page during the callback, and a reverse proxy may give up after 100 seconds. Token and account are therefore limited to 60 seconds together, after which the link fails, and the avatar to 10 seconds, after which the account is linked without it. Both limits use `TimeProvider`.
 
@@ -109,7 +109,7 @@ A page that aggregates the collection reads all entities of every type it needs 
 1. A page creates a command (`src/Tsundoku.Shared`, for example `SetVolumeStatusCommand`) with the version of the entity it shows and passes it to the dispatcher. A bulk change is a list of commands.
 2. The store adds the command to its pending commands. Pages see the confirmed entities with the pending commands applied on top (`CommandProjection`), so the change is visible at once.
 3. `SyncService` sends the commands to `POST /api/sync/commands`. Requests run strictly one after another.
-4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`, `Features/Orders`) and saves the change together with the record.
+4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`, `Features/Orders`, `Features/Progress`) and saves the change together with the record.
 5. A rejected command is removed from the pending commands, which undoes its change. The dispatcher then pulls; the pull replaces the other commands by their stored effect.
 
 If the server does not answer, the dispatcher pulls as well, because the commands may have been stored, and then removes them. Dispatching the same instances again keeps their `CommandId`, so nothing is applied twice.
@@ -118,7 +118,7 @@ If the server does not answer, the dispatcher pulls as well, because the command
 
 The server commits every command on its own, so a batch such as a series with its edition and volumes can be applied in part. `AddSeriesPage` shows how to deal with this:
 
-- It checks all commands with `SyncCommandValidator` before it sends anything. The server applies the same rules, so none of them is rejected as `Invalid` after the first ones were stored.
+- It checks all commands with `SyncCommandValidator` before it sends anything. The server applies the same rules, so none of them is rejected as `Invalid` after the first ones were stored. Only `SetVolumeReadOverride` has a rule the validator cannot check: `VolumeReadOverrideCommandHandler` rejects it as `Invalid` if it names another user than the signed-in one.
 - It stores the cover before the command that refers to it. The server rejects a command with an unknown or deleted cover with `CoverNotFound`.
 - It dispatches the same instances again only if the server did not answer. Rejected commands are not recorded and would be rejected again, so after an answer a new attempt creates new commands.
 
@@ -134,9 +134,15 @@ Orders and the status of their volumes depend on each other (see [7.1 of the con
 
 `SetVolumeStatus` with `Received` and `MarkVolumeReceived` have the same effect. `ReceivedAt` of the volume and `DeliveredAt` of the item get the same point in time, which identifies the item to reopen when the receipt is undone.
 
+**Read states**
+
+The read state of a volume is derived in the client by the shared `ReadStateResolver` (see [7.2 of the concept](concept.md#72-read-state-per-user)) and never stored. A page creates one `VolumeReadStates` per rendering, which reads users, progress and overrides once from the store and then returns the states of any volume of the series.
+
+`SetVolumeReadOverrideCommand` refers to the override with its `EntityId` and `BaseVersion`, but `VolumeReadOverrideCommandHandler` and `CommandProjection` look for an existing one by user and volume. If two devices of a user each create an override, the later command changes the first one and is a conflict. The handlers of series, editions and volumes delete the overrides of deleted volumes with `VolumeReadOverrideUpdater`.
+
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items and the reading progress of all users changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items, reading progress, read overrides and users changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId` and a user the `AvatarImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
 
 `CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 

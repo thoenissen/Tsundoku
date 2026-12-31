@@ -86,8 +86,6 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
     [Fact]
     public async Task CursorIsKeptWithoutChanges()
     {
-        Assert.Equal(0, (await GetChangesAsync()).Cursor);
-
         await ApplyAsync(SyncCommandFactory.CreateSeries());
 
         var first = await GetChangesAsync();
@@ -101,6 +99,53 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         Assert.Empty(second.Orders);
         Assert.Empty(second.OrderItems);
         Assert.Empty(second.ReadingProgress);
+        Assert.Empty(second.VolumeReadOverrides);
+        Assert.Empty(second.Users);
+    }
+
+    /// <summary>
+    /// A new and a changed user move the cursor and are not returned again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UsersMoveCursor()
+    {
+        var first = await GetChangesAsync();
+        var alice = Assert.Single(first.Users);
+
+        Assert.True(first.Cursor > 0);
+        Assert.Equal(("Alice", null), (alice.DisplayName, alice.AvatarImageId));
+
+        using (await CreateSignedInClientAsync("Bob"))
+        {
+            var second = await GetChangesAsync(first.Cursor);
+
+            Assert.True(second.Cursor > first.Cursor);
+            Assert.Equal("Bob", Assert.Single(second.Users).DisplayName);
+
+            var avatarImageId = await UseContextAsync(async context =>
+                                                      {
+                                                          var avatar = new CoverImage
+                                                                       {
+                                                                           Id = Guid.CreateVersion7(),
+                                                                           ContentType = "image/png",
+                                                                           Data = [1, 2, 3]
+                                                                       };
+                                                          var user = await context.AppUsers.SingleAsync(user => user.Id == alice.Id, TestContext.Current.CancellationToken);
+
+                                                          context.CoverImages.Add(avatar);
+                                                          user.AniListAvatarImageId = avatar.Id;
+
+                                                          await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+                                                          return avatar.Id;
+                                                      });
+
+            var third = await GetChangesAsync(second.Cursor);
+
+            Assert.Equal((alice.Id, avatarImageId), (Assert.Single(third.Users).Id, third.Users[0].AvatarImageId));
+            Assert.Empty((await GetChangesAsync(third.Cursor)).Users);
+        }
     }
 
     /// <summary>
@@ -218,11 +263,11 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
     }
 
     /// <summary>
-    /// The feed contains neither users nor cover images, and no setting except the time zone
+    /// The feed contains no cover images, no setting except the time zone, and nothing about a user except the name and the avatar
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UsersAndCoverImagesAreNotReturned()
+    public async Task CoverImagesAndOtherValuesOfUsersAreNotReturned()
     {
         await UseContextAsync(context =>
                               {
@@ -240,8 +285,9 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         {
             var root = document.RootElement;
 
-            Assert.Equal(["cursor", "editions", "orderItems", "orders", "readingProgress", "series", "timeZone", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
-            Assert.Equal(0, root.GetProperty("cursor").GetInt64());
+            Assert.Equal(["cursor", "editions", "orderItems", "orders", "readingProgress", "series", "timeZone", "users", "volumeReadOverrides", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(["avatarImageId", "displayName", "id", "isDeleted", "version"],
+                         Assert.Single(root.GetProperty("users").EnumerateArray()).EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         }
     }
 

@@ -1,3 +1,4 @@
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
@@ -256,6 +257,31 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the manual read states of all users
+    /// </summary>
+    /// <returns>The manual read states in no particular order</returns>
+    public IReadOnlyList<VolumeReadOverrideDto> GetVolumeReadOverrides()
+    {
+        return _view.VolumeReadOverrides
+                    .Values
+                    .Where(readOverride => readOverride.IsDeleted == false)
+                    .ToList();
+    }
+
+    /// <summary>
+    /// Gets all users
+    /// </summary>
+    /// <returns>The users ordered by their creation, so that every client shows them in the same order</returns>
+    public IReadOnlyList<UserDto> GetUsers()
+    {
+        return _view.Users
+                    .Values
+                    .Where(user => user.IsDeleted == false)
+                    .OrderBy(user => user.Id)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Adds dispatched commands, whose changes are visible at once
     /// </summary>
     /// <param name="commands">Commands</param>
@@ -329,6 +355,8 @@ public sealed class CollectionStore
         Upsert(_confirmed.Orders, changes.Orders);
         Upsert(_confirmed.OrderItems, changes.OrderItems);
         Upsert(_confirmed.ReadingProgress, changes.ReadingProgress);
+        Upsert(_confirmed.VolumeReadOverrides, changes.VolumeReadOverrides);
+        Upsert(_confirmed.Users, changes.Users);
 
         _pending.RemoveAll(pending => pending.IsAcknowledged);
 

@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Settings;
 using Tsundoku.Shared.Features.Setup;
@@ -126,6 +127,20 @@ public sealed partial class SharedResourcesTests
         var english = LoadTexts(CultureInfo.InvariantCulture);
         var missing = Enum.GetValues<VolumeStatus>()
                           .Select(status => $"VolumeStatus.{status}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every read state of a volume has a text, which is resolved by the name of the state
+    /// </summary>
+    [Fact]
+    public void EveryReadStateHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<ReadState>()
+                          .Select(state => $"ReadState.{state}")
                           .Where(key => english.ContainsKey(key) == false);
 
         Assert.Empty(missing);

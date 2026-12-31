@@ -1,5 +1,6 @@
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -421,6 +422,116 @@ public sealed class CommandProjectionTests
     }
 
     /// <summary>
+    /// A manual read state is created, changed, removed and set again, which then needs a new identifier
+    /// </summary>
+    [Fact]
+    public void ReadOverrideIsSetChangedAndRemoved()
+    {
+        var userId = Guid.CreateVersion7();
+        var create = CreateReadOverrideCommand(userId, true);
+        var expected = SyncTestData.CreateReadOverride(userId, _volume.Id) with
+                                                                           {
+                                                                               Id = create.EntityId
+                                                                           };
+
+        AssertNoEffect(CreateReadOverrideCommand(userId, null));
+
+        Apply(create);
+
+        Assert.Equal(expected, Assert.Single(_state.VolumeReadOverrides).Value);
+        Assert.Equal(_volume, _state.Volumes[_volume.Id]);
+        AssertNoEffect(CreateReadOverrideCommand(userId, true));
+
+        // The identifier of a second device is ignored, because a user has only one read state per volume.
+        Apply(CreateReadOverrideCommand(userId, false));
+
+        Assert.Equal(expected with
+                              {
+                                  Version = 2,
+                                  IsRead = false
+                              },
+                     Assert.Single(_state.VolumeReadOverrides).Value);
+
+        Apply(CreateReadOverrideCommand(userId, null));
+
+        Assert.Equal((3, true), (_state.VolumeReadOverrides[create.EntityId].Version, _state.VolumeReadOverrides[create.EntityId].IsDeleted));
+        AssertNoEffect(create);
+
+        var again = CreateReadOverrideCommand(userId, true);
+
+        Apply(again);
+
+        Assert.Equal((1, false), (_state.VolumeReadOverrides[again.EntityId].Version, _state.VolumeReadOverrides[again.EntityId].IsDeleted));
+    }
+
+    /// <summary>
+    /// A user does not change the manual read state of another one
+    /// </summary>
+    [Fact]
+    public void ReadOverrideOfOtherUserStays()
+    {
+        var other = AddReadOverride(_volume.Id);
+
+        Apply(CreateReadOverrideCommand(Guid.CreateVersion7(), false));
+        Apply(CreateReadOverrideCommand(Guid.CreateVersion7(), null));
+
+        Assert.Equal(2, _state.VolumeReadOverrides.Count);
+        Assert.Equal(other, _state.VolumeReadOverrides[other.Id]);
+    }
+
+    /// <summary>
+    /// The read state of a deleted or unknown volume cannot be set
+    /// </summary>
+    [Fact]
+    public void ReadOverrideOfUnavailableVolumeHasNoEffect()
+    {
+        AssertNoEffect(CreateReadOverrideCommand(Guid.CreateVersion7(), true) with
+                                                                              {
+                                                                                  VolumeId = Guid.CreateVersion7()
+                                                                              });
+
+        Apply(CreateDeleteSeriesCommand());
+
+        AssertNoEffect(CreateReadOverrideCommand(Guid.CreateVersion7(), true));
+    }
+
+    /// <summary>
+    /// Deleting a volume, alone or with its edition or series, deletes the manual read states of all users for it, but not the ones for other volumes
+    /// </summary>
+    /// <param name="type">Type of the deleting command</param>
+    [Theory]
+    [InlineData(nameof(DeleteVolumeCommand))]
+    [InlineData(nameof(DeleteEditionCommand))]
+    [InlineData(nameof(DeleteSeriesCommand))]
+    public void DeletingVolumeDeletesReadOverrides(string type)
+    {
+        var otherVolume = SyncTestData.CreateVolume(AddOtherSeries());
+
+        _state.Volumes.Add(otherVolume.Id, otherVolume);
+
+        VolumeReadOverrideDto[] deleted = [AddReadOverride(_volume.Id), AddReadOverride(_volume.Id)];
+        var other = AddReadOverride(otherVolume.Id);
+
+        Apply(type switch
+              {
+                  nameof(DeleteVolumeCommand) => new DeleteVolumeCommand
+                                                 {
+                                                     EntityId = _volume.Id,
+                                                     BaseVersion = 1
+                                                 },
+                  nameof(DeleteEditionCommand) => new DeleteEditionCommand
+                                                  {
+                                                      EntityId = _edition.Id,
+                                                      BaseVersion = 1
+                                                  },
+                  _ => CreateDeleteSeriesCommand()
+              });
+
+        Assert.All(deleted, entry => Assert.Equal((2, true), (_state.VolumeReadOverrides[entry.Id].Version, _state.VolumeReadOverrides[entry.Id].IsDeleted)));
+        Assert.Equal(other, _state.VolumeReadOverrides[other.Id]);
+    }
+
+    /// <summary>
     /// Deleting a series deletes its editions and volumes, but nothing else
     /// </summary>
     [Fact]
@@ -569,6 +680,38 @@ public sealed class CommandProjectionTests
     }
 
     /// <summary>
+    /// Creates a command that sets or removes the manual read state for <see cref="_volume"/>
+    /// </summary>
+    /// <param name="userId">Identifier of the user</param>
+    /// <param name="isRead">Whether the user has read the volume</param>
+    /// <returns>The command with a new identifier of the read state</returns>
+    private SetVolumeReadOverrideCommand CreateReadOverrideCommand(Guid userId, bool? isRead)
+    {
+        return new SetVolumeReadOverrideCommand
+               {
+                   EntityId = Guid.CreateVersion7(),
+                   BaseVersion = 0,
+                   UserId = userId,
+                   VolumeId = _volume.Id,
+                   IsRead = isRead
+               };
+    }
+
+    /// <summary>
+    /// Adds the manual read state of another user
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns>The manual read state</returns>
+    private VolumeReadOverrideDto AddReadOverride(Guid volumeId)
+    {
+        var readOverride = SyncTestData.CreateReadOverride(Guid.CreateVersion7(), volumeId);
+
+        _state.VolumeReadOverrides.Add(readOverride.Id, readOverride);
+
+        return readOverride;
+    }
+
+    /// <summary>
     /// Applies a command to the entities
     /// </summary>
     /// <param name="command">Command</param>
@@ -592,6 +735,7 @@ public sealed class CommandProjectionTests
         Assert.Equal(before.Volumes, _state.Volumes);
         Assert.Equal(before.Orders, _state.Orders);
         Assert.Equal(before.OrderItems, _state.OrderItems);
+        Assert.Equal(before.VolumeReadOverrides, _state.VolumeReadOverrides);
     }
 
     #endregion // Methods

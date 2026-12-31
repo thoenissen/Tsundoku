@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
 using Tsundoku.Server.Features.Orders;
+using Tsundoku.Server.Features.Progress;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
@@ -29,6 +30,11 @@ public sealed class EditionCommandHandler
     /// </summary>
     private readonly OrderItemUpdater _orderItemUpdater;
 
+    /// <summary>
+    /// Adapts the manual read states of the volumes
+    /// </summary>
+    private readonly VolumeReadOverrideUpdater _readOverrideUpdater;
+
     #endregion // Fields
 
     #region Constructor
@@ -38,10 +44,12 @@ public sealed class EditionCommandHandler
     /// </summary>
     /// <param name="context">Database context</param>
     /// <param name="orderItemUpdater">Adapts the order items of the volumes</param>
-    public EditionCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater)
+    /// <param name="readOverrideUpdater">Adapts the manual read states of the volumes</param>
+    public EditionCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater, VolumeReadOverrideUpdater readOverrideUpdater)
     {
         _context = context;
         _orderItemUpdater = orderItemUpdater;
+        _readOverrideUpdater = readOverrideUpdater;
     }
 
     #endregion // Constructor
@@ -105,7 +113,7 @@ public sealed class EditionCommandHandler
     }
 
     /// <summary>
-    /// Deletes an edition with its volumes and their order items
+    /// Deletes an edition with its volumes, their order items and their manual read states
     /// </summary>
     /// <param name="command">Command</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
@@ -128,7 +136,10 @@ public sealed class EditionCommandHandler
                                     .Where(volume => volume.EditionId == edition.Id)
                                     .ToListAsync(cancellationToken);
 
-        await _orderItemUpdater.RemoveItemsAsync(volumes.ConvertAll(volume => volume.Id), cancellationToken);
+        var volumeIds = volumes.ConvertAll(volume => volume.Id);
+
+        await _orderItemUpdater.RemoveItemsAsync(volumeIds, cancellationToken);
+        await _readOverrideUpdater.RemoveOverridesAsync(volumeIds, cancellationToken);
 
         _context.Volumes.RemoveRange(volumes);
         _context.Editions.Remove(edition);

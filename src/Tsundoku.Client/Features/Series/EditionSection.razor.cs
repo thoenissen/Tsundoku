@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 
+using Tsundoku.Client.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -29,6 +30,13 @@ public partial class EditionSection
     [Parameter]
     [EditorRequired]
     public required IReadOnlyList<VolumeDto> Volumes { get; set; }
+
+    /// <summary>
+    /// Read states of the volumes
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required VolumeReadStates ReadStates { get; set; }
 
     /// <summary>
     /// Open form of this edition

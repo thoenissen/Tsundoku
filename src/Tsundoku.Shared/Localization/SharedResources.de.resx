@@ -473,6 +473,33 @@
   <data name="VolumeStatus.PreOrdered" xml:space="preserve">
     <value>Vorbestellt</value>
   </data>
+  <data name="ReadState.Title" xml:space="preserve">
+    <value>Lesestatus</value>
+  </data>
+  <data name="ReadState.Read" xml:space="preserve">
+    <value>Gelesen</value>
+  </data>
+  <data name="ReadState.CurrentlyReading" xml:space="preserve">
+    <value>Wird gerade gelesen</value>
+  </data>
+  <data name="ReadState.Unread" xml:space="preserve">
+    <value>Ungelesen</value>
+  </data>
+  <data name="ReadState.ReadBy" xml:space="preserve">
+    <value>Gelesen von {0}</value>
+  </data>
+  <data name="ReadState.CurrentlyReadBy" xml:space="preserve">
+    <value>Wird gerade gelesen von {0}</value>
+  </data>
+  <data name="ReadState.Own" xml:space="preserve">
+    <value>Dein Lesestatus</value>
+  </data>
+  <data name="ReadState.FromAniList" xml:space="preserve">
+    <value>Aus AniList</value>
+  </data>
+  <data name="ReadState.Hint" xml:space="preserve">
+    <value>Ein hier gesetzter Lesestatus hat Vorrang vor AniList.</value>
+  </data>
   <data name="SeriesDetail.OpenAniList" xml:space="preserve">
     <value>Auf AniList ansehen</value>
   </data>

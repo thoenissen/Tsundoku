@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -26,6 +27,7 @@ namespace Tsundoku.Shared.Features.Sync;
 [JsonDerivedType(typeof(SetVolumeStatusCommand), "SetVolumeStatus")]
 [JsonDerivedType(typeof(SetVolumeCoverCommand), "SetVolumeCover")]
 [JsonDerivedType(typeof(MarkVolumeReceivedCommand), "MarkVolumeReceived")]
+[JsonDerivedType(typeof(SetVolumeReadOverrideCommand), "SetVolumeReadOverride")]
 [JsonDerivedType(typeof(CreateOrderCommand), "CreateOrder")]
 [JsonDerivedType(typeof(UpdateOrderCommand), "UpdateOrder")]
 [JsonDerivedType(typeof(DeleteOrderCommand), "DeleteOrder")]

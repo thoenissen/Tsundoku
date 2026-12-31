@@ -1,4 +1,5 @@
 using Tsundoku.Shared.Features.Orders;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -83,7 +84,7 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Applies a command of a volume
+    /// Applies a command of a volume or its manual read state
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="command">Command</param>
@@ -134,6 +135,12 @@ public static class CommandProjection
                                             {
                                                 CoverImageId = cover.CoverImageId
                                             });
+                }
+                break;
+
+            case SetVolumeReadOverrideCommand readOverride:
+                {
+                    SetReadOverride(state, readOverride);
                 }
                 break;
 
@@ -537,6 +544,67 @@ public static class CommandProjection
     }
 
     /// <summary>
+    /// Sets, changes or removes the manual read state of a user for a volume, unless the volume is missing or the identifier of a new one is already used
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    /// <remarks>
+    /// The client cannot check whether the user is the signed-in one. If not, the server rejects the command, which undoes the change.
+    /// </remarks>
+    private static void SetReadOverride(CollectionState state, SetVolumeReadOverrideCommand command)
+    {
+        if (IsAvailable(state.Volumes, command.VolumeId) == false)
+        {
+            return;
+        }
+
+        var current = GetReadOverrides(state, command.VolumeId).Find(readOverride => readOverride.UserId == command.UserId);
+
+        if (command.IsRead is not { } isRead)
+        {
+            if (current != null)
+            {
+                Delete(state.VolumeReadOverrides, current.Id);
+            }
+        }
+        else if (current != null)
+        {
+            Change(state.VolumeReadOverrides,
+                   current.Id,
+                   readOverride => readOverride with
+                                                {
+                                                    IsRead = isRead
+                                                });
+        }
+        else
+        {
+            state.VolumeReadOverrides.TryAdd(command.EntityId,
+                                             new VolumeReadOverrideDto
+                                             {
+                                                 Id = command.EntityId,
+                                                 Version = 1,
+                                                 UserId = command.UserId,
+                                                 VolumeId = command.VolumeId,
+                                                 IsRead = isRead
+                                             });
+        }
+    }
+
+    /// <summary>
+    /// Gets the manual read states of a volume that are not deleted
+    /// </summary>
+    /// <param name="state">Entities of the collection</param>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns>The manual read states of all users</returns>
+    private static List<VolumeReadOverrideDto> GetReadOverrides(CollectionState state, Guid volumeId)
+    {
+        return state.VolumeReadOverrides
+                    .Values
+                    .Where(readOverride => readOverride.IsDeleted == false && readOverride.VolumeId == volumeId)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Gets the order items of a volume that are not deleted
     /// </summary>
     /// <param name="state">Entities of the collection</param>
@@ -574,7 +642,7 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Deletes a series with its editions, volumes and their order items
+    /// Deletes a series with its editions, volumes, their order items and their manual read states
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="id">Identifier of the series</param>
@@ -600,7 +668,7 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Deletes an edition with its volumes and their order items
+    /// Deletes an edition with its volumes, their order items and their manual read states
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="id">Identifier of the edition</param>
@@ -626,7 +694,7 @@ public static class CommandProjection
     }
 
     /// <summary>
-    /// Deletes a volume with its order items; their orders stay
+    /// Deletes a volume with its order items and its manual read states; the orders stay
     /// </summary>
     /// <param name="state">Entities to change</param>
     /// <param name="id">Identifier of the volume</param>
@@ -635,6 +703,11 @@ public static class CommandProjection
         foreach (var item in GetOrderItems(state, id))
         {
             Delete(state.OrderItems, item.Id);
+        }
+
+        foreach (var readOverride in GetReadOverrides(state, id))
+        {
+            Delete(state.VolumeReadOverrides, readOverride.Id);
         }
 
         Delete(state.Volumes, id);

@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
+using Tsundoku.Client.Features.Progress;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Account;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Tests.Features.Volumes;
@@ -191,6 +194,55 @@ public sealed class VolumeTileTests : ClientTestContext
     }
 
     /// <summary>
+    /// The avatars of the users who have read the volume are followed by the ones who are currently reading it, whom a book marks. Users who
+    /// have not read the volume are not shown. The names are part of the tooltip and of the text for assistive technologies
+    /// </summary>
+    /// <param name="isSelecting">Whether the tile selects the volume</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadersAreShown(bool isSelecting)
+    {
+        var alice = SyncTestData.CreateUser("Alice") with
+                                                     {
+                                                         AvatarImageId = Guid.CreateVersion7()
+                                                     };
+        var tile = Render<VolumeTile>(parameters => parameters.Add(component => component.Volume, CreateVolume(12))
+                                                              .Add(component => component.IsSelecting, isSelecting)
+                                                              .Add(component => component.ReadStates,
+                                                                   [
+                                                                       CreateReadState(SyncTestData.CreateUser("Carol"), ReadState.CurrentlyReading),
+                                                                       CreateReadState(alice, ReadState.Read),
+                                                                       CreateReadState(SyncTestData.CreateUser("Dave"), ReadState.Unread),
+                                                                       CreateReadState(SyncTestData.CreateUser(" bob"), ReadState.Read)
+                                                                   ]));
+        var avatars = tile.FindAll(".volume-readers .user-avatar");
+        var current = tile.Find(".volume-readers__current");
+
+        Assert.Equal([string.Empty, "B", "C"], avatars.Select(avatar => avatar.TextContent));
+        Assert.Equal($"api/covers/{alice.AvatarImageId}", avatars[0].GetAttribute("src"));
+        Assert.Equal("C", current.TextContent.Trim());
+        Assert.Single(tile.FindAll(".volume-readers svg"));
+        Assert.Single(current.QuerySelectorAll("svg"));
+        Assert.Equal("12 – Not owned – Read by Alice,  bob – Currently being read by Carol", tile.Find(".volume-tile").GetAttribute("title"));
+        Assert.Equal("Not owned. Read by Alice,  bob. Currently being read by Carol", tile.Find(".visually-hidden").TextContent);
+    }
+
+    /// <summary>
+    /// A tile without readers looks like one that does not show them
+    /// </summary>
+    [Fact]
+    public void TileWithoutReadersIsUnchanged()
+    {
+        var volume = CreateVolume(12);
+        var tile = Render<VolumeTile>(parameters => parameters.Add(component => component.Volume, volume)
+                                                              .Add(component => component.ReadStates, [CreateReadState(SyncTestData.CreateUser("Alice"), ReadState.Unread)]));
+
+        Assert.Empty(tile.FindAll(".volume-readers"));
+        Assert.Equal(RenderTile(volume).Markup, tile.Markup);
+    }
+
+    /// <summary>
     /// Creates a volume
     /// </summary>
     /// <param name="number">Number of the volume</param>
@@ -198,6 +250,21 @@ public sealed class VolumeTileTests : ClientTestContext
     private static VolumeDto CreateVolume(decimal number)
     {
         return SyncTestData.CreateVolume(SyncTestData.CreateEdition(SyncTestData.CreateSeries()), number);
+    }
+
+    /// <summary>
+    /// Creates the read state of a user
+    /// </summary>
+    /// <param name="user">User</param>
+    /// <param name="state">Read state</param>
+    /// <returns>The read state</returns>
+    private static VolumeReadState CreateReadState(UserDto user, ReadState state)
+    {
+        return new VolumeReadState
+               {
+                   User = user,
+                   State = state
+               };
     }
 
     /// <summary>

@@ -13,7 +13,9 @@ using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Covers;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -571,6 +573,170 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         Assert.Single(GetPressedStatuses(cut), "true");
         Assert.Contains($"Received on {FormatDate(new DateOnly(1970, 1, 1))}", cut.Markup, StringComparison.Ordinal);
         AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// The read state of every user is listed, also of the ones without progress. As long as the signed-in user is not known, nobody can set one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReadStateOfEveryUserIsShown()
+    {
+        var alice = SyncTestData.CreateUser("Alice", 1);
+        var bob = SyncTestData.CreateUser("Bob", 2);
+
+        _collection.Store(alice,
+                          bob,
+                          SyncTestData.CreateUser("Carol", 3),
+                          SyncTestData.CreateReadingProgress(alice.Id) with
+                                                                       {
+                                                                           ProgressVolumes = 3
+                                                                       },
+                          SyncTestData.CreateReadingProgress(bob.Id) with
+                                                                     {
+                                                                         ProgressVolumes = 6
+                                                                     });
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal([("Alice", "Read"), ("Bob", "Read"), ("Carol", "Unread")], GetReadStates(cut));
+        Assert.Empty(cut.FindAll(".read-state-buttons"));
+
+        ShowVolume(cut, _other);
+
+        Assert.Equal([("Alice", "Unread"), ("Bob", "Currently reading"), ("Carol", "Unread")], GetReadStates(cut));
+    }
+
+    /// <summary>
+    /// A manual read state replaces the one from AniList, for the signed-in user only
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OverrideReplacesStateOfAniList()
+    {
+        var user = StoreUsersWithProgress();
+        var cut = await RenderPageAsync();
+
+        Assert.Equal([("Alice", "Read"), ("Bob", "Read")], GetReadStates(cut));
+        Assert.Equal(["true", "false", "false"], GetPressedReadStates(cut));
+
+        await FindButton(cut, "Unread").ClickAsync();
+
+        var command = GetSentCommand<SetVolumeReadOverrideCommand>();
+
+        Assert.Equal((0, user.Id, _volume.Id, false), (command.BaseVersion, command.UserId, command.VolumeId, command.IsRead));
+        Assert.Equal([("Alice", "Unread"), ("Bob", "Read")], GetReadStates(cut));
+        Assert.Equal(["false", "false", "true"], GetPressedReadStates(cut));
+        AssertNoProblem(cut);
+
+        await FindButton(cut, "Read").ClickAsync();
+
+        var change = Assert.IsType<SetVolumeReadOverrideCommand>(Assert.Single(_collection.SentCommands[1]));
+
+        Assert.Equal((command.EntityId, 1, true), (change.EntityId, change.BaseVersion, change.IsRead));
+        Assert.Equal([("Alice", "Read"), ("Bob", "Read")], GetReadStates(cut));
+        Assert.Equal(["false", "true", "false"], GetPressedReadStates(cut));
+    }
+
+    /// <summary>
+    /// Without the manual read state, the one from AniList applies again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OverrideIsRemoved()
+    {
+        var user = StoreUsersWithProgress();
+        var readOverride = SyncTestData.CreateReadOverride(user.Id, _volume.Id, false) with
+                                                                                       {
+                                                                                           Version = 3
+                                                                                       };
+
+        _collection.Store(readOverride);
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal([("Alice", "Unread"), ("Bob", "Read")], GetReadStates(cut));
+
+        await FindButton(cut, "From AniList").ClickAsync();
+
+        var command = GetSentCommand<SetVolumeReadOverrideCommand>();
+
+        Assert.Equal((readOverride.Id, 3, null), (command.EntityId, command.BaseVersion, command.IsRead));
+        Assert.Equal([("Alice", "Read"), ("Bob", "Read")], GetReadStates(cut));
+        Assert.Equal(["true", "false", "false"], GetPressedReadStates(cut));
+    }
+
+    /// <summary>
+    /// Choosing the read state that already applies sends nothing
+    /// </summary>
+    /// <param name="isRead">Manual read state, or <see langword="null"/> if there is none</param>
+    /// <param name="text">Text of the active button</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(null, "From AniList")]
+    [InlineData(true, "Read")]
+    [InlineData(false, "Unread")]
+    public async Task ActiveOptionSendsNothing(bool? isRead, string text)
+    {
+        var user = StoreUsersWithProgress();
+
+        if (isRead is { } value)
+        {
+            _collection.Store(SyncTestData.CreateReadOverride(user.Id, _volume.Id, value));
+        }
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal("true", FindButton(cut, text).GetAttribute("aria-pressed"));
+
+        await FindButton(cut, text).ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// A refused read state is reported and undone
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedOverrideIsReported()
+    {
+        StoreUsersWithProgress();
+
+        _collection.StubCommands(_ => SyncCommandError.Invalid);
+
+        var cut = await RenderPageAsync();
+
+        await FindButton(cut, "Unread").ClickAsync();
+
+        AssertProblem(cut, NotSavedText);
+        Assert.Equal([("Alice", "Read"), ("Bob", "Read")], GetReadStates(cut));
+        Assert.Equal(["true", "false", "false"], GetPressedReadStates(cut));
+    }
+
+    /// <summary>
+    /// A user added by a pull moves the buttons below the list, so they are locked for a moment
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task NewUserLocksButtons()
+    {
+        StoreUsersWithProgress();
+
+        var cut = await RenderPageAsync();
+
+        _collection.Store(SyncTestData.CreateUser("Carol", 3));
+
+        await PullAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal(3, GetReadStates(cut).Count));
+        Assert.True(FindButton(cut, "Unread").HasAttribute("disabled"));
+
+        await FindButton(cut, "Unread").ClickAsync();
+
+        Assert.Empty(_collection.SentCommands);
+
+        await WaitForUnlockAsync(cut);
     }
 
     /// <summary>
@@ -1331,6 +1497,30 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// Gets the listed read states
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>The names of the users with their read states</returns>
+    private static IReadOnlyList<(string? Name, string? State)> GetReadStates(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        return cut.FindAll(".read-state-list li")
+                  .Select(item => (item.QuerySelector(".read-state-list__name")?.TextContent, item.QuerySelector(".read-state-list__state")?.TextContent))
+                  .ToList();
+    }
+
+    /// <summary>
+    /// Gets which buttons of the read state are pressed
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>The values of the attributes in the order of the buttons</returns>
+    private static IReadOnlyList<string?> GetPressedReadStates(IRenderedComponent<VolumeDetailPage> cut)
+    {
+        return cut.FindAll(".read-state-buttons button")
+                  .Select(button => button.GetAttribute("aria-pressed"))
+                  .ToList();
+    }
+
+    /// <summary>
     /// Gets the identifier under which a cover was uploaded
     /// </summary>
     /// <param name="upload">Request</param>
@@ -1545,6 +1735,37 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         where TCommand : SyncCommand
     {
         return Assert.IsType<TCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
+    }
+
+    /// <summary>
+    /// Stores two users who have read the volume according to AniList, of whom the first is signed in
+    /// </summary>
+    /// <returns>The signed-in user</returns>
+    private UserDto StoreUsersWithProgress()
+    {
+        var user = SyncTestData.CreateUser("Alice", 1);
+        var other = SyncTestData.CreateUser("Bob", 2);
+
+        foreach (var reader in new[] { user, other })
+        {
+            _collection.Store(reader,
+                              SyncTestData.CreateReadingProgress(reader.Id) with
+                                                                            {
+                                                                                ProgressVolumes = 3
+                                                                            });
+        }
+
+        Server.Respond(HttpMethod.Get,
+                       "/api/account/me",
+                       HttpStatusCode.OK,
+                       new CurrentUserResponse
+                       {
+                           Id = user.Id,
+                           DisplayName = user.DisplayName,
+                           Culture = "en"
+                       });
+
+        return user;
     }
 
     /// <summary>

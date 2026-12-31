@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -75,6 +76,21 @@ public sealed class SyncCommandSerializationTests
                         SetSeriesCoverCommand seriesCover => seriesCover.CoverImageId,
                         _ => Guid.Empty
                     });
+    }
+
+    /// <summary>
+    /// A manual read state is only removed on purpose: a command that does not mention it is malformed
+    /// </summary>
+    [Fact]
+    public void ReadStateMustBeMentioned()
+    {
+        var values = $"\"$type\":\"SetVolumeReadOverride\",\"commandId\":\"{Guid.CreateVersion7()}\",\"entityId\":\"{Guid.CreateVersion7()}\",\"baseVersion\":1,\"userId\":\"{Guid.CreateVersion7()}\",\"volumeId\":\"{Guid.CreateVersion7()}\"";
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SyncCommand>($"{{{values}}}", JsonSerializerOptions.Web));
+
+        var command = JsonSerializer.Deserialize<SyncCommand>($"{{{values},\"isRead\":null}}", JsonSerializerOptions.Web);
+
+        Assert.Null(Assert.IsType<SetVolumeReadOverrideCommand>(command).IsRead);
     }
 
     /// <summary>

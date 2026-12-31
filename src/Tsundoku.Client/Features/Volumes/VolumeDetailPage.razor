@@ -1,6 +1,7 @@
 @page "/volumes/{Id:guid}"
 @using Microsoft.AspNetCore.Components.Forms
 @using Tsundoku.Client.Features.Orders
+@using Tsundoku.Client.Features.Progress
 @using Tsundoku.Client.Features.Sync
 @using Tsundoku.Shared.Features.Covers
 @inherits CollectionPage
@@ -107,6 +108,14 @@ else
                 <h2>@L["SeriesDetail.SetStatus"]</h2>
                 <VolumeStatusButtons Selected="Volume.Status" IsDisabled="IsLocked" OnStatusSelected="status => SubmitAsync([VolumeCommands.SetStatus(Volume, status)])" />
             </section>
+            @if (Series != null)
+            {
+                <VolumeReadStateSection ReadStates="new VolumeReadStates(Store, Series).GetStates(Volume)"
+                                        CanOverride="_userId != null"
+                                        Override="ReadOverride?.IsRead"
+                                        IsLocked="IsLocked"
+                                        OnOverrideSelected="isRead => SetReadOverrideAsync(Volume, isRead)" />
+            }
             <section class="card">
                 <h2>@L["VolumeDetail.Cover"]</h2>
                 <div class="edition__actions">

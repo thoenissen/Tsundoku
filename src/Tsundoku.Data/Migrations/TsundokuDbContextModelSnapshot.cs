@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231212203_AddReadingProgress";
+    public override string LastMigrationId => "20261231222706_AddVolumeReadOverride";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -664,6 +664,64 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("volumes");
             });
 
+        modelBuilder.Entity("Tsundoku.Data.Entities.VolumeReadOverride", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<bool>("IsRead")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_read");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.Property<Guid>("VolumeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("volume_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_volume_read_overrides");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_volume_read_overrides_change_sequence");
+
+                b.HasIndex("VolumeId")
+                    .HasDatabaseName("ix_volume_read_overrides_volume_id");
+
+                b.HasIndex("UserId", "VolumeId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_volume_read_overrides_user_id_volume_id")
+                    .HasFilter("NOT is_deleted");
+
+                b.ToTable("volume_read_overrides");
+            });
+
         modelBuilder.Entity("Tsundoku.Data.Entities.AppUser", b =>
             {
                 b.HasOne("Tsundoku.Data.Entities.CoverImage", null)
@@ -733,6 +791,23 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired()
                     .HasConstraintName("fk_volumes_editions_edition_id");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.VolumeReadOverride", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_volume_read_overrides_app_users_user_id");
+
+                b.HasOne("Tsundoku.Data.Entities.Volume", null)
+                    .WithMany()
+                    .HasForeignKey("VolumeId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_volume_read_overrides_volumes_volume_id");
             });
 #pragma warning restore 612, 618
     }

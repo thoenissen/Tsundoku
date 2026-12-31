@@ -13,7 +13,7 @@
             @foreach (var volume in Volumes)
             {
                 <li @key="volume.Id">
-                    <VolumeTile Volume="volume" IsSelecting="IsSelecting" IsSelected="SelectedVolumeIds.Contains(volume.Id)" OnToggled="() => OnVolumeToggled.InvokeAsync(volume.Id)" />
+                    <VolumeTile Volume="volume" ReadStates="ReadStates.GetStates(volume)" IsSelecting="IsSelecting" IsSelected="SelectedVolumeIds.Contains(volume.Id)" OnToggled="() => OnVolumeToggled.InvokeAsync(volume.Id)" />
                 </li>
             }
         </ul>

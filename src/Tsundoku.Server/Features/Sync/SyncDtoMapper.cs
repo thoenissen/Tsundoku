@@ -1,4 +1,5 @@
 using Tsundoku.Data.Entities;
+using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
@@ -139,6 +140,41 @@ public static class SyncDtoMapper
                    ProgressVolumes = progress.ProgressVolumes,
                    ProgressChapters = progress.ProgressChapters,
                    ListStatus = progress.ListStatus
+               };
+    }
+
+    /// <summary>
+    /// Maps the manual read state of a user
+    /// </summary>
+    /// <param name="readOverride">Manual read state</param>
+    /// <returns>The DTO</returns>
+    public static VolumeReadOverrideDto ToDto(VolumeReadOverride readOverride)
+    {
+        return new VolumeReadOverrideDto
+               {
+                   Id = readOverride.Id,
+                   Version = readOverride.Version,
+                   IsDeleted = readOverride.IsDeleted,
+                   UserId = readOverride.UserId,
+                   VolumeId = readOverride.VolumeId,
+                   IsRead = readOverride.IsRead
+               };
+    }
+
+    /// <summary>
+    /// Maps the values of a user that all users may see
+    /// </summary>
+    /// <param name="user">User</param>
+    /// <returns>The DTO</returns>
+    public static UserDto ToDto(AppUser user)
+    {
+        return new UserDto
+               {
+                   Id = user.Id,
+                   Version = user.Version,
+                   IsDeleted = user.IsDeleted,
+                   DisplayName = user.DisplayName,
+                   AvatarImageId = user.AniListAvatarImageId
                };
     }
 

@@ -1,0 +1,16 @@
+@using Tsundoku.Client.Components
+@using Tsundoku.Shared.Features.Progress
+
+<span class="volume-readers" aria-hidden="true">
+    @foreach (var state in ReadStates.Where(state => state.State == ReadState.Read))
+    {
+        <UserAvatar @key="state.User.Id" User="state.User" />
+    }
+    @foreach (var state in ReadStates.Where(state => state.State == ReadState.CurrentlyReading))
+    {
+        <span @key="state.User.Id" class="volume-readers__current">
+            <Icon Name="IconName.Reading" />
+            <UserAvatar User="state.User" />
+        </span>
+    }
+</span>

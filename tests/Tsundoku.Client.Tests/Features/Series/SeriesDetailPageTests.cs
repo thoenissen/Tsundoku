@@ -16,6 +16,7 @@ using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Covers;
+using Tsundoku.Shared.Features.Progress;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -185,6 +186,42 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Equal("https://anilist.co/manga/30002", cut.Find(".media-summary a").GetAttribute("href"));
         Assert.Equal("noopener noreferrer", cut.Find(".media-summary a").GetAttribute("rel"));
         Assert.Contains("This series has no editions yet.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Two users with different progress are shown on different volumes
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReadersAreShownPerVolume()
+    {
+        var alice = SyncTestData.CreateUser("Alice", 1);
+        var bob = SyncTestData.CreateUser("Bob", 2);
+        var edition = CreateEdition(_series, "Edition", 1);
+
+        _collection.Store(_series,
+                          edition,
+                          SyncTestData.CreateVolume(edition),
+                          SyncTestData.CreateVolume(edition, 2),
+                          SyncTestData.CreateVolume(edition, 3),
+                          alice,
+                          bob,
+                          SyncTestData.CreateReadingProgress(alice.Id, 30002),
+                          SyncTestData.CreateReadingProgress(bob.Id, 30002) with
+                                                                            {
+                                                                                ProgressVolumes = 1,
+                                                                                ListStatus = ReadingListStatus.Paused
+                                                                            });
+
+        var cut = await RenderPageAsync();
+
+        Assert.Equal([
+                         "1 – Not owned – Read by Alice, Bob",
+                         "2 – Not owned – Read by Alice",
+                         "3 – Not owned – Currently being read by Alice"
+                     ],
+                     cut.FindAll(".volume-tile").Select(tile => tile.GetAttribute("title")));
+        Assert.Equal(["AB", "A", "A"], cut.FindAll(".volume-readers").Select(readers => string.Concat(readers.TextContent.Where(char.IsLetter))));
     }
 
     /// <summary>

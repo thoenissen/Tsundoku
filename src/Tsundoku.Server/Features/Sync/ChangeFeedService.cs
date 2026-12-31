@@ -14,9 +14,9 @@ namespace Tsundoku.Server.Features.Sync;
 /// Provides the changes of the collection since a cursor
 /// </summary>
 /// <remarks>
-/// The feed contains series, editions, volumes, orders, order items and the reading progress of all users. Users and cover images are synchronized entities as well, but they are not
-/// part of the feed: the first carry the subject of the identity provider, the second the image data. Every response also carries the configured
-/// time zone, which is the only setting returned to clients.
+/// The feed contains series, editions, volumes, orders, order items, the reading progress and the manual read states of all users, and the
+/// users themselves, of whom only the name and the avatar are returned. Cover images are synchronized entities as well, but they are not part
+/// of the feed because of their data. Every response also carries the configured time zone, which is the only setting returned to clients.
 /// </remarks>
 public sealed class ChangeFeedService
 {
@@ -71,12 +71,16 @@ public sealed class ChangeFeedService
             var orders = await GetChangedAsync(_context.Orders, since, cancellationToken);
             var orderItems = await GetChangedAsync(_context.OrderItems, since, cancellationToken);
             var readingProgress = await GetChangedAsync(_context.ReadingProgress, since, cancellationToken);
+            var readOverrides = await GetChangedAsync(_context.VolumeReadOverrides, since, cancellationToken);
+            var users = await GetChangedAsync(_context.AppUsers, since, cancellationToken);
 
             var cursor = series.Concat<EntityBase>(editions)
                                .Concat(volumes)
                                .Concat(orders)
                                .Concat(orderItems)
                                .Concat(readingProgress)
+                               .Concat(readOverrides)
+                               .Concat(users)
                                .Select(entity => entity.ChangeSequence)
                                .Append(since)
                                .Max();
@@ -89,6 +93,8 @@ public sealed class ChangeFeedService
                        Orders = orders.ConvertAll(SyncDtoMapper.ToDto),
                        OrderItems = orderItems.ConvertAll(SyncDtoMapper.ToDto),
                        ReadingProgress = readingProgress.ConvertAll(SyncDtoMapper.ToDto),
+                       VolumeReadOverrides = readOverrides.ConvertAll(SyncDtoMapper.ToDto),
+                       Users = users.ConvertAll(SyncDtoMapper.ToDto),
                        Cursor = cursor,
                        TimeZone = _generalOptions.CurrentValue.TimeZone
                    };

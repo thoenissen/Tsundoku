@@ -3,6 +3,8 @@ using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Client.Features.AniList;
+using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
 
@@ -83,15 +85,57 @@ public sealed class AniListLinkClientTests : ClientTestContext
     }
 
     /// <summary>
-    /// The successful removal has no body
+    /// The successful removal has no body, and the progress the server has deleted disappears from the collection as well
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task RemovalIsReported()
+    public async Task RemovalUpdatesCollection()
     {
+        var store = Services.GetRequiredService<CollectionStore>();
+        var progress = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
+
+        store.ApplyChanges(SyncTestData.CreateChanges(1, progress), []);
+
         Server.Respond(HttpMethod.Delete, LinkPath, HttpStatusCode.NoContent);
+        Server.Respond(HttpMethod.Get,
+                       CollectionServerStub.ChangesPath,
+                       HttpStatusCode.OK,
+                       SyncTestData.CreateChanges(2,
+                                                  progress with
+                                                           {
+                                                               Version = 2,
+                                                               IsDeleted = true
+                                                           }));
 
         Assert.True(await Client.UnlinkAsync());
+        Assert.Empty(store.GetReadingProgress());
+        Assert.Equal([LinkPath, CollectionServerStub.ChangesPath], Server.Requests.Select(request => request.Path));
+    }
+
+    /// <summary>
+    /// The link is removed, even if the changes cannot be loaded afterwards
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedPullKeepsRemoval()
+    {
+        Server.Respond(HttpMethod.Delete, LinkPath, HttpStatusCode.NoContent);
+        Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
+
+        Assert.True(await Client.UnlinkAsync());
+    }
+
+    /// <summary>
+    /// After a failed removal nothing is loaded
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedRemovalLoadsNothing()
+    {
+        Server.Respond(HttpMethod.Delete, LinkPath, HttpStatusCode.InternalServerError);
+
+        Assert.False(await Client.UnlinkAsync());
+        Assert.Equal([LinkPath], Server.Requests.Select(request => request.Path));
     }
 
     /// <summary>
