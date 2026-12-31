@@ -30,6 +30,7 @@ No open pull request or branch claims either issue.
 - 7.2: volume 0 and `REPEATING` (`01-planner.md`); part of this run (maintainer answer 4).
 - The problem bar (`.action-bar`) on `/volumes/{id}`, probably also on `/series/{id}`, touches the last buttons of the page without a gap when scrolled to the end; existed before this run (`04-implementer.md`, confirmed for `/volumes/{id}` in `05-reviewer.md`). Undecided.
 - German status button "Wunschliste" sticks out of its button at 768 px on `/volumes/{id}` and `/series/{id}`, because `.volume-status-buttons` switches to four columns at 48rem next to the side navigation; existed before this run (`05-reviewer.md`). Undecided.
+- In German at 320 px, the labels of the bottom navigation touch each other; existed before this run (`06-implementer.md`). Undecided.
 
 ## Next step
-Repair round 1: the implementer writes `06-implementer.md`, then a fresh reviewer writes `07-reviewer.md`.
+Repair round 1 done (`06-implementer.md`). A fresh reviewer writes `07-reviewer.md`.
