@@ -518,6 +518,9 @@
   <data name="VolumeDetail.Delete" xml:space="preserve">
     <value>Delete volume</value>
   </data>
+  <data name="VolumeDetail.DeleteOrderItems" xml:space="preserve">
+    <value>This also deletes order items ({0}). The orders stay, but without these items and their prices.</value>
+  </data>
   <data name="VolumeDetail.DeleteQuestion" xml:space="preserve">
     <value>Delete "{0}"? This cannot be undone.</value>
   </data>

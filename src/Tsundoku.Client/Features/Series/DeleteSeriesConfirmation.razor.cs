@@ -31,6 +31,12 @@ public partial class DeleteSeriesConfirmation
     public int VolumeCount { get; set; }
 
     /// <summary>
+    /// Number of order items deleted with the series
+    /// </summary>
+    [Parameter]
+    public int OrderItemCount { get; set; }
+
+    /// <summary>
     /// Whether commands are locked for a moment, so that a double tap does not trigger a button that has just appeared
     /// </summary>
     [Parameter]

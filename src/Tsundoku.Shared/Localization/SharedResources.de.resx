@@ -518,6 +518,9 @@
   <data name="VolumeDetail.Delete" xml:space="preserve">
     <value>Band löschen</value>
   </data>
+  <data name="VolumeDetail.DeleteOrderItems" xml:space="preserve">
+    <value>Dabei werden auch Bestellpositionen ({0}) gelöscht. Die Bestellungen bleiben erhalten, aber ohne diese Positionen und ihre Preise.</value>
+  </data>
   <data name="VolumeDetail.DeleteQuestion" xml:space="preserve">
     <value>„{0}“ löschen? Das kann nicht rückgängig gemacht werden.</value>
   </data>

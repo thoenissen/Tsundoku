@@ -87,6 +87,7 @@ else
                 <DeleteSeriesConfirmation Series="Series"
                                           EditionCount="Editions.Count"
                                           VolumeCount="Volumes.Count"
+                                          OrderItemCount="CountOrderItems(Volumes)"
                                           IsLocked="IsLocked"
                                           OnConfirmed="() => SubmitAsync([SeriesCommands.Delete(Series)])"
                                           OnCancelled="CloseEditor" />
@@ -118,6 +119,7 @@ else
                             Edition="edition"
                             Volumes="Store.GetVolumes(edition.Id)"
                             Editor="GetEditor(edition)"
+                            OrderItemCount="CountOrderItemsToDelete(edition)"
                             HasActions="HasActions()"
                             IsLocked="IsLocked"
                             IsSelecting="_isSelecting"

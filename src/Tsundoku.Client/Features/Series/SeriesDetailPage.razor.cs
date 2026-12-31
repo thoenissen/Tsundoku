@@ -139,6 +139,31 @@ public partial class SeriesDetailPage
     }
 
     /// <summary>
+    /// Counts the order items of volumes
+    /// </summary>
+    /// <param name="volumes">Volumes</param>
+    /// <returns>The number of items in every state</returns>
+    private int CountOrderItems(IReadOnlyList<VolumeDto> volumes)
+    {
+        // Every query of the store reads the items of all orders, so they are queried once instead of once per volume.
+        var volumeIds = volumes.Select(volume => volume.Id).ToHashSet();
+
+        return Store.GetOrderItems().Count(item => volumeIds.Contains(item.VolumeId));
+    }
+
+    /// <summary>
+    /// Counts the order items deleted with an edition
+    /// </summary>
+    /// <param name="edition">Edition</param>
+    /// <returns>The number of items, or 0 if the deletion of the edition is not being confirmed, so that the items are only read when the number is shown</returns>
+    private int CountOrderItemsToDelete(EditionDto edition)
+    {
+        return GetEditor(edition) == SeriesDetailEditor.DeleteEdition
+                   ? CountOrderItems(Store.GetVolumes(edition.Id))
+                   : 0;
+    }
+
+    /// <summary>
     /// Checks whether the actions of the page and its editions are offered
     /// </summary>
     /// <returns><see langword="true"/> if no volumes are being selected and no form is open</returns>
