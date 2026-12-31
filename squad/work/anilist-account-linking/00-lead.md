@@ -33,11 +33,14 @@ Verdict: running
 |---|---|---|
 | The first plan revision also addresses the notes 3 to 7 of the plan review | They are cheap to settle while the plan is being revised | `03-plan-reviewer.md` |
 | The notes #8 and #9 of the approving review are settled during implementation, without another plan revision | Both are small and unambiguous | `05-plan-reviewer.md` |
+| The implementer's small deviations (failure reporting of the client, `401` on unlink for a missing user, cut names, no navigation after leaving the page, token request headers) are accepted | They change no behavior the issue or the concept fixes | `06-implementer.md` |
 
 ## Follow-up candidates
 
 - #74 (clean up unused cover images) counts only series and volumes as users of an image; stored avatars would be a further use. Source: `01-planner.md`. Open.
 
+- `/settings` overflows on phones when the version text contains the 40-character commit hash (builds from a Git checkout). Existed before this change. Source: `06-implementer.md`. Open.
+
 ## Next step
 
-The plan `04-planner.md` is approved. The implementer implements it and writes `06-implementer.md`.
+A fresh reviewer writes `07-reviewer.md`.
