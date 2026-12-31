@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Features.Orders;
@@ -71,7 +72,7 @@ public partial class OrderDraftItemEntry
     /// <summary>
     /// Title of the series and the volume
     /// </summary>
-    private string Title => OrderText.FormatItemTitle(Item.Series, Item.Volume, L);
+    private string Title => VolumeText.GetTitle(Item.Volume, Item.Series, L);
 
     #endregion // Properties
 }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
@@ -91,7 +92,7 @@ public partial class OrderItemEntry
     /// Title of the series and the volume, or a placeholder if the volume does not exist
     /// </summary>
     private string Title => Volume is { } volume
-                                ? OrderText.FormatItemTitle(Series, volume, L)
+                                ? VolumeText.GetTitle(volume, Series, L)
                                 : ValueText.MissingValue;
 
     #endregion // Properties

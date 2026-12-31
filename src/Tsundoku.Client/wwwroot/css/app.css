@@ -636,6 +636,11 @@ code {
     margin: 1rem 0;
 }
 
+/* Dashboard */
+.dashboard-section + .dashboard-section {
+    margin-top: 1.5rem;
+}
+
 /* Bar that stays visible above the bottom navigation while the page is scrolled */
 .action-bar {
     position: sticky;

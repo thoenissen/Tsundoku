@@ -58,7 +58,7 @@ public sealed class OrderItemInput
     /// <param name="culture">Culture deciding about the decimal separator</param>
     /// <returns>The input with the list price, and with the release date as expected delivery date if it is after today</returns>
     /// <remarks>
-    /// A volume that is already released would otherwise count as an overdue delivery from the moment it is ordered.
+    /// An earlier release date would make the delivery overdue from the moment the volume is ordered.
     /// </remarks>
     public static OrderItemInput FromVolume(VolumeDto volume, DateOnly today, CultureInfo culture)
     {

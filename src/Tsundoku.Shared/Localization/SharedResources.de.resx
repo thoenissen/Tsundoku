@@ -746,4 +746,19 @@
   <data name="CreateOrder.NotCreated" xml:space="preserve">
     <value>Die Bestellung konnte nicht angelegt werden. Prüfe die Bände und versuche es erneut.</value>
   </data>
+  <data name="Dashboard.Releases" xml:space="preserve">
+    <value>Neuerscheinungen dieser Woche</value>
+  </data>
+  <data name="Dashboard.OverdueDeliveries" xml:space="preserve">
+    <value>Überfällige Lieferungen</value>
+  </data>
+  <data name="Dashboard.ReleaseDate" xml:space="preserve">
+    <value>Erscheint: {0}</value>
+  </data>
+  <data name="Dashboard.ExpectedDelivery" xml:space="preserve">
+    <value>Erwartet: {0}</value>
+  </data>
+  <data name="Dashboard.Empty" xml:space="preserve">
+    <value>Im Moment gibt es nichts zu tun.</value>
+  </data>
 </root>

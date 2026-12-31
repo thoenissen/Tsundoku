@@ -1,11 +1,15 @@
 using System.Globalization;
 
+using Microsoft.Extensions.Localization;
+
+using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
+using Tsundoku.Shared.Localization;
 
 namespace Tsundoku.Client.Features.Volumes;
 
 /// <summary>
-/// Formats the number and the label of a volume and converts entered numbers and prices
+/// Formats the number, the label and the title of a volume and converts entered numbers and prices
 /// </summary>
 public static class VolumeText
 {
@@ -33,6 +37,24 @@ public static class VolumeText
         return string.IsNullOrWhiteSpace(volume.Label)
                    ? FormatNumber(volume.Number, culture)
                    : volume.Label;
+    }
+
+    /// <summary>
+    /// Gets the title of a volume including its series
+    /// </summary>
+    /// <param name="volume">Volume</param>
+    /// <param name="series">Series of the volume, or <see langword="null"/> if it does not exist</param>
+    /// <param name="localizer">Provides the localized texts</param>
+    /// <returns>The title of the series followed by the label, or by the number if there is no label</returns>
+    public static string GetTitle(VolumeDto volume, SeriesDto? series, IStringLocalizer<SharedResources> localizer)
+    {
+        var volumeTitle = string.IsNullOrWhiteSpace(volume.Label)
+                              ? localizer["VolumeDetail.Title", FormatNumber(volume.Number, CultureInfo.CurrentCulture)].Value
+                              : volume.Label;
+
+        return series == null
+                   ? volumeTitle
+                   : $"{series.TitleRomaji} – {volumeTitle}";
     }
 
     /// <summary>

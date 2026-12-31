@@ -746,4 +746,19 @@
   <data name="CreateOrder.NotCreated" xml:space="preserve">
     <value>The order could not be created. Check the volumes and try again.</value>
   </data>
+  <data name="Dashboard.Releases" xml:space="preserve">
+    <value>Releases this week</value>
+  </data>
+  <data name="Dashboard.OverdueDeliveries" xml:space="preserve">
+    <value>Overdue deliveries</value>
+  </data>
+  <data name="Dashboard.ReleaseDate" xml:space="preserve">
+    <value>Release: {0}</value>
+  </data>
+  <data name="Dashboard.ExpectedDelivery" xml:space="preserve">
+    <value>Expected: {0}</value>
+  </data>
+  <data name="Dashboard.Empty" xml:space="preserve">
+    <value>Nothing needs your attention right now.</value>
+  </data>
 </root>
