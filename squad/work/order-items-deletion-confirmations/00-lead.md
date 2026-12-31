@@ -14,7 +14,7 @@ Verdict: running
 |---|---|---|
 
 ## Follow-up candidates
-None yet.
+- At 360 px in German the bottom navigation cuts off "Bestellungen" and "Einstellungen" (`04-implementer.md`). Undecided.
 
 ## Next step
-Plan approved. Implementer writes `04-implementer.md`; then the reviewer.
+Implementation done. Reviewer writes `05-reviewer.md`; then the follow-up question to the maintainer.
