@@ -23,9 +23,10 @@ No open pull request or branch claims either issue.
 
 | The change feed carrying users (ID, display name, avatar) is asked as a question | It replaces a statement of the concept, section 9; a deviation from the concept is the maintainer's | `01-planner.md` |
 | The two gaps of 7.2 (volume 0, `REPEATING`) are asked now instead of as follow-ups | They are domain rules that this run implements for the first time and shows to users | `01-planner.md` |
+| Notes 1, 2, 4 and 5 of the plan review are taken into the implementation without a plan revision; note 3 stays as planned | Small and internal; note 3 is acceptable according to the review itself | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 - 7.2: volume 0 and `REPEATING` (`01-planner.md`); part of this run (maintainer answer 4).
 
 ## Next step
-Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+Plan approved (`02-planner.md`, `03-plan-reviewer.md`). The implementer writes `04-implementer.md`.
