@@ -15,6 +15,7 @@ Verdict: running
 | Decision | Reason | Source |
 |---|---|---|
 | The implementer and the reviewer each run the Chromium check and record widths, languages and measurements in their handovers; its scripts and screenshots stay outside the repository | The maintainer asked for the check, not for a new test dependency | lead |
+| No plan revision. The Chromium check compares fractional text and box widths, and also measures Roboto loaded in the scratchpad | Both notes of the plan review sharpen the check without changing the plan | `02-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -22,4 +23,4 @@ Verdict: running
 
 ## Next step
 
-Plan is ready without open questions (`01-planner.md`). Plan reviewer writes `02-plan-reviewer.md`.
+The plan is approved (`02-plan-reviewer.md`). Implementer writes `03-implementer.md`.
