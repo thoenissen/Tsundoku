@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Forms;
 
 using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
+using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Covers;
 using Tsundoku.Shared.Features.Series;
@@ -220,6 +221,18 @@ public partial class SeriesDetailPage
                                                                 Status = status
                                                             })
                                           .ToList());
+    }
+
+    /// <summary>
+    /// Opens the page that creates an order with the selected volumes, which leaves out the received ones and says so
+    /// </summary>
+    private void OrderSelectedVolumes()
+    {
+        Navigation.NavigateTo("orders/new",
+                              new NavigationOptions
+                              {
+                                  HistoryEntryState = OrderSelection.Create(SelectedVolumes.Select(volume => volume.Id))
+                              });
     }
 
     /// <summary>

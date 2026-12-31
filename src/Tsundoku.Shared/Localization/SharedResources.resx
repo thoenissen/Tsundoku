@@ -401,6 +401,9 @@
   <data name="SeriesDetail.SelectedCount" xml:space="preserve">
     <value>{0} selected</value>
   </data>
+  <data name="SeriesDetail.OrderSelected" xml:space="preserve">
+    <value>Order selected</value>
+  </data>
   <data name="SeriesDetail.SetStatus" xml:space="preserve">
     <value>Set status</value>
   </data>
@@ -706,6 +709,42 @@
   </data>
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>Cancel "{0}"? This cannot be undone. An ordered volume goes back to the wishlist unless it is still open in another order.</value>
+  </data>
+  <data name="CreateOrder.Create" xml:space="preserve">
+    <value>Create order</value>
+  </data>
+  <data name="CreateOrder.Volumes" xml:space="preserve">
+    <value>Volumes</value>
+  </data>
+  <data name="CreateOrder.Search" xml:space="preserve">
+    <value>Search series</value>
+  </data>
+  <data name="CreateOrder.NoMatches" xml:space="preserve">
+    <value>No volume that can be ordered matches the search.</value>
+  </data>
+  <data name="CreateOrder.MoreMatches" xml:space="preserve">
+    <value>There are more matches. Refine the search to see them.</value>
+  </data>
+  <data name="CreateOrder.NoItems" xml:space="preserve">
+    <value>No volumes selected yet.</value>
+  </data>
+  <data name="CreateOrder.VolumesMissing" xml:space="preserve">
+    <value>Select at least one volume.</value>
+  </data>
+  <data name="CreateOrder.RemoveItem" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="CreateOrder.VolumeUnavailable" xml:space="preserve">
+    <value>This volume was received or deleted in the meantime. Remove it to create the order.</value>
+  </data>
+  <data name="CreateOrder.ReceivedLeftOut" xml:space="preserve">
+    <value>Already received and therefore left out: {0}</value>
+  </data>
+  <data name="CreateOrder.InputInvalid" xml:space="preserve">
+    <value>Check the marked entries.</value>
+  </data>
+  <data name="CreateOrder.NotCreated" xml:space="preserve">
+    <value>The order could not be created. Check the volumes and try again.</value>
   </data>
   <data name="Dashboard.Releases" xml:space="preserve">
     <value>Releases this week</value>

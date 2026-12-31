@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Tsundoku.Shared.Features.Series;
 
 namespace Tsundoku.Client.Features.Series;
@@ -9,15 +7,6 @@ namespace Tsundoku.Client.Features.Series;
 /// </summary>
 public sealed class SeriesFilter
 {
-    #region Constants
-
-    /// <summary>
-    /// Differences ignored by the search, so that titles are found without typing diacritics or the exact kind of kana
-    /// </summary>
-    private const CompareOptions TextComparison = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType;
-
-    #endregion // Constants
-
     #region Properties
 
     /// <summary>
@@ -58,18 +47,7 @@ public sealed class SeriesFilter
     {
         return (Type == null || entry.Series.Type == Type)
                && MatchesVolumes(entry.Languages)
-               && MatchesText(entry.Series);
-    }
-
-    /// <summary>
-    /// Checks whether a title contains a word
-    /// </summary>
-    /// <param name="title">Title, or <see langword="null"/> if it is unknown</param>
-    /// <param name="word">Word</param>
-    /// <returns><see langword="true"/> if the title contains the word</returns>
-    private static bool Contains(string? title, string word)
-    {
-        return title != null && CultureInfo.InvariantCulture.CompareInfo.IndexOf(title, word, TextComparison) >= 0;
+               && TitleSearch.Matches(Text, entry.Series.TitleRomaji, entry.Series.TitleEnglish, entry.Series.TitleNative);
     }
 
     /// <summary>
@@ -88,20 +66,6 @@ public sealed class SeriesFilter
         return (Language == null || selected.Count > 0)
                && (HasMissingVolumes == false || selected.Exists(volumes => volumes.Missing > 0))
                && (HasOpenOrders == false || selected.Exists(volumes => volumes.WithOpenOrder > 0));
-    }
-
-    /// <summary>
-    /// Checks whether every word of the search occurs in at least one of the titles
-    /// </summary>
-    /// <param name="series">Series</param>
-    /// <returns><see langword="true"/> if the titles match</returns>
-    private bool MatchesText(SeriesDto series)
-    {
-        var words = (Text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-
-        return words.All(word => Contains(series.TitleRomaji, word)
-                                 || Contains(series.TitleEnglish, word)
-                                 || Contains(series.TitleNative, word));
     }
 
     #endregion // Methods

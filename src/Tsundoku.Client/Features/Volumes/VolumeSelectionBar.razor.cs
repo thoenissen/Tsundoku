@@ -24,10 +24,22 @@ public partial class VolumeSelectionBar
     public bool IsLocked { get; set; }
 
     /// <summary>
+    /// Whether at least one of the selected volumes can be ordered
+    /// </summary>
+    [Parameter]
+    public bool CanOrder { get; set; }
+
+    /// <summary>
     /// Raised when the user chooses the new status of the selected volumes
     /// </summary>
     [Parameter]
     public EventCallback<VolumeStatus> OnStatusSelected { get; set; }
+
+    /// <summary>
+    /// Raised when the user orders the selected volumes
+    /// </summary>
+    [Parameter]
+    public EventCallback OnOrdered { get; set; }
 
     /// <summary>
     /// Raised when the user ends the selection without a change

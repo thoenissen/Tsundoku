@@ -13,6 +13,16 @@ public static class OrderItemRules
     #region Methods
 
     /// <summary>
+    /// Checks whether a volume can be added to an order
+    /// </summary>
+    /// <param name="status">Status of the volume</param>
+    /// <returns><see langword="true"/> if the volume is not received; a volume that is already ordered can be ordered again</returns>
+    public static bool CanBeOrdered(VolumeStatus status)
+    {
+        return status != VolumeStatus.Received;
+    }
+
+    /// <summary>
     /// Checks whether the delivery of an order item is outstanding
     /// </summary>
     /// <param name="isCancelled">Whether the item is cancelled</param>

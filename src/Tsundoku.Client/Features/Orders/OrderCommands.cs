@@ -3,14 +3,44 @@ using Tsundoku.Shared.Features.Orders;
 namespace Tsundoku.Client.Features.Orders;
 
 /// <summary>
-/// Builds the commands that change an order and its items
+/// Builds the commands that create and change an order and its items
 /// </summary>
 /// <remarks>
-/// Every command is based on the version of the entity the user has seen, so that the server recognizes a conflict.
+/// Every change is based on the version of the entity the user has seen, so that the server recognizes a conflict.
 /// </remarks>
 public static class OrderCommands
 {
     #region Methods
+
+    /// <summary>
+    /// Creates the command that creates an order with its items
+    /// </summary>
+    /// <param name="input">Valid input</param>
+    /// <param name="items">Items with valid input, at least one</param>
+    /// <param name="now">Current time</param>
+    /// <returns>The command</returns>
+    public static CreateOrderCommand Create(OrderInput input, IReadOnlyList<OrderDraftItem> items, DateTimeOffset now)
+    {
+        return new CreateOrderCommand
+               {
+                   EntityId = Guid.CreateVersion7(now),
+                   BaseVersion = 0,
+                   Shop = input.ParseShop() ?? string.Empty,
+                   OrderDate = input.OrderDate ?? default,
+                   Url = input.ParseUrl(),
+                   OrderNumber = input.ParseOrderNumber(),
+
+                   // The items of an order are sorted by their identifiers, which only ascend if they are created in different milliseconds.
+                   Items = items.Select((item, index) => new CreateOrderItem
+                                                         {
+                                                             Id = Guid.CreateVersion7(now.AddMilliseconds(index)),
+                                                             VolumeId = item.Volume.Id,
+                                                             Price = item.Input.ParsePrice(),
+                                                             ExpectedDeliveryDate = item.Input.ExpectedDeliveryDate
+                                                         })
+                                .ToList()
+               };
+    }
 
     /// <summary>
     /// Creates the command that replaces the values of an order

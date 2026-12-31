@@ -401,6 +401,9 @@
   <data name="SeriesDetail.SelectedCount" xml:space="preserve">
     <value>{0} ausgewählt</value>
   </data>
+  <data name="SeriesDetail.OrderSelected" xml:space="preserve">
+    <value>Auswahl bestellen</value>
+  </data>
   <data name="SeriesDetail.SetStatus" xml:space="preserve">
     <value>Status setzen</value>
   </data>
@@ -706,6 +709,42 @@
   </data>
   <data name="OrderDetail.CancelItemQuestion" xml:space="preserve">
     <value>„{0}“ stornieren? Das kann nicht rückgängig gemacht werden. Ein bestellter Band kommt zurück auf die Wunschliste, außer er ist in einer anderen Bestellung noch offen.</value>
+  </data>
+  <data name="CreateOrder.Create" xml:space="preserve">
+    <value>Bestellung anlegen</value>
+  </data>
+  <data name="CreateOrder.Volumes" xml:space="preserve">
+    <value>Bände</value>
+  </data>
+  <data name="CreateOrder.Search" xml:space="preserve">
+    <value>Serien durchsuchen</value>
+  </data>
+  <data name="CreateOrder.NoMatches" xml:space="preserve">
+    <value>Kein bestellbarer Band entspricht der Suche.</value>
+  </data>
+  <data name="CreateOrder.MoreMatches" xml:space="preserve">
+    <value>Es gibt weitere Treffer. Verfeinere die Suche, um sie zu sehen.</value>
+  </data>
+  <data name="CreateOrder.NoItems" xml:space="preserve">
+    <value>Noch keine Bände ausgewählt.</value>
+  </data>
+  <data name="CreateOrder.VolumesMissing" xml:space="preserve">
+    <value>Wähle mindestens einen Band aus.</value>
+  </data>
+  <data name="CreateOrder.RemoveItem" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="CreateOrder.VolumeUnavailable" xml:space="preserve">
+    <value>Dieser Band wurde inzwischen erhalten oder gelöscht. Entferne ihn, um die Bestellung anzulegen.</value>
+  </data>
+  <data name="CreateOrder.ReceivedLeftOut" xml:space="preserve">
+    <value>Bereits erhalten und daher ausgelassen: {0}</value>
+  </data>
+  <data name="CreateOrder.InputInvalid" xml:space="preserve">
+    <value>Prüfe die markierten Eingaben.</value>
+  </data>
+  <data name="CreateOrder.NotCreated" xml:space="preserve">
+    <value>Die Bestellung konnte nicht angelegt werden. Prüfe die Bände und versuche es erneut.</value>
   </data>
   <data name="Dashboard.Releases" xml:space="preserve">
     <value>Neuerscheinungen dieser Woche</value>

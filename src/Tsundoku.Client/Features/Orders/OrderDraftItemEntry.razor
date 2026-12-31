@@ -1,0 +1,33 @@
+@using Tsundoku.Client.Features.Volumes
+
+<div class="media-summary">
+    @if (Item.Volume.CoverImageId == null)
+    {
+        <span class="media-summary__cover"></span>
+    }
+    else
+    {
+        <img class="media-summary__cover" src="api/covers/@Item.Volume.CoverImageId" alt="" width="64" height="96" loading="lazy" />
+    }
+    <div class="media-summary__text">
+        <span class="media-summary__title">@Title</span>
+        <span class="media-summary__detail">@Item.Edition.Name</span>
+        @if (Volume != null)
+        {
+            <span class="volume-status">
+                <VolumeStatusIcon Status="Volume.Status" IsPreOrdered="IsPreOrdered" />
+                <span>@(IsPreOrdered ? L["VolumeStatus.PreOrdered"] : L[$"VolumeStatus.{Volume.Status}"])</span>
+            </span>
+        }
+    </div>
+</div>
+@if (Item.IsAvailable(Store) == false)
+{
+    <p class="form__error" role="alert">@L["CreateOrder.VolumeUnavailable"]</p>
+}
+<div class="order-draft-item__fields">
+    <OrderItemFields Input="Item.Input" IdPrefix="@($"order-draft-item-{Item.Volume.Id}")" ShowErrors="ShowErrors" OnChanged="OnChanged" />
+</div>
+<div class="form__actions">
+    <button type="button" class="button" disabled="@IsLocked" aria-label="@($"{L["CreateOrder.RemoveItem"]}: {Title}")" @onclick="OnRemoved">@L["CreateOrder.RemoveItem"]</button>
+</div>

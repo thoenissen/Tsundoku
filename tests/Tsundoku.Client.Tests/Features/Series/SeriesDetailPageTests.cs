@@ -9,6 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Covers;
+using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
@@ -406,6 +407,68 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         Assert.Contains("volume-tile--not-owned", FindTile(cut, _first, "2").ClassList);
         Assert.Contains("volume-tile--received", FindTile(cut, _first, "3").ClassList);
         Assert.Empty(cut.FindAll("#series-detail-problem"));
+    }
+
+    /// <summary>
+    /// Ordering the selection opens the page that creates an order with the volumes of all editions and changes nothing yet
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SelectedVolumesAreOrdered()
+    {
+        _collection.Store(_series, _first, _second);
+
+        var volumes = AddVolumes(_first, 1, 2, 3);
+        var other = AddVolumes(_second, 1)[0] with
+                                              {
+                                                  Status = VolumeStatus.Received
+                                              };
+
+        _collection.Store(other);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Select volumes");
+        FindTile(cut, _second, "1").Click();
+        FindTile(cut, _first, "3").Click();
+        FindTile(cut, _first, "1").Click();
+
+        ClickButton(cut, "Order selected");
+
+        Assert.EndsWith("/orders/new", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Equal([volumes[0].Id, volumes[2].Id, other.Id], OrderSelection.Read(Navigation.HistoryEntryState));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// The selection can only be ordered if it contains a volume that is not received
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OnlyReceivedVolumesCannotBeOrdered()
+    {
+        _collection.Store(_series, _first);
+
+        var volumes = AddVolumes(_first, 1, 2);
+
+        _collection.Store(volumes[0] with
+                                     {
+                                         Status = VolumeStatus.Received
+                                     });
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, "Select volumes");
+
+        Assert.True(FindButton(cut, "Order selected").HasAttribute("disabled"));
+
+        FindTile(cut, _first, "1").Click();
+
+        Assert.True(FindButton(cut, "Order selected").HasAttribute("disabled"));
+
+        FindTile(cut, _first, "2").Click();
+
+        Assert.False(FindButton(cut, "Order selected").HasAttribute("disabled"));
     }
 
     /// <summary>

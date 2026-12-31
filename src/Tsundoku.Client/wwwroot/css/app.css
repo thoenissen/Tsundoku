@@ -598,6 +598,44 @@ code {
     margin: 1.5rem 0 1rem;
 }
 
+.order-picker {
+    margin-top: 1rem;
+}
+
+.order-picker h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.order-picker > :last-child,
+.order-picker__edition:last-child > .volume-grid {
+    margin-bottom: 0;
+}
+
+.order-draft-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* The label of the date is too long for two columns on a phone */
+.order-draft-item__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+@media (min-width: 48rem) {
+    .order-draft-item__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.create-order-actions {
+    margin: 1rem 0;
+}
+
 /* Dashboard */
 .dashboard-section + .dashboard-section {
     margin-top: 1.5rem;

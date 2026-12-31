@@ -23,6 +23,21 @@ public sealed class OrderItemRulesTests
     }
 
     /// <summary>
+    /// Every volume that is not received can be ordered, also if it is already ordered
+    /// </summary>
+    /// <param name="status">Status of the volume</param>
+    /// <param name="expected">Whether the volume can be ordered</param>
+    [Theory]
+    [InlineData(VolumeStatus.NotOwned, true)]
+    [InlineData(VolumeStatus.Wishlist, true)]
+    [InlineData(VolumeStatus.Ordered, true)]
+    [InlineData(VolumeStatus.Received, false)]
+    public void OnlyReceivedVolumesCannotBeOrdered(VolumeStatus status, bool expected)
+    {
+        Assert.Equal(expected, OrderItemRules.CanBeOrdered(status));
+    }
+
+    /// <summary>
     /// A cancellation only changes an ordered volume without another open item
     /// </summary>
     /// <param name="status">Status before the cancellation</param>

@@ -1,0 +1,39 @@
+@using Tsundoku.Client.Features.Volumes
+
+<div class="form__field" role="search">
+    <label for="create-order-search">@L["CreateOrder.Search"]</label>
+    <input id="create-order-search" type="search" autocomplete="off" @bind="_search" @bind:event="oninput" />
+</div>
+
+@if (string.IsNullOrWhiteSpace(_search) == false)
+{
+    var matches = FindMatches();
+
+    <div class="order-picker">
+        @if (matches.Count == 0)
+        {
+            <p role="status">@L["CreateOrder.NoMatches"]</p>
+        }
+        @foreach (var match in matches.Take(MaxEditionCount))
+        {
+            <section @key="match.Edition.Id" class="order-picker__edition">
+                <h3>@match.Series.TitleRomaji – @match.Edition.Name</h3>
+                <ul class="volume-grid">
+                    @foreach (var volume in match.Volumes)
+                    {
+                        <li @key="volume.Id">
+                            <VolumeTile Volume="volume"
+                                        IsSelecting="true"
+                                        IsSelected="SelectedVolumeIds.Contains(volume.Id)"
+                                        OnToggled="() => OnVolumeToggled.InvokeAsync(volume.Id)" />
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (matches.Count > MaxEditionCount)
+        {
+            <p role="status">@L["CreateOrder.MoreMatches"]</p>
+        }
+    </div>
+}
