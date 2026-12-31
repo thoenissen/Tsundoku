@@ -24,7 +24,9 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+1. May two users link the same AniList account? Yes, allowed (option A of `01-planner.md`).
+2. Does unlinking ask for confirmation? Yes, inline (option A).
+3. May concept section 11 gain an exception for `GET /api/anilist/callback` (no `X-CSRF` header, no sign-in), protected by a random `state` matched against an encrypted `SameSite=Lax` cookie valid for 15 minutes, with the authentication cookie staying `Strict`? Yes.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -36,4 +38,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answers to: sharing one AniList account between users, confirmation before unlinking, and the additions to concept section 11 (callback without `X-CSRF` and without sign-in). Then the planner folds them into `02-planner.md`.
+Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
