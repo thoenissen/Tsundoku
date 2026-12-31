@@ -23,8 +23,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-- German labels "Bestellungen" and "Einstellungen" of the bottom navigation touch each other at 390 px and are cut off at 360 px, on every page (`04-implementer.md`): undecided.
+- German labels "Bestellungen" and "Einstellungen" of the bottom navigation touch each other at 390 px and are cut off at 360 px, on every page (`04-implementer.md`): issue #104.
 
 ## Next step
 
-The review passed (`05-reviewer.md`). Waiting for the maintainer's decision on the follow-up candidate; then delete this directory and open the pull request.
+The review of `055f6ee` passed (`05-reviewer.md`), then `origin/main` with #103 was merged without conflicts. A fresh reviewer checks the merged head and writes `06-reviewer.md`; then delete this directory and open the pull request.
