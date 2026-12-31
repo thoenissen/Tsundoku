@@ -17,6 +17,12 @@ public partial class DeleteVolumeConfirmation
     public required string Title { get; set; }
 
     /// <summary>
+    /// Number of order items deleted with the volume
+    /// </summary>
+    [Parameter]
+    public int OrderItemCount { get; set; }
+
+    /// <summary>
     /// Whether commands are locked for a moment, so that a double tap does not trigger a button that has just appeared
     /// </summary>
     [Parameter]

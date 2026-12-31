@@ -1,4 +1,8 @@
 <p>@L["SeriesDetail.DeleteEditionQuestion", Edition.Name, VolumeCount]</p>
+@if (OrderItemCount > 0)
+{
+    <p>@L["VolumeDetail.DeleteOrderItems", OrderItemCount]</p>
+}
 <div class="form__actions">
     <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
     <button type="button" class="button button--danger" disabled="@IsLocked" @onclick="OnConfirmed">@L["SeriesDetail.DeleteEdition"]</button>

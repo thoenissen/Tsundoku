@@ -39,6 +39,7 @@
     {
         <DeleteEditionConfirmation Edition="Edition"
                                    VolumeCount="Volumes.Count"
+                                   OrderItemCount="OrderItemCount"
                                    IsLocked="IsLocked"
                                    OnConfirmed="() => OnSubmitted.InvokeAsync([EditionCommands.Delete(Edition)])"
                                    OnCancelled="OnEditorClosed" />

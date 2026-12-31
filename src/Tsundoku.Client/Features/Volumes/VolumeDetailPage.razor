@@ -94,7 +94,11 @@ else
         {
             <section class="card">
                 <h2>@L["VolumeDetail.Delete"]</h2>
-                <DeleteVolumeConfirmation Title="@Title" IsLocked="IsLocked" OnConfirmed="() => DeleteAsync(Volume)" OnCancelled="CloseEditor" />
+                <DeleteVolumeConfirmation Title="@Title"
+                                          OrderItemCount="Store.GetOrderItemsOfVolume(Id).Count"
+                                          IsLocked="IsLocked"
+                                          OnConfirmed="() => DeleteAsync(Volume)"
+                                          OnCancelled="CloseEditor" />
             </section>
         }
         else
