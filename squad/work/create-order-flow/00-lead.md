@@ -33,4 +33,4 @@ None yet.
 
 ## Next step
 
-The implementer merges `origin/main`, adds the tests of notes #8 and #9, and writes `10-implementer.md`. Then a fresh reviewer writes `11-reviewer.md`.
+`origin/main` is merged and the notes are repaired (`10-implementer.md`). A fresh reviewer writes `11-reviewer.md`.
