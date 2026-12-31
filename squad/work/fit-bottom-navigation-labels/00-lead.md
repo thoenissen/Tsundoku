@@ -23,4 +23,4 @@ Verdict: running
 
 ## Next step
 
-The plan is approved (`02-plan-reviewer.md`). Implementer writes `03-implementer.md`.
+The change is implemented (`03-implementer.md`). Reviewer writes `04-reviewer.md`.
