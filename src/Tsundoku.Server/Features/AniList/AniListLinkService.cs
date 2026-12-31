@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
+using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Shared.Features.AniList;
@@ -163,6 +164,7 @@ public sealed class AniListLinkService
     /// <returns><see cref="AniListLinkOutcome.Linked"/>, or <see cref="AniListLinkOutcome.Failed"/>, in which case an existing link stays as it is</returns>
     /// <remarks>
     /// The database is not accessed before all requests to AniList are finished, so none of them prolongs a transaction.
+    /// If the user was linked with another account before, the reading progress of that account is deleted.
     /// </remarks>
     public async Task<AniListLinkOutcome> CompleteAsync(AniListPendingLink link, string code, CancellationToken cancellationToken)
     {
@@ -172,25 +174,8 @@ public sealed class AniListLinkService
 
             var expiresAt = _timeProvider.GetUtcNow() + token.Lifetime;
             var avatar = await AddAvatarAsync(account, cancellationToken);
-            var user = await _context.AppUsers.SingleOrDefaultAsync(user => user.Id == link.UserId, cancellationToken);
 
-            if (user == null)
-            {
-                return AniListLinkOutcome.Failed;
-            }
-
-            await ReplaceAvatarAsync(user, avatar, cancellationToken);
-
-            user.AniListUserId = account.Id;
-            user.AniListUserName = account.Name.Length > MaxUserNameLength
-                                       ? account.Name[..MaxUserNameLength]
-                                       : account.Name;
-            user.AniListTokenEncrypted = _protector.Protect(token.Value);
-            user.AniListTokenExpiresAt = expiresAt;
-
-            await _context.SaveChangesAsync(cancellationToken);
-
-            return AniListLinkOutcome.Linked;
+            return await _context.ExecuteWithChangeSequenceLockAsync(transactionToken => SaveAccountAsync(link.UserId, account, token.Value, expiresAt, avatar, transactionToken), cancellationToken);
         }
         catch (AniListException)
         {
@@ -206,30 +191,35 @@ public sealed class AniListLinkService
     }
 
     /// <summary>
-    /// Removes the link of a user together with the access token and the avatar
+    /// Removes the link of a user together with the access token, the avatar and the reading progress
     /// </summary>
     /// <param name="userId">Identifier of the user</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns><see langword="true"/> if the user has no link anymore; <see langword="false"/> if the user does not exist</returns>
-    public async Task<bool> UnlinkAsync(Guid userId, CancellationToken cancellationToken)
+    public Task<bool> UnlinkAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var user = await _context.AppUsers.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
+        return _context.ExecuteWithChangeSequenceLockAsync(async transactionToken =>
+                                                           {
+                                                               var user = await _context.AppUsers.SingleOrDefaultAsync(user => user.Id == userId, transactionToken);
 
-        if (user == null)
-        {
-            return false;
-        }
+                                                               if (user == null)
+                                                               {
+                                                                   return false;
+                                                               }
 
-        await ReplaceAvatarAsync(user, null, cancellationToken);
+                                                               await ReplaceAvatarAsync(user, null, transactionToken);
+                                                               await RemoveProgressAsync(userId, transactionToken);
 
-        user.AniListUserId = null;
-        user.AniListUserName = null;
-        user.AniListTokenEncrypted = null;
-        user.AniListTokenExpiresAt = null;
+                                                               user.AniListUserId = null;
+                                                               user.AniListUserName = null;
+                                                               user.AniListTokenEncrypted = null;
+                                                               user.AniListTokenExpiresAt = null;
 
-        await _context.SaveChangesAsync(cancellationToken);
+                                                               await _context.SaveChangesAsync(transactionToken);
 
-        return true;
+                                                               return true;
+                                                           },
+                                                           cancellationToken);
     }
 
     /// <summary>
@@ -326,6 +316,65 @@ public sealed class AniListLinkService
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Stores an account for a user, which replaces an existing one
+    /// </summary>
+    /// <param name="userId">Identifier of the user</param>
+    /// <param name="account">Account</param>
+    /// <param name="token">Access token of the account</param>
+    /// <param name="expiresAt">Time at which the access token expires</param>
+    /// <param name="avatar">Avatar of the account, or <see langword="null"/> if there is none</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns><see cref="AniListLinkOutcome.Linked"/>, or <see cref="AniListLinkOutcome.Failed"/> if the user does not exist</returns>
+    private async Task<AniListLinkOutcome> SaveAccountAsync(Guid userId, AniListAccount account, string token, DateTimeOffset expiresAt, CoverImage? avatar, CancellationToken cancellationToken)
+    {
+        var user = await _context.AppUsers.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
+
+        if (user == null)
+        {
+            return AniListLinkOutcome.Failed;
+        }
+
+        if (avatar != null)
+        {
+            // Every attempt of the transaction starts without tracked entities, so the downloaded avatar has to be added again.
+            _context.CoverImages.Add(avatar);
+        }
+
+        await ReplaceAvatarAsync(user, avatar, cancellationToken);
+
+        if (user.AniListUserId != account.Id)
+        {
+            await RemoveProgressAsync(userId, cancellationToken);
+        }
+
+        user.AniListUserId = account.Id;
+        user.AniListUserName = account.Name.Length > MaxUserNameLength
+                                   ? account.Name[..MaxUserNameLength]
+                                   : account.Name;
+        user.AniListTokenEncrypted = _protector.Protect(token);
+        user.AniListTokenExpiresAt = expiresAt;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return AniListLinkOutcome.Linked;
+    }
+
+    /// <summary>
+    /// Marks the reading progress of a user as deleted
+    /// </summary>
+    /// <param name="userId">Identifier of the user</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task RemoveProgressAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var progress = await _context.ReadingProgress
+                                     .Where(progress => progress.UserId == userId)
+                                     .ToListAsync(cancellationToken);
+
+        _context.ReadingProgress.RemoveRange(progress);
     }
 
     /// <summary>

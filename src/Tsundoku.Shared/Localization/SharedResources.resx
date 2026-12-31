@@ -168,7 +168,7 @@
     <value>Unlink</value>
   </data>
   <data name="AniListLink.UnlinkQuestion" xml:space="preserve">
-    <value>Unlink the AniList account "{0}"? You can link it again at any time.</value>
+    <value>Unlink the AniList account "{0}"? This also removes your reading progress from Tsundoku. You can link it again at any time.</value>
   </data>
   <data name="AniListLink.ValidUntil" xml:space="preserve">
     <value>Valid until {0}</value>

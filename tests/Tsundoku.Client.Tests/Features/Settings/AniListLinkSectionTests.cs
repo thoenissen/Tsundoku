@@ -373,7 +373,7 @@ public sealed class AniListLinkSectionTests : ClientTestContext
 
         await FindButton(cut, UnlinkText).ClickAsync();
 
-        Assert.Contains("Unlink the AniList account \"Alice\"?", cut.Find("fieldset").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Unlink the AniList account \"Alice\"? This also removes your reading progress from Tsundoku.", cut.Find("fieldset").TextContent, StringComparison.Ordinal);
         Assert.Equal([CancelText, UnlinkText], GetButtons(cut));
 
         await FindButton(cut, CancelText).ClickAsync();
