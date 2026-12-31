@@ -31,6 +31,7 @@ Verdict: running
 ## Decisions
 | Decision | Reason | Source |
 |---|---|---|
+| The first plan revision also addresses the notes 3 to 7 of the plan review | They are cheap to settle while the plan is being revised | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -38,4 +39,4 @@ Verdict: running
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+First plan revision: a fresh planner writes `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
