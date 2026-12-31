@@ -19,6 +19,7 @@ Verdict: running
 | Limit the manual sync to one per user every 60 seconds; write only changed progress, so `SyncedAt` is the last sync that changed an entry | Internal; the issue asks only for a throttle, and unchanged writes would resend all progress hourly | `02-planner.md` |
 | The six notes of the plan review are part of the implementation. Note 1 is met when a deadlock leads to the outcome `Failed` or a retry instead of a `500` in the code this run touches | They close gaps in correctness and test coverage without changing the scope | `03-plan-reviewer.md` |
 | Integration tests may be run locally against the PostgreSQL 16 of the sandbox from an uncommitted copy of the tree outside the repository; the committed fixture stays on Testcontainers | Docker is not available, and most of the sync behavior is covered by integration tests only | Lead |
+| Route the reviewer's note on `docs/anilist.md` as a small repair | The sentence can be misread; the fix is one sentence | `05-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-A fresh reviewer reviews the branch (`05-reviewer.md`).
+The implementer repairs the note of `05-reviewer.md` (`06-implementer.md`), then a fresh reviewer checks the repair (`07-reviewer.md`). In parallel, waiting for the maintainer's decision on the two follow-up candidates; then publish.
