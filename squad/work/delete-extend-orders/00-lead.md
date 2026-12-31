@@ -27,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-Reviewer writes `05-reviewer.md` on the pushed head.
+The review passed (`05-reviewer.md`). Waiting for the maintainer's decision on the follow-up candidate; then delete this directory and open the pull request.
