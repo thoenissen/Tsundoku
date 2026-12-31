@@ -20,7 +20,7 @@ Verdict: running
 | The implementer runs the layout check; its stub and scripts stay outside the repository | It needs the finished change and may lead to corrections of it | `02-planner.md` |
 
 ## Follow-up candidates
-_None._
+- At 320 px width, the German labels "Bestellungen" and "Einstellungen" in the bottom navigation are cut off with an ellipsis (`04-implementer.md`): open
 
 ## Next step
-Implementation in `04-implementer.md`, then the review.
+Review in `05-reviewer.md`, then the follow-ups.
