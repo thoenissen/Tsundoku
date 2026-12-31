@@ -509,6 +509,11 @@ code {
     cursor: pointer;
 }
 
+/* The readers make tiles of the same row differently tall, and the statuses and numbers of a row stay at the same height */
+.volume-grid:has(.volume-readers) .volume-tile {
+    justify-content: flex-start;
+}
+
 .volume-tile:hover {
     background: var(--color-surface-muted);
 }
@@ -589,9 +594,12 @@ code {
     font-size: 0.6875rem;
 }
 
+/* A line of its own at every width of the tile, so that the book is never next to the avatar of somebody else */
 .volume-readers__current {
-    display: inline-flex;
+    display: flex;
+    flex: 0 0 100%;
     align-items: center;
+    justify-content: center;
     gap: 0.125rem;
 }
 
