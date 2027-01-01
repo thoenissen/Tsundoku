@@ -29,4 +29,4 @@ Verdict: running
 
 ## Next step
 
-Repair round 2 for the notes 4 and 5 of `06-reviewer.md`: the implementer writes `07-implementer.md`, then a fresh reviewer writes `08-reviewer.md`. In parallel the maintainer is asked about the three follow-up candidates; no answer yet.
+Fresh reviewer writes `08-reviewer.md` on repair round 2 (`07-implementer.md`). The maintainer was asked about the three follow-up candidates; no answer yet.
