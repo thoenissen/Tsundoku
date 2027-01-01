@@ -33,6 +33,7 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 | Accepted as consequences of the findings, and named to the maintainer in the chat and under `Review notes` of the pull request: switching the mode removes the last result; a hint then says to scan a book again that is still in front of the camera; Check shows a silent line when changes made in Receive may not have been saved | They keep the page from showing a wrong result and change no domain rule | `03-plan-reviewer.md` #2, #4, #5; `04-planner.md` |
 | The implementer settles the notes #11 to #14 without another plan revision and records each one | The plan is approved and the notes are internal | `05-plan-reviewer.md` |
 | Accepted: the result card shows the outcome above the title | Keeps the outcome visible on a phone, as the plan requires | `06-implementer.md` |
+| Finding #2 is repaired in this run: undo is not offered when the server's answer shows that the receipt may not be the scan's own. The entry stays in the list, and the status can still be changed on the page of the volume. Named to the maintainer in the chat and under `Review notes` | It upholds the rule the maintainer approved in Q5 (undo reverts what this receipt did) and the second criterion of #35; an undo that is missing in a doubtful case does no damage, a wrong one does | `07-reviewer.md` #2 |
 
 ## Environment
 
@@ -47,4 +48,4 @@ None yet.
 
 ## Next step
 
-A fresh reviewer writes `07-reviewer.md` on the implementation.
+Repair round 1: a fresh implementer repairs #1 and #2 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md` on the delta against `6ee025b`.
