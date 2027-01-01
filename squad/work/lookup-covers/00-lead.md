@@ -8,6 +8,7 @@ Verdict: running
 
 ## Maintainer answers
 - Given with the start of the run: one run and one pull request for both issues. The layout of the changed pages is additionally checked in Chromium against a stubbed API, at phone and desktop width, in German and English. Questions to the maintainer are asked in the session, in German. The maintainer merges.
+- Q1 (#125, how the values are taken over): option A as recommended. The missing cover and release date are taken over with the assignment, and the form announces them. The maintainer was shown the four texts in German and English together with the question and accepted the recommendation, so the texts are confirmed. The maintainer was also told that a date is only taken over if the source knows the day, and that last write wins (concept 9) applies to changes of another device that are not synchronized yet.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -24,4 +25,4 @@ Verdict: running
 _None._
 
 ## Next step
-Waiting for the maintainer's answer to Q1 in `01-planner.md` (take over with the assignment, checkboxes, or a separate step) and the confirmation of the UI texts. Then the planner folds the answer into a new plan handover.
+Planner folds the answer into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
