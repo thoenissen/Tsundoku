@@ -98,7 +98,7 @@ In the client, `ReadingProgressClient` starts the manual sync and pulls after a 
 - **No retries:** the next provider is the answer to a failure, and somebody waits with a book in their hand. Every provider has a timeout of 10 seconds including the body, so a lookup takes at most 30 seconds.
 - **API key:** the key of Google Books is sent in the header `X-goog-api-key`, because an address ends up in logs and exceptions. A `429` without a key is no result: it is the permanent answer of Google, and as a failure it would turn every unknown ISBN into an error.
 - **DNB:** `MarcField` is the only place that sees the raw texts of the DNB. It removes the marks around leading articles and composes the characters, which are sent decomposed. `DnbRecordMapper` reduces the records of an ISBN to one result.
-- **Titles:** `VolumeTitleParser` splits a title into series and volume number for all providers. It is a heuristic that rather returns nothing than the number of a set.
+- **Titles:** `VolumeTitleParser` splits a title into series and volume number for all providers. It is a heuristic that rather returns nothing than the number of a set. The exception is `Box` directly in front of a marked number: it counts as part of the series name, because `Blue Box, Vol. 1` is a volume of the series `Blue Box`. A real box with such a title is therefore read as a volume.
 
 `MetadataCache` stores a result as one JSON text, because it is only read and written as a whole. Content that can no longer be read counts as not cached, so a change of `IsbnMetadataResponse` needs no migration. Every write also deletes the expired entries. Only results without a failure are cached.
 
