@@ -1,12 +1,13 @@
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Server.Tests.Features.Sync;
 
 /// <summary>
-/// Copy of the volumes, orders and manual read states a store shows at one point in time
+/// Copy of the volumes, orders, manual read states and open unresolved scans a store shows at one point in time
 /// </summary>
 public sealed class CollectionSnapshot
 {
@@ -29,6 +30,9 @@ public sealed class CollectionSnapshot
         VolumeReadOverrides = store.GetVolumeReadOverrides()
                                    .OrderBy(readOverride => readOverride.Id)
                                    .ToList();
+        UnresolvedScans = store.GetUnresolvedScans()
+                               .OrderBy(scan => scan.Id)
+                               .ToList();
     }
 
     #endregion // Constructor
@@ -54,6 +58,11 @@ public sealed class CollectionSnapshot
     /// Manual read states of all users ordered by their creation
     /// </summary>
     public IReadOnlyList<VolumeReadOverrideDto> VolumeReadOverrides { get; }
+
+    /// <summary>
+    /// Unresolved scans of all users ordered by their creation
+    /// </summary>
+    public IReadOnlyList<UnresolvedScanDto> UnresolvedScans { get; }
 
     #endregion // Properties
 }

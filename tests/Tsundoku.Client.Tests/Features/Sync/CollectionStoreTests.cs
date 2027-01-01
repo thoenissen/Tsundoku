@@ -232,6 +232,36 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// Unresolved scans are only returned while they are open: neither resolved nor dismissed
+    /// </summary>
+    [Fact]
+    public void OnlyOpenUnresolvedScansAreReturned()
+    {
+        var open = SyncTestData.CreateUnresolvedScan();
+        var resolved = SyncTestData.CreateUnresolvedScan();
+        var dismissed = SyncTestData.CreateUnresolvedScan();
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, open, resolved, dismissed), []);
+
+        Assert.Equal(3, _store.GetUnresolvedScans().Count);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(2,
+                                                       resolved with
+                                                                {
+                                                                    Version = 2,
+                                                                    ResolvedVolumeId = Guid.CreateVersion7()
+                                                                },
+                                                       dismissed with
+                                                                 {
+                                                                     Version = 2,
+                                                                     IsDeleted = true
+                                                                 }),
+                            []);
+
+        Assert.Equal([open], _store.GetUnresolvedScans());
+    }
+
+    /// <summary>
     /// Users are ordered by their creation, replaced by a later pull and hidden when they are deleted
     /// </summary>
     [Fact]

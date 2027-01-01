@@ -1,5 +1,6 @@
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -205,9 +206,75 @@ public static class CommandProjection
 
             default:
                 {
+                    ApplyToUnresolvedScan(state, command);
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Applies a command of an unresolved scan
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    private static void ApplyToUnresolvedScan(CollectionState state, SyncCommand command)
+    {
+        switch (command)
+        {
+            case CreateUnresolvedScanCommand create:
+                {
+                    state.UnresolvedScans.TryAdd(create.EntityId,
+                                                 new UnresolvedScanDto
+                                                 {
+                                                     Id = create.EntityId,
+                                                     Version = 1,
+                                                     Isbn = create.Isbn,
+                                                     ScannedAt = create.ScannedAt
+                                                 });
+                }
+                break;
+
+            case ResolveUnresolvedScanCommand resolve:
+                {
+                    ResolveUnresolvedScan(state, resolve);
+                }
+                break;
+
+            case DismissUnresolvedScanCommand dismiss:
+                {
+                    Delete(state.UnresolvedScans, dismiss.EntityId);
+                }
+                break;
+
+            default:
+                {
                     throw new NotSupportedException($"The command type '{command.GetType().Name}' is not supported.");
                 }
         }
+    }
+
+    /// <summary>
+    /// Resolves a scan unless the scan or the volume is missing or the volume does not have the ISBN of the scan
+    /// </summary>
+    /// <param name="state">Entities to change</param>
+    /// <param name="command">Command</param>
+    private static void ResolveUnresolvedScan(CollectionState state, ResolveUnresolvedScanCommand command)
+    {
+        if (IsAvailable(state.Volumes, command.VolumeId) == false)
+        {
+            return;
+        }
+
+        var volumeIsbn = state.Volumes[command.VolumeId].Isbn;
+
+        Change(state.UnresolvedScans,
+               command.EntityId,
+               scan => scan.Isbn == volumeIsbn
+                           ? scan with
+                                  {
+                                      ResolvedVolumeId = command.VolumeId
+                                  }
+                           : scan);
     }
 
     /// <summary>

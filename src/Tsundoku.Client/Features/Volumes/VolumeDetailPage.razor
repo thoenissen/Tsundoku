@@ -91,6 +91,19 @@ else
                 <VolumeForm Volume="Volume" IsLocked="IsLocked" OnSubmitted="SubmitAsync" OnCancelled="CloseEditor" />
             </section>
         }
+        else if (_editor == VolumeDetailEditor.ScanIsbn)
+        {
+            <section class="card">
+                <h2>@L["VolumeDetail.ScanIsbn"]</h2>
+                <ScanIsbnForm Volume="Volume"
+                              ScannedIsbn="@_scannedIsbn"
+                              IsLocked="IsLocked"
+                              IsSaving="IsBusy"
+                              OnScanned="ShowScannedIsbn"
+                              OnConfirmed="isbn => SubmitAsync([VolumeCommands.AssignIsbn(Volume, isbn)])"
+                              OnCancelled="CloseEditor" />
+            </section>
+        }
         else if (_editor == VolumeDetailEditor.Delete)
         {
             <section class="card">
@@ -132,6 +145,7 @@ else
             </section>
             <div class="edition__actions">
                 <button type="button" class="button" @onclick="() => OpenEditor(VolumeDetailEditor.Edit)">@L["VolumeDetail.Edit"]</button>
+                <button type="button" class="button" @onclick="() => OpenEditor(VolumeDetailEditor.ScanIsbn)">@L["VolumeDetail.ScanIsbn"]</button>
                 <button type="button" class="button" @onclick="() => OpenEditor(VolumeDetailEditor.Delete)">@L["VolumeDetail.Delete"]</button>
             </div>
         }

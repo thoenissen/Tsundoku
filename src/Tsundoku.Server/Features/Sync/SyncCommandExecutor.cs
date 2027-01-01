@@ -5,10 +5,12 @@ using Tsundoku.Data.Entities;
 using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Progress;
+using Tsundoku.Server.Features.Scan;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Volumes;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -57,6 +59,11 @@ public sealed class SyncCommandExecutor
     private readonly VolumeReadOverrideCommandHandler _readOverrideHandler;
 
     /// <summary>
+    /// Executes the commands of unresolved scans
+    /// </summary>
+    private readonly UnresolvedScanCommandHandler _unresolvedScanHandler;
+
+    /// <summary>
     /// Provides the point in time at which a command is applied
     /// </summary>
     private readonly TimeProvider _timeProvider;
@@ -84,6 +91,7 @@ public sealed class SyncCommandExecutor
     /// <param name="volumeHandler">Executes the commands of volumes</param>
     /// <param name="orderHandler">Executes the commands of orders</param>
     /// <param name="readOverrideHandler">Executes the commands of manual read states</param>
+    /// <param name="unresolvedScanHandler">Executes the commands of unresolved scans</param>
     /// <param name="timeProvider">Provides the point in time at which a command is applied</param>
     /// <param name="auditUserProvider">Provides the user written to the log</param>
     /// <param name="logger">Logger of the executor</param>
@@ -93,6 +101,7 @@ public sealed class SyncCommandExecutor
                                VolumeCommandHandler volumeHandler,
                                OrderCommandHandler orderHandler,
                                VolumeReadOverrideCommandHandler readOverrideHandler,
+                               UnresolvedScanCommandHandler unresolvedScanHandler,
                                TimeProvider timeProvider,
                                IAuditUserProvider auditUserProvider,
                                ILogger<SyncCommandExecutor> logger)
@@ -103,6 +112,7 @@ public sealed class SyncCommandExecutor
         _volumeHandler = volumeHandler;
         _orderHandler = orderHandler;
         _readOverrideHandler = readOverrideHandler;
+        _unresolvedScanHandler = unresolvedScanHandler;
         _timeProvider = timeProvider;
         _auditUserProvider = auditUserProvider;
         _logger = logger;
@@ -234,6 +244,9 @@ public sealed class SyncCommandExecutor
                    AddOrderItemCommand add => _orderHandler.AddItemAsync(add, cancellationToken),
                    UpdateOrderItemCommand update => _orderHandler.UpdateItemAsync(update, cancellationToken),
                    CancelOrderItemCommand cancel => _orderHandler.CancelItemAsync(cancel, cancellationToken),
+                   CreateUnresolvedScanCommand create => _unresolvedScanHandler.CreateAsync(create, cancellationToken),
+                   ResolveUnresolvedScanCommand resolve => _unresolvedScanHandler.ResolveAsync(resolve, cancellationToken),
+                   DismissUnresolvedScanCommand dismiss => _unresolvedScanHandler.DismissAsync(dismiss, cancellationToken),
                    _ => throw new NotSupportedException($"The command type '{command.GetType().Name}' is not supported.")
                };
     }

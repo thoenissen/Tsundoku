@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101124358_AddMetadataCacheEntry";
+    public override string LastMigrationId => "20270101190603_AddUnresolvedScan";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -599,6 +599,68 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("system_settings");
             });
 
+        modelBuilder.Entity("Tsundoku.Data.Entities.UnresolvedScan", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ChangeSequence")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("bigint")
+                    .HasColumnName("change_sequence");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<string>("Isbn")
+                    .IsRequired()
+                    .HasMaxLength(13)
+                    .HasColumnType("character varying(13)")
+                    .HasColumnName("isbn");
+
+                b.Property<Guid?>("ResolvedVolumeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("resolved_volume_id");
+
+                b.Property<DateTimeOffset>("ScannedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("scanned_at");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_unresolved_scans");
+
+                b.HasIndex("ChangeSequence")
+                    .HasDatabaseName("ix_unresolved_scans_change_sequence");
+
+                b.HasIndex("ResolvedVolumeId")
+                    .HasDatabaseName("ix_unresolved_scans_resolved_volume_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_unresolved_scans_user_id");
+
+                b.ToTable("unresolved_scans");
+            });
+
         modelBuilder.Entity("Tsundoku.Data.Entities.Volume", b =>
             {
                 b.Property<Guid>("Id")
@@ -800,6 +862,22 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CoverImageId")
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .HasConstraintName("fk_series_cover_images_cover_image_id");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.UnresolvedScan", b =>
+            {
+                b.HasOne("Tsundoku.Data.Entities.Volume", null)
+                    .WithMany()
+                    .HasForeignKey("ResolvedVolumeId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .HasConstraintName("fk_unresolved_scans_volumes_resolved_volume_id");
+
+                b.HasOne("Tsundoku.Data.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired()
+                    .HasConstraintName("fk_unresolved_scans_app_users_user_id");
             });
 
         modelBuilder.Entity("Tsundoku.Data.Entities.Volume", b =>

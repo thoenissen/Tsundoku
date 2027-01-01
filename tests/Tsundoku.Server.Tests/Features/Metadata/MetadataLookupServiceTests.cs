@@ -150,6 +150,26 @@ public sealed class MetadataLookupServiceTests : IClassFixture<PostgreSqlFixture
     }
 
     /// <summary>
+    /// A result with the small cover of Google Books is not cached if Open Library has failed, so the next lookup can find the larger cover
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SmallCoverAfterFailureIsNotCached()
+    {
+        _server.RespondRecording(MetadataSource.Dnb, $"dnb-{Isbn}.xml");
+        _server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer.Replace("9781974700523", Isbn, StringComparison.Ordinal));
+        _server.Respond(MetadataSource.OpenLibrary, 503, string.Empty);
+
+        Assert.Equal("https://books.google.com/books/content?id=abc&zoom=1", (await FindAsync()).Metadata?.CoverImageUrl);
+        Assert.Empty(await GetEntriesAsync());
+
+        _server.Respond(MetadataSource.OpenLibrary, 200, """{ "title": "Another title", "covers": [1] }""");
+
+        Assert.Equal($"https://covers.openlibrary.org/b/isbn/{Isbn}-L.jpg", (await FindAsync()).Metadata?.CoverImageUrl);
+        Assert.Single(await GetEntriesAsync());
+    }
+
+    /// <summary>
     /// A lookup without a result is not cached, because the sources add announced volumes at any time
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

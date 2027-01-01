@@ -710,6 +710,18 @@
   <data name="VolumeDetail.OrderHistory" xml:space="preserve">
     <value>Bestellverlauf</value>
   </data>
+  <data name="VolumeDetail.ScanIsbn" xml:space="preserve">
+    <value>ISBN per Scan zuordnen</value>
+  </data>
+  <data name="VolumeDetail.ScannedIsbn" xml:space="preserve">
+    <value>Gescannte ISBN: {0}</value>
+  </data>
+  <data name="VolumeDetail.ReplacesIsbn" xml:space="preserve">
+    <value>Sie ersetzt die ISBN {0}.</value>
+  </data>
+  <data name="VolumeDetail.SameIsbn" xml:space="preserve">
+    <value>Der Band hat diese ISBN bereits.</value>
+  </data>
   <data name="VolumeFields.Number" xml:space="preserve">
     <value>Nummer</value>
   </data>
@@ -926,6 +938,9 @@
   <data name="Dashboard.OverdueDeliveries" xml:space="preserve">
     <value>Überfällige Lieferungen</value>
   </data>
+  <data name="Dashboard.UnresolvedScans" xml:space="preserve">
+    <value>Offene Scans</value>
+  </data>
   <data name="Dashboard.ReleaseDate" xml:space="preserve">
     <value>Erscheint: {0}</value>
   </data>
@@ -983,9 +998,6 @@
   <data name="Scan.UnknownIsbn" xml:space="preserve">
     <value>Kein Band hat die ISBN {0}.</value>
   </data>
-  <data name="Scan.UnknownReceiveHint" xml:space="preserve">
-    <value>Es wurde nichts geändert. Trage die ISBN auf der Seite des Bandes ein und scanne das Buch dann erneut.</value>
-  </data>
   <data name="Scan.SwitchHint" xml:space="preserve">
     <value>Wenn noch ein Buch vor der Kamera ist, nimm es kurz weg und scanne es erneut.</value>
   </data>
@@ -1015,5 +1027,113 @@
   </data>
   <data name="Scan.NoMissingVolumes" xml:space="preserve">
     <value>Kein erfasster Band dieser Serie fehlt.</value>
+  </data>
+  <data name="Scan.UnresolvedScans" xml:space="preserve">
+    <value>Offene Scans</value>
+  </data>
+  <data name="Scan.ScannedOn" xml:space="preserve">
+    <value>Gescannt am {0}</value>
+  </data>
+  <data name="Scan.Isbn" xml:space="preserve">
+    <value>ISBN {0}</value>
+  </data>
+  <data name="Scan.KnownIsbn" xml:space="preserve">
+    <value>Inzwischen hat ein Band die ISBN {0}.</value>
+  </data>
+  <data name="Scan.Assign" xml:space="preserve">
+    <value>Zuordnen</value>
+  </data>
+  <data name="Scan.Dismiss" xml:space="preserve">
+    <value>Verwerfen</value>
+  </data>
+  <data name="Scan.Later" xml:space="preserve">
+    <value>Später</value>
+  </data>
+  <data name="Scan.Sending" xml:space="preserve">
+    <value>Der Scan wird gespeichert …</value>
+  </data>
+  <data name="Scan.Stored" xml:space="preserve">
+    <value>Der Scan wurde zu den offenen Scans hinzugefügt.</value>
+  </data>
+  <data name="Scan.NotSent" xml:space="preserve">
+    <value>Der Scan wurde noch nicht gesendet. Er geht verloren, wenn die App offline neu geladen oder geschlossen wird.</value>
+  </data>
+  <data name="Scan.NotStored" xml:space="preserve">
+    <value>Der Scan konnte nicht gespeichert werden. Er geht verloren, wenn die App neu geladen oder geschlossen wird.</value>
+  </data>
+  <data name="Scan.Assigning" xml:space="preserve">
+    <value>Die ISBN wird zugeordnet …</value>
+  </data>
+  <data name="Scan.DismissFailed" xml:space="preserve">
+    <value>Der Scan konnte nicht verworfen werden.</value>
+  </data>
+  <data name="Scan.ResolveFailed" xml:space="preserve">
+    <value>Der Scan konnte nicht aus der Liste entfernt werden.</value>
+  </data>
+  <data name="Scan.IsbnAssigned" xml:space="preserve">
+    <value>Die ISBN wurde zugeordnet. Der Band war bereits erhalten.</value>
+  </data>
+  <data name="IsbnAssignment.Title" xml:space="preserve">
+    <value>ISBN zuordnen</value>
+  </data>
+  <data name="IsbnAssignment.Loading" xml:space="preserve">
+    <value>Die ISBN wird nachgeschlagen …</value>
+  </data>
+  <data name="IsbnAssignment.Unknown" xml:space="preserve">
+    <value>Keine Quelle kennt diese ISBN. Wähle den Band selbst aus.</value>
+  </data>
+  <data name="IsbnAssignment.Failed" xml:space="preserve">
+    <value>Das Nachschlagen ist fehlgeschlagen. Wähle den Band selbst aus oder wiederhole es.</value>
+  </data>
+  <data name="IsbnAssignment.LookUpAgain" xml:space="preserve">
+    <value>Erneut nachschlagen</value>
+  </data>
+  <data name="IsbnAssignment.ReleaseDate" xml:space="preserve">
+    <value>Erscheinungsdatum: {0}</value>
+  </data>
+  <data name="IsbnAssignment.Search" xml:space="preserve">
+    <value>Andere Serie suchen</value>
+  </data>
+  <data name="IsbnAssignment.NoMatches" xml:space="preserve">
+    <value>Keine passende Serie mit einer Ausgabe ist Teil der Sammlung.</value>
+  </data>
+  <data name="IsbnAssignment.AddSeries" xml:space="preserve">
+    <value>Serie hinzufügen</value>
+  </data>
+  <data name="IsbnAssignment.Edition" xml:space="preserve">
+    <value>Ausgabe</value>
+  </data>
+  <data name="IsbnAssignment.ChooseEdition" xml:space="preserve">
+    <value>Ausgabe wählen</value>
+  </data>
+  <data name="IsbnAssignment.Volume" xml:space="preserve">
+    <value>Band</value>
+  </data>
+  <data name="IsbnAssignment.ChooseVolume" xml:space="preserve">
+    <value>Band wählen</value>
+  </data>
+  <data name="IsbnAssignment.NewVolume" xml:space="preserve">
+    <value>Neuer Band</value>
+  </data>
+  <data name="IsbnAssignment.NumberHasOtherIsbn" xml:space="preserve">
+    <value>Band {0} hat bereits eine andere ISBN.</value>
+  </data>
+  <data name="IsbnAssignment.AssignAndReceive" xml:space="preserve">
+    <value>Zuordnen und empfangen</value>
+  </data>
+  <data name="IsbnAssignment.AssignOnly" xml:space="preserve">
+    <value>ISBN zuordnen</value>
+  </data>
+  <data name="IsbnAssignment.CreateAndReceive" xml:space="preserve">
+    <value>Anlegen und empfangen</value>
+  </data>
+  <data name="IsbnAssignment.Receive" xml:space="preserve">
+    <value>Empfangen</value>
+  </data>
+  <data name="IsbnAssignment.Remove" xml:space="preserve">
+    <value>Aus der Liste entfernen</value>
+  </data>
+  <data name="IsbnAssignment.CoverMissing" xml:space="preserve">
+    <value>Der Band wurde ohne Cover angelegt. Du kannst es auf der Seite des Bandes hinzufügen.</value>
   </data>
 </root>

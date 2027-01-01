@@ -1,0 +1,8 @@
+@if (State is { } state)
+{
+    <span class="@(IsWarning ? "form__error" : "media-summary__detail")">@UnresolvedScanText.GetState(state, L)</span>
+}
+@if (UnresolvedScanText.GetProblem(Problem, L) is { } problem)
+{
+    <span class="form__error" role="@(IsAlert ? "alert" : null)">@problem</span>
+}

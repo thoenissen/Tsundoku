@@ -961,6 +961,104 @@ code {
     min-width: 0;
 }
 
+/* Unresolved scans: the state of the open one, its assignment and the list of the others */
+.scan-unknown {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.scan-unknown > .scan-outcome {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.isbn-assignment {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 40rem;
+}
+
+.isbn-assignment > h2,
+.isbn-assignment p {
+    margin: 0;
+}
+
+/* The heading gets the focus when a scan is opened from a list, and the reason of a rejected assignment when it appears. The app bar and the
+   navigation must not hide them. */
+.isbn-assignment > h2,
+.isbn-assignment > .form__error {
+    scroll-margin-top: calc(var(--app-bar-height) + var(--safe-top) + 1rem);
+    scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 1rem);
+}
+
+.isbn-assignment > h2:focus,
+.isbn-assignment > .form__error:focus {
+    outline: none;
+}
+
+.isbn-assignment > .button {
+    align-self: flex-start;
+}
+
+.isbn-assignment__loading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+/* What happens to the scan itself, apart from the assignment */
+.isbn-assignment__scan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.isbn-assignment > h2 + .isbn-assignment__scan-actions {
+    padding-top: 0;
+    border-top: none;
+}
+
+.unresolved-scans {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    max-width: 40rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The buttons are beside the text if there is enough space, otherwise below it */
+.unresolved-scans__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0;
+}
+
+.unresolved-scans__item > .media-summary__text {
+    flex: 1 1 16rem;
+}
+
+section:has(> .scan-receipts) {
+    margin-bottom: 1.5rem;
+}
+
+.scan-isbn > p {
+    margin: 0 0 0.25rem;
+}
+
+.scan-isbn:not(:empty) {
+    margin-bottom: 1rem;
+}
+
 .missing-volumes__edition {
     margin: 0 0 0.5rem;
     font-size: 1rem;

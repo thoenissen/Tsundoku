@@ -572,6 +572,7 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
         var secondItem = SyncCommandFactory.AddOrderItem(order.EntityId, volume.EntityId);
 
         var coverId = await UploadCoverAsync();
+        var scan = SyncCommandFactory.CreateUnresolvedScan(Isbn);
 
         SyncCommand[] commands = [
                                      series,
@@ -580,10 +581,13 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
                                      edition,
                                      SyncCommandFactory.UpdateEdition(edition.EntityId, 1),
                                      volume,
-                                     SyncCommandFactory.UpdateVolume(volume.EntityId, 1),
+                                     SyncCommandFactory.UpdateVolume(volume.EntityId, 1, isbn: Isbn),
                                      SyncCommandFactory.SetStatus(volume.EntityId, 2, VolumeStatus.Wishlist),
                                      SyncCommandFactory.SetCover(volume.EntityId, 3, coverId),
                                      SyncCommandFactory.SetReadOverride(await GetUserIdAsync(), volume.EntityId, true),
+                                     scan,
+                                     SyncCommandFactory.ResolveUnresolvedScan(scan.EntityId, volume.EntityId),
+                                     SyncCommandFactory.DismissUnresolvedScan(scan.EntityId, 2),
                                      order,
                                      SyncCommandFactory.UpdateOrder(order.EntityId, 1),
                                      secondItem,

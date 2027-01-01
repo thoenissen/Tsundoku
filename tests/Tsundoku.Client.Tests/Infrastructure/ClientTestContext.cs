@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
+using Tsundoku.Client.Features.Metadata;
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Progress;
 using Tsundoku.Client.Features.Scan;
@@ -59,7 +60,10 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<SystemSettingsClient>();
         Services.AddScoped<SeriesFilter>();
         Services.AddScoped<OrderFilter>();
+        Services.AddScoped<MetadataClient>();
+        Services.AddScoped<UnresolvedScanQueue>();
         Services.AddScoped<ScanSession>();
+        Services.AddScoped<VolumeAssigner>();
         Services.AddScoped<ScanFeedback>();
         Services.AddSingleton<CultureService>();
         Services.AddSingleton<ConnectivityService>();

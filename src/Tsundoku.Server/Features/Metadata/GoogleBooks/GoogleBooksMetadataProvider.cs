@@ -125,6 +125,9 @@ public sealed class GoogleBooksMetadataProvider : IMetadataProvider
     public MetadataSource Source => MetadataSource.GoogleBooks;
 
     /// <inheritdoc/>
+    public bool HasLargeCovers => false;
+
+    /// <inheritdoc/>
     public async Task<IsbnMetadataResponse?> FindAsync(string isbn, CancellationToken cancellationToken)
     {
         var apiKey = _options.CurrentValue.GoogleBooksApiKey;

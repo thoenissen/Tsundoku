@@ -3,7 +3,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Scan;
 
 /// <summary>
-/// Result of the last scan in the mode <see cref="ScanMode.Receive"/>
+/// Result of the last scan or assignment in the mode <see cref="ScanMode.Receive"/>
 /// </summary>
 public sealed class ReceiveResult
 {
@@ -23,6 +23,16 @@ public sealed class ReceiveResult
     /// Volume at the time of the scan, or <see langword="null"/> if no volume has the ISBN
     /// </summary>
     public VolumeDto? Volume { get; init; }
+
+    /// <summary>
+    /// Whether the ISBN was assigned to the volume right before, which the outcome <see cref="ReceiveOutcome.AlreadyReceived"/> does not tell
+    /// </summary>
+    public bool IsAssigned { get; init; }
+
+    /// <summary>
+    /// Whether the volume was created without the cover found by the lookup
+    /// </summary>
+    public bool IsCoverMissing { get; init; }
 
     /// <summary>
     /// Receipt the outcome depends on, or <see langword="null"/> if there is none

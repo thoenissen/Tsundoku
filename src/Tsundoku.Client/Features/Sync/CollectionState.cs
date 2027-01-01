@@ -1,6 +1,7 @@
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -25,6 +26,7 @@ public sealed class CollectionState
         OrderItems = [];
         ReadingProgress = [];
         VolumeReadOverrides = [];
+        UnresolvedScans = [];
         Users = [];
     }
 
@@ -41,6 +43,7 @@ public sealed class CollectionState
         OrderItems = new Dictionary<Guid, OrderItemDto>(source.OrderItems);
         ReadingProgress = new Dictionary<Guid, ReadingProgressDto>(source.ReadingProgress);
         VolumeReadOverrides = new Dictionary<Guid, VolumeReadOverrideDto>(source.VolumeReadOverrides);
+        UnresolvedScans = new Dictionary<Guid, UnresolvedScanDto>(source.UnresolvedScans);
         Users = new Dictionary<Guid, UserDto>(source.Users);
     }
 
@@ -82,6 +85,11 @@ public sealed class CollectionState
     /// Manual read states of all users
     /// </summary>
     public Dictionary<Guid, VolumeReadOverrideDto> VolumeReadOverrides { get; }
+
+    /// <summary>
+    /// Unresolved scans of all users, including resolved ones
+    /// </summary>
+    public Dictionary<Guid, UnresolvedScanDto> UnresolvedScans { get; }
 
     /// <summary>
     /// Users

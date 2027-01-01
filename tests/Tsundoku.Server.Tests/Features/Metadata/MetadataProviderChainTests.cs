@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 
 using Tsundoku.Server.Features.Metadata;
 using Tsundoku.Server.Features.Metadata.Dnb;
+using Tsundoku.Server.Features.Metadata.GoogleBooks;
 using Tsundoku.Server.Tests.Infrastructure.Logging;
 using Tsundoku.Shared.Features.Metadata;
 
@@ -33,43 +34,72 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
     /// </summary>
     private const string OpenLibraryCoverUrl = $"https://covers.openlibrary.org/b/isbn/{GermanIsbn}-L.jpg";
 
+    /// <summary>
+    /// Address of the cover at Google Books
+    /// </summary>
+    private const string GoogleBooksCoverUrl = "https://books.google.com/books/content?id=abc&zoom=1";
+
     #endregion // Constants
+
+    #region Properties
+
+    /// <summary>
+    /// Answer of Google Books for <see cref="GermanIsbn"/>, with the cover <see cref="GoogleBooksCoverUrl"/>
+    /// </summary>
+    private static string GermanGoogleBooksAnswer => FakeMetadataServer.GoogleBooksHandwrittenAnswer.Replace(Isbn, GermanIsbn, StringComparison.Ordinal);
+
+    #endregion // Properties
 
     #region Methods
 
     /// <summary>
-    /// The chain ends with the first result if it has a cover
+    /// If Google Books and Open Library both have a cover, the larger one of Open Library is used, and all other values stay those of the first result
     /// </summary>
+    /// <param name="firstSource">Source of the first result</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task LaterProvidersAreNotAsked()
+    [Theory]
+    [InlineData(MetadataSource.Dnb)]
+    [InlineData(MetadataSource.GoogleBooks)]
+    public async Task LargerCoverReplacesSmallerOne(MetadataSource firstSource)
     {
-        Server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer);
+        Server.Respond(MetadataSource.GoogleBooks, 200, GermanGoogleBooksAnswer);
+        Server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{GermanIsbn}.json");
 
-        var result = await FindAsync();
+        var firstResult = firstSource == MetadataSource.Dnb
+                              ? await FindGermanVolumeAtDnbAsync()
+                              : await CreateService<GoogleBooksMetadataProvider>().FindAsync(GermanIsbn, TestContext.Current.CancellationToken);
+        var result = await CreateService<MetadataProviderChain>().FindAsync(GermanIsbn, TestContext.Current.CancellationToken);
 
-        Assert.Equal(MetadataSource.GoogleBooks, result.Metadata?.Source);
-        Assert.NotNull(result.Metadata?.CoverImageUrl);
+        Assert.NotNull(firstResult);
+        Assert.Equal(firstSource, firstResult.Source);
+        Assert.Equal(firstResult with
+                                 {
+                                     CoverImageUrl = OpenLibraryCoverUrl
+                                 },
+                     result.Metadata);
         Assert.False(result.HasFailures);
-        Assert.Empty(Server.GetRequests(MetadataSource.OpenLibrary));
+        Assert.Single(Server.GetRequests(MetadataSource.OpenLibrary));
     }
 
     /// <summary>
-    /// A result without a cover gets the one of the next source that has one, and keeps all its other values
+    /// A cover only one source has is used, and all other values stay those of the first result
     /// </summary>
-    /// <param name="source">First source with a cover</param>
+    /// <param name="source">Only source with a cover</param>
     /// <param name="expectedUrl">Expected address of the cover</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData(MetadataSource.OpenLibrary, OpenLibraryCoverUrl)]
-    [InlineData(MetadataSource.GoogleBooks, "https://books.google.com/books/content?id=abc&zoom=1")]
-    public async Task MissingCoverIsTakenFromLaterProvider(MetadataSource source, string expectedUrl)
+    [InlineData(MetadataSource.GoogleBooks, GoogleBooksCoverUrl)]
+    public async Task OnlyCoverIsKept(MetadataSource source, string expectedUrl)
     {
-        Server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{GermanIsbn}.json");
-
         if (source == MetadataSource.GoogleBooks)
         {
-            Server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer.Replace(Isbn, GermanIsbn, StringComparison.Ordinal));
+            Server.Respond(MetadataSource.GoogleBooks, 200, GermanGoogleBooksAnswer);
+            Server.Respond(MetadataSource.OpenLibrary, 200, """{ "title": "ONE PIECE 26", "covers": null }""");
+        }
+        else
+        {
+            Server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{GermanIsbn}.json");
         }
 
         var dnbResult = await FindGermanVolumeAtDnbAsync();
@@ -81,7 +111,27 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
                                },
                      result.Metadata);
         Assert.False(result.HasFailures);
-        Assert.Equal(source == MetadataSource.OpenLibrary ? 1 : 0, Server.GetRequests(MetadataSource.OpenLibrary).Count);
+    }
+
+    /// <summary>
+    /// If the source with the large covers fails, the small cover is used and the failure is reported, because another lookup can find the larger one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailureOfLargerSourceKeepsSmallerCover()
+    {
+        Server.Respond(MetadataSource.GoogleBooks, 200, GermanGoogleBooksAnswer);
+        Server.Respond(MetadataSource.OpenLibrary, 503, string.Empty);
+
+        var dnbResult = await FindGermanVolumeAtDnbAsync();
+        var result = await FindGermanVolumeAsync();
+
+        Assert.Equal(dnbResult with
+                               {
+                                   CoverImageUrl = GoogleBooksCoverUrl
+                               },
+                     result.Metadata);
+        Assert.True(result.HasFailures);
     }
 
     /// <summary>
@@ -180,7 +230,7 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
 
         Assert.Equal((MetadataSource.OpenLibrary, false), (toOpenLibrary.Metadata?.Source, toOpenLibrary.HasFailures));
         Assert.Equal((MetadataSource.GoogleBooks, false), (toGoogleBooks.Metadata?.Source, toGoogleBooks.HasFailures));
-        Assert.Single(Server.GetRequests(MetadataSource.OpenLibrary));
+        Assert.Equal(2, Server.GetRequests(MetadataSource.OpenLibrary).Count);
     }
 
     /// <summary>

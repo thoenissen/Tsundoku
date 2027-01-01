@@ -18,7 +18,7 @@ public sealed class MetadataLookupResult
     /// Whether a provider has failed, so that another lookup can return a better result
     /// </summary>
     /// <remarks>
-    /// This is the case if the provider was asked before the one that returned the metadata, or for a cover that was not found.
+    /// This is the case if the provider was asked before the one that returned the metadata, or during the search for a large cover if none was found.
     /// </remarks>
     public bool HasFailures { get; init; }
 

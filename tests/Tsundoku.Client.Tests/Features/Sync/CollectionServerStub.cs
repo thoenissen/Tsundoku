@@ -7,6 +7,7 @@ using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -138,6 +139,12 @@ public sealed class CollectionServerStub
                     }
                     break;
 
+                case UnresolvedScanDto scan:
+                    {
+                        _stored.UnresolvedScans[scan.Id] = scan;
+                    }
+                    break;
+
                 case UserDto user:
                     {
                         _stored.Users[user.Id] = user;
@@ -198,6 +205,7 @@ public sealed class CollectionServerStub
                                                                                              .. _stored.OrderItems.Values,
                                                                                              .. _stored.ReadingProgress.Values,
                                                                                              .. _stored.VolumeReadOverrides.Values,
+                                                                                             .. _stored.UnresolvedScans.Values,
                                                                                              .. _stored.Users.Values
                                                                                          ]))
                              });
@@ -284,7 +292,8 @@ public sealed class CollectionServerStub
                                                   .. _stored.Volumes.Values,
                                                   .. _stored.Orders.Values,
                                                   .. _stored.OrderItems.Values,
-                                                  .. _stored.VolumeReadOverrides.Values
+                                                  .. _stored.VolumeReadOverrides.Values,
+                                                  .. _stored.UnresolvedScans.Values
                                               ];
 
         return entities.FirstOrDefault(entity => entity.Id == id)?.Version;

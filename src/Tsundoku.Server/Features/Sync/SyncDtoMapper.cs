@@ -2,6 +2,7 @@ using Tsundoku.Data.Entities;
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -158,6 +159,24 @@ public static class SyncDtoMapper
                    UserId = readOverride.UserId,
                    VolumeId = readOverride.VolumeId,
                    IsRead = readOverride.IsRead
+               };
+    }
+
+    /// <summary>
+    /// Maps an unresolved scan
+    /// </summary>
+    /// <param name="scan">Unresolved scan</param>
+    /// <returns>The DTO</returns>
+    public static UnresolvedScanDto ToDto(UnresolvedScan scan)
+    {
+        return new UnresolvedScanDto
+               {
+                   Id = scan.Id,
+                   Version = scan.Version,
+                   IsDeleted = scan.IsDeleted,
+                   Isbn = scan.Isbn,
+                   ScannedAt = scan.ScannedAt,
+                   ResolvedVolumeId = scan.ResolvedVolumeId
                };
     }
 

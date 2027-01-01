@@ -43,9 +43,26 @@ else
 
     @if (Session.Mode == ScanMode.Receive)
     {
+        if (OpenIsbn is { } openIsbn)
+        {
+            <IsbnAssignment @key="openIsbn"
+                            Isbn="@openIsbn"
+                            IsLocked="IsLocked"
+                            IsFocused="_isAssignmentFocused"
+                            OnLayoutChanged="OnAssignmentMoved"
+                            OnDismissed="Dismiss"
+                            OnClosed="Close"
+                            OnRetried="RetryScan" />
+        }
+
         if (Session.Receipts.Count > 0)
         {
             <ScanReceiptList Receipts="Session.Receipts" IsLocked="IsLocked" OnUndone="Undo" OnRetried="Retry" />
+        }
+
+        if (UnresolvedScans is { Count: > 0 } unresolvedScans)
+        {
+            <UnresolvedScanList Entries="unresolvedScans" IsLocked="IsLocked" OnAssigned="Assign" OnDismissed="Dismiss" OnRetried="RetryScan" />
         }
     }
     else

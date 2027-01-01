@@ -1,6 +1,7 @@
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -47,6 +48,11 @@ public sealed class SyncChangesResponse
     /// Changed manual read states of all users
     /// </summary>
     public required IReadOnlyList<VolumeReadOverrideDto> VolumeReadOverrides { get; init; }
+
+    /// <summary>
+    /// Changed unresolved scans of all users, including resolved ones
+    /// </summary>
+    public required IReadOnlyList<UnresolvedScanDto> UnresolvedScans { get; init; }
 
     /// <summary>
     /// Changed users

@@ -1,0 +1,29 @@
+@using Tsundoku.Client.Features.Scan
+
+<BarcodeScanner OnIsbnScanned="OnScanned" />
+
+<div class="scan-isbn" role="status">
+    @if (_isbn != null)
+    {
+        <p class="scan-outcome">@L["VolumeDetail.ScannedIsbn", _isbn]</p>
+        @if (_isbn == _currentIsbn)
+        {
+            <p>@L["VolumeDetail.SameIsbn"]</p>
+        }
+        else if (_owner != null)
+        {
+            <p class="form__error">@L["VolumeDetail.DuplicateIsbn"]</p>
+        }
+        else if (_currentIsbn != null)
+        {
+            <p>@L["VolumeDetail.ReplacesIsbn", _currentIsbn]</p>
+        }
+    }
+</div>
+<div class="form__actions">
+    <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
+    @if (CanConfirm)
+    {
+        <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="() => OnConfirmed.InvokeAsync(_isbn)">@L["Common.Save"]</button>
+    }
+</div>

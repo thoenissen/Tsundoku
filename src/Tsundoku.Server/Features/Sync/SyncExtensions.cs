@@ -1,5 +1,6 @@
 using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Progress;
+using Tsundoku.Server.Features.Scan;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Volumes;
 
@@ -28,6 +29,7 @@ public static class SyncExtensions
         services.AddScoped<OrderItemUpdater>();
         services.AddScoped<VolumeReadOverrideCommandHandler>();
         services.AddScoped<VolumeReadOverrideUpdater>();
+        services.AddScoped<UnresolvedScanCommandHandler>();
 
         return services;
     }

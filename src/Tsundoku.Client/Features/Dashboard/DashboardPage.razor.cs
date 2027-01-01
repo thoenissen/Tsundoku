@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 
+using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Volumes;
@@ -23,6 +24,11 @@ public partial class DashboardPage : IDisposable
     /// </summary>
     private IReadOnlyList<(OrderItemDto Item, OrderDto Order, VolumeDto Volume)> _overdueDeliveries = [];
 
+    /// <summary>
+    /// Scanned ISBNs that still have to be assigned or dismissed
+    /// </summary>
+    private IReadOnlyList<UnresolvedScanOverviewEntry> _unresolvedScans = [];
+
     #endregion // Fields
 
     #region Properties
@@ -32,6 +38,18 @@ public partial class DashboardPage : IDisposable
     /// </summary>
     [Inject]
     public required CollectionStore Store { get; set; }
+
+    /// <summary>
+    /// Local state of the unresolved scans
+    /// </summary>
+    [Inject]
+    public required UnresolvedScanQueue Queue { get; set; }
+
+    /// <summary>
+    /// Provides the time zone of the device
+    /// </summary>
+    [Inject]
+    public required TimeProvider TimeProvider { get; set; }
 
     /// <summary>
     /// Provides the current date of the collection
@@ -66,12 +84,13 @@ public partial class DashboardPage : IDisposable
 
         _releases = DashboardOverview.GetReleases(Store, today);
         _overdueDeliveries = DashboardOverview.GetOverdueDeliveries(Store, today);
+        _unresolvedScans = UnresolvedScanOverview.Create(Store, Queue);
     }
 
     /// <summary>
-    /// Shows the changed collection
+    /// Shows the changed collection or the changed state of the unresolved scans
     /// </summary>
-    private void OnStoreChanged()
+    private void OnChanged()
     {
         InvokeAsync(() =>
                     {
@@ -90,7 +109,8 @@ public partial class DashboardPage : IDisposable
     {
         UpdateSections();
 
-        Store.Changed += OnStoreChanged;
+        Store.Changed += OnChanged;
+        Queue.Changed += OnChanged;
     }
 
     #endregion // ComponentBase
@@ -100,7 +120,8 @@ public partial class DashboardPage : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        Store.Changed -= OnStoreChanged;
+        Store.Changed -= OnChanged;
+        Queue.Changed -= OnChanged;
 
         GC.SuppressFinalize(this);
     }

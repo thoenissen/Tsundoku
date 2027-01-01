@@ -288,6 +288,54 @@ public sealed class ClientSynchronizationTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// The unresolved scans a client shows before the commands are sent equal the ones stored by the server, which another client sees as well
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ProjectionMatchesServerForUnresolvedScans()
+    {
+        const string isbn = "9783551756367";
+
+        using (var otherHttpClient = await CreateSignedInClientAsync("Bob"))
+        {
+            var first = new SyncTestClient(Client);
+            var second = new SyncTestClient(otherHttpClient);
+            var series = SyncCommandFactory.CreateSeries();
+            var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+            var volume = SyncCommandFactory.CreateVolume(edition.EntityId, isbn: isbn);
+
+            await DispatchAsync(first, series, edition, volume);
+
+            var open = SyncCommandFactory.CreateUnresolvedScan("9783753945811");
+            var resolved = SyncCommandFactory.CreateUnresolvedScan(isbn);
+            var dismissed = SyncCommandFactory.CreateUnresolvedScan(isbn);
+
+            // The first notification is raised before the commands are sent, so it shows the projection.
+            CollectionSnapshot? projected = null;
+
+            first.Store.Changed += () => projected ??= new CollectionSnapshot(first.Store);
+
+            await DispatchAsync(first,
+                                open,
+                                resolved,
+                                dismissed,
+                                SyncCommandFactory.ResolveUnresolvedScan(resolved.EntityId, volume.EntityId),
+                                SyncCommandFactory.DismissUnresolvedScan(dismissed.EntityId));
+
+            var stored = new CollectionSnapshot(first.Store);
+
+            Assert.NotNull(projected);
+            Assert.Equal(open.EntityId, Assert.Single(stored.UnresolvedScans).Id);
+            Assert.Equal(stored.UnresolvedScans, projected.UnresolvedScans);
+            Assert.Equal(stored.Volumes, projected.Volumes);
+
+            Assert.True(await second.SyncService.PullAsync());
+
+            Assert.Equal(stored.UnresolvedScans, new CollectionSnapshot(second.Store).UnresolvedScans);
+        }
+    }
+
+    /// <summary>
     /// Replaces the point in time of a delivery, for which client and server use their own clocks, and keeps whether it is set
     /// </summary>
     /// <param name="item">Order item</param>
