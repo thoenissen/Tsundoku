@@ -64,8 +64,30 @@ function getCameraFailure(error) {
     }
 }
 
+// Returns the part of the camera image that the element shows, in pixels of the camera, or null if nothing is shown.
+// The element fills its area with "object-fit: cover", which cuts off the edges: an upright phone delivers a tall image,
+// of which less than half is visible. A barcode the user cannot see must not be read.
+function getVisibleArea(video) {
+    const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
+
+    if (videoWidth === 0 || videoHeight === 0 || clientWidth === 0 || clientHeight === 0) {
+        return null;
+    }
+
+    const scale = Math.max(clientWidth / videoWidth, clientHeight / videoHeight);
+    const width = Math.min(videoWidth, Math.round(clientWidth / scale));
+    const height = Math.min(videoHeight, Math.round(clientHeight / scale));
+
+    return {
+        x: Math.floor((videoWidth - width) / 2),
+        y: Math.floor((videoHeight - height) / 2),
+        width,
+        height
+    };
+}
+
 // Creates a scanner that shows the camera in the video element and reports to the .NET object:
-// OnBarcodesRead with all texts of a frame, and OnCameraStopped when the camera stops without a call of stop.
+// OnBarcodesRead with all texts in the visible part of a frame, and OnCameraStopped when the camera stops without a call of stop.
 export function createScanner(video, reference) {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -212,16 +234,18 @@ export function createScanner(video, reference) {
     }
 
     async function readFrame() {
-        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth === 0) {
+        const area = getVisibleArea(video);
+
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || area === null) {
             return [];
         }
 
-        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+        if (canvas.width !== area.width || canvas.height !== area.height) {
+            canvas.width = area.width;
+            canvas.height = area.height;
         }
 
-        context.drawImage(video, 0, 0);
+        context.drawImage(video, area.x, area.y, area.width, area.height, 0, 0, area.width, area.height);
 
         const results = await readBarcodes(context.getImageData(0, 0, canvas.width, canvas.height), readerOptions);
 

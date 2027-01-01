@@ -158,7 +158,7 @@ The component `BarcodeScanner` (`src/Tsundoku.Client/Features/Scan`) reads ISBNs
 <BarcodeScanner OnIsbnScanned="HandleIsbnAsync" />
 ```
 
-- **Module:** `wwwroot/js/barcode-scanner.js` controls the camera and decodes its image. It knows neither ISBNs nor texts: it reports the texts of all EAN-13 codes in an image, and the result of a start as the name of a `BarcodeScannerState`. The component imports it when it is shown, so the decoder is not part of the start of the app.
+- **Module:** `wwwroot/js/barcode-scanner.js` controls the camera and decodes its image. It knows neither ISBNs nor texts: it reports the texts of all EAN-13 codes in the visible part of the camera image, and the result of a start as the name of a `BarcodeScannerState`. The component imports it when it is shown, so the decoder is not part of the start of the app. The area on the page cuts off the edges of the camera image; the module does not decode them, so a book the user cannot see is never scanned.
 - **Component:** checks the texts with `Isbn13`, suppresses repeated reads and shows the states. It raises an ISBN again only after it has not been read for 2 seconds or after the camera was started again.
 - **Camera:** it starts with a tap, never by itself. It stops when the component is removed and when the app goes to the background.
 - **Decoder:** `wwwroot/lib/zxing-wasm` contains the unmodified files of the npm package `zxing-wasm`. Version, source, integrity and licenses are in its `NOTICE.txt`. By default the library loads its WebAssembly from a CDN, which the Content Security Policy blocks, so the module always overrides the address.

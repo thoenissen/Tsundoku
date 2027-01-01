@@ -872,6 +872,7 @@ code {
     background: #000000;
 }
 
+/* The scanner reads only the part of the image that "cover" leaves visible; getVisibleArea in barcode-scanner.js depends on it */
 .barcode-scanner__video {
     display: block;
     width: 100%;
