@@ -16,7 +16,7 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231222706_AddVolumeReadOverride";
+    public override string LastMigrationId => "20270101124358_AddMetadataCacheEntry";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -270,6 +270,31 @@ partial class TsundokuDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_editions_series_id");
 
                 b.ToTable("editions");
+            });
+
+        modelBuilder.Entity("Tsundoku.Data.Entities.MetadataCacheEntry", b =>
+            {
+                b.Property<string>("Isbn")
+                    .HasMaxLength(13)
+                    .HasColumnType("character varying(13)")
+                    .HasColumnName("isbn");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.HasKey("Isbn")
+                    .HasName("pk_metadata_cache_entries");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_metadata_cache_entries_expires_at");
+
+                b.ToTable("metadata_cache_entries");
             });
 
         modelBuilder.Entity("Tsundoku.Data.Entities.Order", b =>
