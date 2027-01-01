@@ -65,6 +65,8 @@ public sealed class ContainerImageTests : IClassFixture<ContainerImageFixture>
     [InlineData("/service-worker.js")]
     [InlineData("/service-worker-assets.js")]
     [InlineData("/manifest.webmanifest")]
+    [InlineData("/js/barcode-scanner.js")]
+    [InlineData("/lib/zxing-wasm/reader/zxing_reader.wasm")]
     public async Task ContainerServesStaticWebAsset(string path)
     {
         var baseAddress = new UriBuilder(Uri.UriSchemeHttp, _fixture.Container.Hostname, _fixture.Container.GetMappedPublicPort(ContainerImageFixture.HttpPort)).Uri;

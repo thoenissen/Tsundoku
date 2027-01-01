@@ -322,9 +322,12 @@ A nightly background service searches for new volumes per edition: DNB by series
 
 ### 8.4 Barcode scanner
 
-- ZXing compiled to WebAssembly, vendored as a static JavaScript module (with version and license notice), so no npm build pipeline is required.
-- Recognizes EAN-13 / ISBN-13 (prefix 978/979); price add-on codes are ignored.
+- ZXing compiled to WebAssembly (`zxing-wasm`), vendored as a static JavaScript module (with version and license notice), so no npm build pipeline is required. It is loaded only when the scanner is used.
+- Recognizes EAN-13 / ISBN-13 (prefix 978/979); price add-on codes are ignored. Repeated reads of an ISBN count as one scan until it has not been read for 2 seconds.
 - iOS compatibility: `playsinline` video, `facingMode: environment`, camera started by a user gesture, works in the installed PWA.
+- The camera stops when the app goes to the background and is started again with a tap.
+- A button switches the light of the camera where the device supports it.
+- If the permission or the camera is missing, a message explains the reason and what to do.
 - **Receive mode**:
   - Known ISBN: the volume becomes `Received`; feedback via vibration/sound and cover display.
   - Unknown ISBN: online, the metadata lookup proposes a volume to assign; offline, an `UnresolvedScan` is created.

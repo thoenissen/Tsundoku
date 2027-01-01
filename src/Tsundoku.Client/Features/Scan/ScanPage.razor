@@ -1,3 +1,14 @@
 @page "/scan"
 
-<PlaceholderPage Title="@L["Navigation.Scan"]" />
+<PageTitle>@L["Common.PageTitle", L["Navigation.Scan"]]</PageTitle>
+
+<h1>@L["Navigation.Scan"]</h1>
+
+<BarcodeScanner OnIsbnScanned="ShowIsbn" />
+
+<p class="scan-result" role="status">
+    @if (_lastIsbn != null)
+    {
+        @L["Scan.LastIsbn", _lastIsbn]
+    }
+</p>

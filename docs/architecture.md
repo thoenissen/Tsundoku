@@ -150,6 +150,26 @@ The read state of a volume is derived in the client by the shared `ReadStateReso
 
 A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
 
+## Barcode scanner
+
+The component `BarcodeScanner` (`src/Tsundoku.Client/Features/Scan`) reads ISBNs with the camera. A page embeds it and handles its only event, which passes the 13 digits:
+
+```razor
+<BarcodeScanner OnIsbnScanned="HandleIsbnAsync" />
+```
+
+- **Module:** `wwwroot/js/barcode-scanner.js` controls the camera and decodes its image. It knows neither ISBNs nor texts: it reports the texts of all EAN-13 codes in the visible part of the camera image, and the result of a start as the name of a `BarcodeScannerState`. The component imports it when it is shown, so the decoder is not part of the start of the app. The area on the page cuts off the edges of the camera image; the module does not decode them, so a book the user cannot see is never scanned.
+- **Component:** checks the texts with `Isbn13`, suppresses repeated reads and shows the states. It raises an ISBN again only after it has not been read for 2 seconds or after the camera was started again.
+- **Camera:** it starts with a tap, never by itself. It stops when the component is removed and when the app goes to the background.
+- **Decoder:** `wwwroot/lib/zxing-wasm` contains the unmodified files of the npm package `zxing-wasm`. Version, source, integrity and licenses are in its `NOTICE.txt`. By default the library loads its WebAssembly from a CDN, which the Content Security Policy blocks, so the module always overrides the address.
+
+**Updating the decoder:** Dependabot does not cover the vendored files.
+
+1. Download the package from the npm registry and compare it with the `dist.integrity` value the registry states for the version.
+2. Replace all files listed in `NOTICE.txt` together; the scripts and the WebAssembly of different versions do not fit. Take over the license of `zxing-cpp` from its repository if it has changed.
+3. Update `NOTICE.txt`. The commit of `zxing-cpp` is in `es/share.js`. A unit test fails if the files and the notice belong to different versions.
+4. Scan a book in the browser, because no automated test runs the decoder.
+
 ## Styling and Content Security Policy
 
 The Content Security Policy allows styles only from the app's own files (`style-src 'self'`, no `'unsafe-inline'`). Inline `style` attributes are blocked by the browser, so components must not rely on them: use CSS classes in the stylesheets instead. Keep this in mind for Blazor components that set inline styles themselves (for example `Virtualize` spacer elements) and check them in the browser before using them.

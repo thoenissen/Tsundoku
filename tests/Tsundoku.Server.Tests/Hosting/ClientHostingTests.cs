@@ -1,3 +1,5 @@
+using System.Net;
+
 using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Hosting;
@@ -61,6 +63,23 @@ public sealed class ClientHostingTests : IClassFixture<PostgreSqlFixture>, IAsyn
             var content = await client.GetStringAsync(path, TestContext.Current.CancellationToken);
 
             Assert.Contains("<div id=\"app\">", content, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// The decoder of the barcode scanner has the content type browsers require to compile it while it is downloaded
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DecoderIsServedAsWebAssembly()
+    {
+        using (var client = Factory.CreateClient())
+        {
+            using (var response = await client.GetAsync("/lib/zxing-wasm/reader/zxing_reader.wasm", TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal("application/wasm", response.Content.Headers.ContentType?.MediaType);
+            }
         }
     }
 

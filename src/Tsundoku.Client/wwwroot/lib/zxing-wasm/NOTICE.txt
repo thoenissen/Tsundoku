@@ -1,0 +1,19 @@
+zxing-wasm 3.1.9
+
+Barcode decoder of the scanner: a build of the C++ library zxing-cpp for WebAssembly with a JavaScript interface.
+Only the files of the reader build are included. The files are unmodified.
+
+Package:   zxing-wasm 3.1.9, https://github.com/Sec-ant/zxing-wasm
+Source:    https://registry.npmjs.org/zxing-wasm/-/zxing-wasm-3.1.9.tgz
+Integrity: sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==
+License:   MIT, see LICENSE.txt
+
+Contains:  zxing-cpp, https://github.com/zxing-cpp/zxing-cpp
+Commit:    16f1d281f280700abb73ea14b16f6af197a98a09
+License:   Apache License 2.0, see LICENSE.zxing-cpp.txt
+
+Files and their origin in the package:
+  es/reader/index.js        dist/es/reader/index.js
+  es/share.js               dist/es/share.js
+  reader/zxing_reader.wasm  dist/reader/zxing_reader.wasm
+  LICENSE.txt               LICENSE
