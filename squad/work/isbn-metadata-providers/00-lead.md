@@ -8,6 +8,7 @@ Verdict: running
 
 ## Maintainer answers
 
+- Follow-up candidates: create an issue for all three.
 - Run instruction: when pages change, additionally check their layout in Chromium against a stubbed API, in phone and desktop width, in German and English. Questions to the maintainer are asked in German.
 
 ## Decisions
@@ -24,9 +25,9 @@ Verdict: running
 
 ## Follow-up candidates
 
-- Show and store the covers of the metadata lookup (`01-planner.md`)
-- Covers for German volumes, which the DNB does not provide (`01-planner.md`)
-- Text of the Google Books key on the system settings page (`01-planner.md`)
+- Show and store the covers of the metadata lookup (`01-planner.md`) – issue #119
+- Covers for German volumes, which the DNB does not provide (`01-planner.md`) – issue #120
+- Text of the Google Books key on the system settings page (`01-planner.md`) – issue #121
 
 ## Next step
 
