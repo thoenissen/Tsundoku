@@ -29,6 +29,7 @@ Answers to the open questions of 01-planner.md (all as recommended):
 | First plan revision: all blocking findings and all notes of 03-plan-reviewer.md go to the planner | The blocking findings follow from the concept and the answers; the notes are cheap to settle in the same revision | 03-plan-reviewer.md |
 | Notes 13 to 17 of 05-plan-reviewer.md are adopted as suggested there and bind the implementer; 04-planner.md is not revised again | They settle behavior the plan leaves open and need no new design; for 15, an edition is not preselected when both publishers are known and differ | 05-plan-reviewer.md |
 | Repair round 1 covers findings 18 and 19 and the notes 20 to 23 | All are in scope; the notes are misleading texts or missing feedback a user notices, and small to repair | 07-reviewer.md |
+| Note 24 is not repaired | It needs the connection to break between two consecutive requests, and the next pull corrects it | 09-reviewer.md |
 
 ## Follow-up candidates
 - Offer the cover and release date of the lookup for an existing volume that has none (01-planner.md)
@@ -36,4 +37,4 @@ Answers to the open questions of 01-planner.md (all as recommended):
 - Fall back to the smaller Google Books cover when the download of the Open Library image fails (04-planner.md)
 
 ## Next step
-A fresh reviewer reviews repair round 1 and writes 09-reviewer.md
+The review passed. Waiting for the maintainer's decision on the three follow-up candidates, then publish
