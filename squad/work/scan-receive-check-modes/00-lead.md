@@ -35,6 +35,8 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 | Accepted: the result card shows the outcome above the title | Keeps the outcome visible on a phone, as the plan requires | `06-implementer.md` |
 | Finding #2 is repaired in this run: undo is not offered when the server's answer shows that the receipt may not be the scan's own. The entry stays in the list, and the status can still be changed on the page of the volume. Named to the maintainer in the chat and under `Review notes` | It upholds the rule the maintainer approved in Q5 (undo reverts what this receipt did) and the second criterion of #35; an undo that is missing in a doubtful case does no damage, a wrong one does | `07-reviewer.md` #2 |
 | Accepted: no undo either when a repeated receipt is answered with `Duplicate`, including the changed expectation in `UnansweredReceiptIsRepeatedWithSameCommand` | The answer does not show whose receipt it was, so the decision on #2 applies. The changed expectation follows the decided behavior and weakens no check. Named under `Review notes` | `08-implementer.md` |
+| Finding #3 is repaired in this run: undo is not offered once the store shows that the volume's current receipt is no longer the one of the scan. Without a pull since, the client cannot know about the other receipt; that rest is covered by "last write wins" in section 9 of the concept and accepted | Defect in code that is new in this run; same rule as for #2 | `09-reviewer.md` #3 |
+| Finding #4: the rule of #2 holds without an exception. Undo is offered only when the answer of the server shows that the receipt is the scan's own, also for a scan after an unconfirmed undo. The expectations of `RescanAfterUnconfirmedUndoReceivesVolume` that contradict this are changed; that the volume ends up received stays asserted. The concept names no exception | One rule is simpler to state and to check, and a missing undo does no damage | `09-reviewer.md` #4 |
 
 ## Environment
 
@@ -45,8 +47,8 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 
 ## Follow-up candidates
 
-- Undo can still revert a later receipt by somebody else if the volume was set back and received again elsewhere after the scan, and this client has not pulled since. Found by reading the code, not reproduced (`08-implementer.md`). Undecided.
+None. The candidate of `08-implementer.md` (undo of a later receipt by somebody else) became finding #3 of `09-reviewer.md` and is repaired in this run. It also occurs after a pull, other than the candidate said.
 
 ## Next step
 
-A fresh reviewer writes `09-reviewer.md` on the repair delta against `6ee025b`. Then the follow-up candidates go to the maintainer.
+Repair round 2: a fresh implementer repairs #3 and #4 of `09-reviewer.md` and writes `10-implementer.md`; then a fresh reviewer writes `11-reviewer.md` on the delta against `9f2f599`.
