@@ -15,7 +15,15 @@ Maintainer's instructions for the run, from the prompt that started it:
 
 ## Maintainer answers
 
-Q1 to Q5 of `01-planner.md` were asked in the chat; the answers are pending.
+Q1 to Q5 of `01-planner.md` were asked in the chat. The maintainer chose option A for all of them:
+
+- Q1: Receive shows an unknown ISBN as a notice with its own sound and the hint to enter the ISBN on the page of the volume; nothing is kept.
+- Q2: Check lists the missing volumes of all editions of the series, grouped by edition, the scanned one first.
+- Q3: Receive always plays a sound and vibrates where supported; there is no setting.
+- Q4: Check says that no volume has the ISBN, hints that the volume can still be in the collection, and links to the search of the collection. The concept is changed accordingly.
+- Q5: Undo restores everything, so the order item is open again. The concept, section 7.1, is extended.
+
+Also presented, without an objection: Receive is the default mode; the mode and the session list last until the app is reloaded; an undone entry leaves the list; Check gives no sound or vibration.
 
 ## Decisions
 
@@ -36,4 +44,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answers to Q1 to Q5 of `01-planner.md`. Then the planner folds them into `02-planner.md`, and the plan reviewer runs on it.
+The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
