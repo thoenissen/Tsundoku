@@ -65,6 +65,7 @@
                         {
                             <small class="form__hint">@L["SystemSettings.SecretStored"]</small>
                         }
+                        <small id="system-settings-google-books-hint" class="form__hint">@L["SystemSettings.GoogleBooksApiKeyHint"]</small>
                     </div>
                     @if (_settings.HasGoogleBooksApiKey && IsOverridden(SystemSettingsField.GoogleBooksApiKey) == false)
                     {

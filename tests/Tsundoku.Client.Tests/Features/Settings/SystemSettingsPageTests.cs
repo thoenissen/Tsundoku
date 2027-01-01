@@ -60,6 +60,11 @@ public sealed class SystemSettingsPageTests : ClientTestContext
     private const string StoredHint = "A value is stored. Leave the field empty to keep it.";
 
     /// <summary>
+    /// Hint that Google Books needs the API key
+    /// </summary>
+    private const string GoogleBooksHint = "Google Books only returns results with an API key. Without one, the metadata lookup still works through the Deutsche Nationalbibliothek and Open Library.";
+
+    /// <summary>
     /// Hint how to remove the AniList client
     /// </summary>
     private const string RemoveClientHint = "Clear this field to remove the client ID and the client secret.";
@@ -111,7 +116,30 @@ public sealed class SystemSettingsPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Without stored values there is nothing to keep or remove
+    /// The field of the API key tells that Google Books needs it, after the hint about its state if there is one
+    /// </summary>
+    /// <param name="hasSecrets">Whether the API key is stored</param>
+    /// <param name="isOverridden">Whether the API key is fixed by the server configuration</param>
+    /// <param name="stateHint">Expected hint about the state of the field</param>
+    [Theory]
+    [InlineData(false, false, null)]
+    [InlineData(true, false, StoredHint)]
+    [InlineData(true, true, OverriddenHint)]
+    public void GoogleBooksHintIsShown(bool hasSecrets, bool isOverridden, string? stateHint)
+    {
+        SystemSettingsField[] overridden = isOverridden
+                                               ? [SystemSettingsField.GoogleBooksApiKey]
+                                               : [];
+        var cut = RenderPage(SystemSettingsTestData.CreateSettings(hasSecrets: hasSecrets, overridden: overridden));
+        string[] expected = stateHint == null
+                                ? [GoogleBooksHint]
+                                : [stateHint, GoogleBooksHint];
+
+        Assert.Equal(expected, cut.Find(ApiKeySelector).ParentElement?.QuerySelectorAll(".form__hint").Select(hint => hint.TextContent));
+    }
+
+    /// <summary>
+    /// Without stored values there is nothing to keep or remove, so no hint mentions a stored value
     /// </summary>
     [Fact]
     public void MissingValuesHaveNoHints()
@@ -120,7 +148,7 @@ public sealed class SystemSettingsPageTests : ClientTestContext
 
         Assert.Null(GetHint(cut, ClientIdSelector));
         Assert.Null(GetHint(cut, ClientSecretSelector));
-        Assert.Null(GetHint(cut, ApiKeySelector));
+        Assert.Equal(GoogleBooksHint, GetHint(cut, ApiKeySelector));
         Assert.Empty(cut.FindAll(RemoveApiKeySelector));
     }
 
