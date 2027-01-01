@@ -24,4 +24,4 @@ Verdict: running
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
