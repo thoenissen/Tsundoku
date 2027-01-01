@@ -22,7 +22,8 @@ Instructions given with the start of the run:
 | The implementer does the Chromium layout check, the reviewer repeats it independently | Both roles have a shell, and the browser and Playwright are pre-installed | lead |
 
 ## Follow-up candidates
-_None._
+- Offer the cover and release date of the lookup for an existing volume that has none (01-planner.md)
+- #39 should replace the in-memory queue of unsent scans by the outbox (01-planner.md)
 
 ## Next step
-Planner writes 01-planner.md
+Waiting for the maintainer's answers to the four open questions of 01-planner.md; then the planner folds them into a new plan
