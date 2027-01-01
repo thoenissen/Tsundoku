@@ -125,7 +125,7 @@ A page that aggregates the collection reads all entities of every type it needs 
 1. A page creates a command (`src/Tsundoku.Shared`, for example `SetVolumeStatusCommand`) with the version of the entity it shows and passes it to the dispatcher. A bulk change is a list of commands.
 2. The store adds the command to its pending commands. Pages see the confirmed entities with the pending commands applied on top (`CommandProjection`), so the change is visible at once.
 3. `SyncService` sends the commands to `POST /api/sync/commands`. Requests run strictly one after another.
-4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`, `Features/Orders`, `Features/Progress`) and saves the change together with the record.
+4. `SyncCommandExecutor` runs every command in its own transaction: it takes the lock of the change sequence, skips commands already recorded in `command_logs`, calls the handler of the feature (`Features/Series`, `Features/Volumes`, `Features/Orders`, `Features/Progress`, `Features/Scan`) and saves the change together with the record.
 5. A rejected command is removed from the pending commands, which undoes its change. The dispatcher then pulls; the pull replaces the other commands by their stored effect.
 
 If the server does not answer, the dispatcher pulls as well, because the commands may have been stored, and then removes them. Dispatching the same instances again keeps their `CommandId`, so nothing is applied twice.
@@ -136,6 +136,7 @@ The server commits every command on its own, so a batch such as a series with it
 
 - It checks all commands with `SyncCommandValidator` before it sends anything. The server applies the same rules, so none of them is rejected as `Invalid` after the first ones were stored. Only `SetVolumeReadOverride` has a rule the validator cannot check: `VolumeReadOverrideCommandHandler` rejects it as `Invalid` if it names another user than the signed-in one.
 - It stores the cover before the command that refers to it. The server rejects a command with an unknown or deleted cover with `CoverNotFound`.
+- A command that only makes sense after another one has to check its effect on the server. `ResolveUnresolvedScan` is rejected with `IsbnMismatch` if the volume does not have the ISBN of the scan, for example because the assignment before it in the same request was rejected.
 - It dispatches the same instances again only if the server did not answer. Rejected commands are not recorded and would be rejected again, so after an answer a new attempt creates new commands.
 
 `CollectionPage`, the base class of `SeriesDetailPage`, `VolumeDetailPage`, `OrderDetailPage` and `CreateOrderPage`, keeps unanswered commands in the same way, because the server does not check whether a volume number already exists: new commands would add the volumes twice. The components of a page only raise events, so the page can block every other change until the unanswered commands are confirmed. With `ControlLock` (`Infrastructure/Controls`) it locks commands for a moment after the controls of the page were replaced, so that a double tap does not trigger a button that has just appeared under the finger. A new state that decides which controls are shown belongs into `GetControls` of the page. `AniListLinkSection`, which is not part of the collection, uses `ControlLock` in the same way.
@@ -158,7 +159,7 @@ The read state of a volume is derived in the client by the shared `ReadStateReso
 
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items, reading progress, read overrides and users changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId` and a user the `AvatarImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items, reading progress, read overrides, unresolved scans and users changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId` and a user the `AvatarImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
 
 `CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 
@@ -196,8 +197,23 @@ The component `BarcodeScanner` (`src/Tsundoku.Client/Features/Scan`) reads ISBNs
   - *Afterwards:* the volume can be set back and received again elsewhere. `ReceivedAt` tells the receipts apart. `ScanSession` takes it over while the store shows the version of the own receipt, because the store contains the time of the client until a pull succeeds. If the store has never shown this version, or another receipt follows, the undo is not offered.
   - *After an unconfirmed undo:* the same rule applies to the next scan. If the store still shows the own receipt and the server answers `Applied`, the undo was not stored, and the new entry continues the earlier one with its previous status. This status is also taken over if only the first of the two commands was stored. Otherwise the undo restores the status the store showed at the scan.
   - *"Try again":* an unconfirmed undo is not repeated once the store shows another receipt, which it would revert. The entry then says that the change was not saved. An unconfirmed receipt can always be repeated, because it never changes a volume that is already received.
-- **Feedback:** `ScanFeedback` wraps `wwwroot/js/scan-feedback.js`, which generates the tones with Web Audio and needs no audio files. Browsers only allow sound after a tap. The module therefore has to listen before the tap that starts the camera, so the page shows the scanner only after the module has started or failed to load. Each name of `ReceiveOutcome` is the name of a signal. Errors never reach the page.
-- **Unknown ISBN:** both modes only show a notice. Nothing is kept or sent.
+- **Feedback:** `ScanFeedback` wraps `wwwroot/js/scan-feedback.js`, which generates the tones with Web Audio and needs no audio files. Browsers only allow sound after a tap. The module therefore has to listen before the tap that starts the camera, so the page shows the scanner only after the module has started or failed to load. Each name of `ReceiveOutcome` is the name of a signal. Errors never reach the page. An assignment gives no signal, because the user is looking at the screen.
+- **Unknown ISBN:** Check only shows a notice. Receive passes the ISBN to `UnresolvedScanQueue`.
+
+### Unresolved scans
+
+Three services handle the ISBNs no volume has. Like `ScanSession` they outlive the page, so an assignment finishes if the user leaves the page or scans the next book.
+
+- **`UnresolvedScanQueue`** is the only owner of everything about such an ISBN that is not in the store: a scan that is not stored, a failed dismissal, and an assignment that is running, unanswered or rejected. It knows neither of the other two. An unanswered scan is kept in memory and sent again with the same command when `ConnectivityService` reports a connection. A rejected one is only replaced by a new command when the user tries again.
+- **`UnresolvedScanOverview`** merges the store and the queue into one entry per ISBN with a state. Where both know an ISBN, the queue decides, because the store already shows a command that is still being sent. The result, the list and the dashboard read only the overview and show its state with `UnresolvedScanStatus`, so they never contradict each other.
+- **`VolumeAssigner`** assigns first and receives after the answer, so a rejected assignment never receives a volume:
+  1. It waits until the scan itself is answered.
+  2. For a new volume it stores the cover. A failure does not stop the assignment.
+  3. It sends the command of the volume, `SetVolumeCover` and the commands that resolve the scans in one request. Only the result of the first one decides about the success.
+  4. `ScanSession.ReceiveAssigned` then receives the volume like a scan, unless it is already received.
+- **While an assignment is running or unanswered,** it has precedence over the store, which already shows the volume with the ISBN or may show it after a later pull: only the answer tells whether the book still has to be received. A scan of the same ISBN changes nothing while the assignment is running. If the assignment is unanswered and the store shows the volume, the scan receives it and gives up the assignment.
+- **Known ISBN:** `ScanSession.Receive` resolves open scans of the ISBN in a request of its own, because the commands of a receipt prove that it is an own one.
+- **Proposal:** `VolumeProposals` contains the rules of [8.4 of the concept](concept.md#84-barcode-scanner) without any state. `IsbnAssignment` shows the proposal for one ISBN. It observes the store and the queue itself: Blazor does not render it together with the page as long as its parameters are the same. It tells the page when its height may have changed, because this moves the buttons of the lists below it.
 
 ## Styling and Content Security Policy
 
