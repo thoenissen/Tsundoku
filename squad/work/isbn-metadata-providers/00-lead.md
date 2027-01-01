@@ -15,6 +15,10 @@ Verdict: running
 | Decision | Reason | Source |
 |---|---|---|
 | Read MARC 245 in addition to 490/800/830 and extend concept 8.2 accordingly | Extends the concept instead of contradicting it; the first acceptance criterion fails for most manga records otherwise | `01-planner.md` |
+| A result is cached for 30 days only when `HasFailures` is not set; otherwise it is not cached. There is no 1-hour lifetime. Tests, concept and documentation follow this. `429` joins the failure cases of the chain test | The DNB answers sporadic `429`; a poorer result must not hide the DNB, and one lifetime is simpler | `02-plan-reviewer.md` note 1, overrides `01-planner.md` |
+| With the number in the subtitle, the text in front of it stays part of the series: `<title>: <text>`, separators trimmed; only the title when there is no such text. Both subtitle recordings assert the series | A spin-off must not become a volume of the main series | `02-plan-reviewer.md` note 2, overrides `01-planner.md` |
+| A DNB ISBN that covers several volumes returns no release date; the publisher is returned only when all its records agree | No single volume's data is right for a set | `02-plan-reviewer.md` note 3 |
+| An entry of Google Books or Open Library without a title is no result | `Title` is required; same rule as for the DNB | `02-plan-reviewer.md` note 4 |
 
 ## Follow-up candidates
 
@@ -24,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-Plan reviewer writes `02-plan-reviewer.md` on `01-planner.md`.
+Implementer writes `03-implementer.md`.
