@@ -1014,6 +1014,11 @@ code {
     border-top: 1px solid var(--color-border);
 }
 
+.isbn-assignment > h2 + .isbn-assignment__scan-actions {
+    padding-top: 0;
+    border-top: none;
+}
+
 .unresolved-scans {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

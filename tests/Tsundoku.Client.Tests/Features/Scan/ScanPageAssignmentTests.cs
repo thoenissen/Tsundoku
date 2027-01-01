@@ -508,7 +508,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ScanAsync(cut, Isbn);
 
         Assert.Equal(string.Empty, GetSelected(cut, EditionSelector));
-        Assert.Equal(new[] { "Choose an edition", "ONE PIECE – Manga – Edition (Carlsen)", "One Piece – Light novel – Edition" }.Order(StringComparer.Ordinal),
+        Assert.Equal(new[] { "Choose an edition", "Manga: ONE PIECE – Edition (Carlsen)", "Light novel: One Piece – Edition" }.Order(StringComparer.Ordinal),
                      cut.FindAll($"{EditionSelector} option").Select(option => option.TextContent).Order(StringComparer.Ordinal));
         Assert.Empty(cut.FindAll(VolumeSelector));
 

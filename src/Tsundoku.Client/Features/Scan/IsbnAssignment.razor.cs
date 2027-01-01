@@ -323,10 +323,10 @@ public partial class IsbnAssignment : IDisposable
     /// Gets the text of an edition, which tells the manga and the light novel with the same title apart
     /// </summary>
     /// <param name="candidate">Edition with its series</param>
-    /// <returns>The text</returns>
+    /// <returns>The text, which starts with the type, because a phone cuts off the end of a long one</returns>
     private string GetText(EditionCandidate candidate)
     {
-        var text = $"{candidate.Series.TitleRomaji} – {L[$"SeriesType.{candidate.Series.Type}"]} – {candidate.Edition.Name}";
+        var text = $"{L[$"SeriesType.{candidate.Series.Type}"]}: {candidate.Series.TitleRomaji} – {candidate.Edition.Name}";
 
         return string.IsNullOrWhiteSpace(candidate.Edition.Publisher)
                    ? text

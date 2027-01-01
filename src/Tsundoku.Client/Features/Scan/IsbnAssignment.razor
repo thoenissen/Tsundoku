@@ -5,14 +5,8 @@
 <section class="card isbn-assignment">
     <h2 @ref="_heading" tabindex="-1">@L["IsbnAssignment.Title"]</h2>
 
-    @if (View == IsbnAssignmentView.Pending)
-    {
-        @if (Entry?.State == UnresolvedScanState.Assigning)
-        {
-            <LoadingIndicator />
-        }
-    }
-    else if (Owner is { } owner)
+    @* While the assignment is running or unanswered, the result above shows its state. *@
+    @if (View == IsbnAssignmentView.Assigned && Owner is { } owner)
     {
         <VolumeEntry Volume="owner" Href="@($"volumes/{owner.Id}")">
             <span class="media-summary__detail">@L[$"VolumeStatus.{owner.Status}"]</span>
@@ -30,7 +24,7 @@
             </div>
         }
     }
-    else
+    else if (View == IsbnAssignmentView.Form)
     {
         @if (_isLookingUp)
         {
@@ -76,6 +70,11 @@
             }
 
             <form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+                <div class="form__field" role="search">
+                    <label for="isbn-assignment-search">@L["IsbnAssignment.Search"]</label>
+                    <input id="isbn-assignment-search" type="search" autocomplete="off" value="@_search" @oninput="arguments => Search(arguments.Value as string)" />
+                    <small class="form__hint"><a href="series/new">@L["IsbnAssignment.AddSeries"]</a></small>
+                </div>
                 <div class="form__field">
                     <label for="isbn-assignment-edition">@L["IsbnAssignment.Edition"]</label>
                     <select id="isbn-assignment-edition" value="@_editionId" @onchange="arguments => SelectEdition(arguments.Value as string)">
@@ -90,14 +89,9 @@
                         <small class="form__hint" role="status">@L["IsbnAssignment.NoMatches"]</small>
                     }
                 </div>
-                <div class="form__field" role="search">
-                    <label for="isbn-assignment-search">@L["IsbnAssignment.Search"]</label>
-                    <input id="isbn-assignment-search" type="search" autocomplete="off" value="@_search" @oninput="arguments => Search(arguments.Value as string)" />
-                    <small class="form__hint"><a href="series/new">@L["IsbnAssignment.AddSeries"]</a></small>
-                </div>
                 @if (_editionId != null)
                 {
-                    <div class="form__row">
+                    <div class="@(_isNewVolume ? "form__row" : null)">
                         <div class="form__field">
                             <label for="isbn-assignment-volume">@L["IsbnAssignment.Volume"]</label>
                             <select id="isbn-assignment-volume" value="@VolumeChoice" @onchange="arguments => SelectVolume(arguments.Value as string)">
