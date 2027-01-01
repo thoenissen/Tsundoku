@@ -90,6 +90,9 @@ public sealed class OpenLibraryMetadataProvider : IMetadataProvider
     public MetadataSource Source => MetadataSource.OpenLibrary;
 
     /// <inheritdoc/>
+    public bool HasLargeCovers => true;
+
+    /// <inheritdoc/>
     public async Task<IsbnMetadataResponse?> FindAsync(string isbn, CancellationToken cancellationToken)
     {
         using (var response = await _client.GetAsync($"/isbn/{isbn}.json", cancellationToken))

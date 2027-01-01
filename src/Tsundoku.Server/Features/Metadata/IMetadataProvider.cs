@@ -17,6 +17,11 @@ public interface IMetadataProvider
     /// </summary>
     MetadataSource Source { get; }
 
+    /// <summary>
+    /// Whether the covers of the source are large enough to be preferred over the cover of another source
+    /// </summary>
+    bool HasLargeCovers { get; }
+
     #endregion // Properties
 
     #region Methods

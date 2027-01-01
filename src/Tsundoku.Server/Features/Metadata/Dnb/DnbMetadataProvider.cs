@@ -91,6 +91,9 @@ public sealed class DnbMetadataProvider : IMetadataProvider
     public MetadataSource Source => MetadataSource.Dnb;
 
     /// <inheritdoc/>
+    public bool HasLargeCovers => false;
+
+    /// <inheritdoc/>
     public async Task<IsbnMetadataResponse?> FindAsync(string isbn, CancellationToken cancellationToken)
     {
         using (var response = await _client.GetAsync($"/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml", cancellationToken))

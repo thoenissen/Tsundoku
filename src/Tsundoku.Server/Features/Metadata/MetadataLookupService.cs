@@ -48,7 +48,7 @@ public sealed class MetadataLookupService
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>The metadata, and whether another lookup can return a better result because a provider has failed</returns>
     /// <remarks>
-    /// Only a result without a failure is cached. After a failure a better source may know the book, or the failed one its missing cover, as
+    /// Only a result without a failure is cached. After a failure a better source may know the book, or the failed one a larger cover, as
     /// soon as it is available again, and an unknown ISBN may belong to a volume the sources add later.
     /// </remarks>
     public async Task<MetadataLookupResult> FindAsync(string isbn, CancellationToken cancellationToken)

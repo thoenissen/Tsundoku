@@ -6,7 +6,7 @@ using Tsundoku.Shared.Features.Metadata;
 namespace Tsundoku.Server.Features.Metadata;
 
 /// <summary>
-/// Asks the metadata providers one after another until one returns a result, and then the remaining ones for the cover if the result has none
+/// Asks the metadata providers one after another until one returns a result, and then the remaining ones for the cover until one with large covers has it
 /// </summary>
 /// <remarks>
 /// A failed provider is skipped like one without a result. Nothing is retried: the next provider is the answer to a failure, and the user is waiting.
@@ -50,10 +50,11 @@ public sealed class MetadataProviderChain
     /// <param name="isbn">Valid ISBN-13 without separators</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>
-    /// The first result, completed with the cover of a later provider if it has none itself, and whether a failure can be the reason for a poorer result
+    /// The first result, with the cover of a later provider if it has none itself or the later one is larger, and whether a failure can be the reason for a poorer result
     /// </returns>
     /// <remarks>
-    /// Once a cover was found, the failures during its search no longer count: another lookup could not improve the first result.
+    /// Once a large cover was found, the failures during its search no longer count: another lookup could not improve the first result. A small
+    /// cover is returned with every failure, because the failed provider may have a large one.
     /// </remarks>
     public async Task<MetadataLookupResult> FindAsync(string isbn, CancellationToken cancellationToken)
     {
@@ -72,15 +73,16 @@ public sealed class MetadataProviderChain
                     metadata = result;
                     hasFailuresBeforeResult = hasFailures;
                 }
-                else
+                else if (result?.CoverImageUrl != null
+                         && (metadata.CoverImageUrl == null || provider.HasLargeCovers))
                 {
                     metadata = metadata with
                                         {
-                                            CoverImageUrl = result?.CoverImageUrl
+                                            CoverImageUrl = result.CoverImageUrl
                                         };
                 }
 
-                if (metadata?.CoverImageUrl != null)
+                if (provider.HasLargeCovers && result?.CoverImageUrl != null)
                 {
                     return new MetadataLookupResult
                            {
