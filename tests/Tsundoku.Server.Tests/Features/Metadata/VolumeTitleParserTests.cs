@@ -61,6 +61,8 @@ public sealed class VolumeTitleParserTests
     [InlineData("Blue Box, Vol. 1 Box Set")]
     [InlineData("Blood Lad, Vol. 1-3")]
     [InlineData("Blood Lad 1 - 3")]
+    [InlineData("Abby Band 1 und Band 2")]
+    [InlineData("One Piece Box: Band 1 + Band 2")]
     [InlineData("Manga Kalender 2020")]
     [InlineData("Band 3")]
     [InlineData("Abenteuer auf der Insel Gottes")]

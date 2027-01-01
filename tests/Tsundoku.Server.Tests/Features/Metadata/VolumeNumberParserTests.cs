@@ -36,6 +36,8 @@ public sealed class VolumeNumberParserTests
     [InlineData("1+2")]
     [InlineData("1 & 2")]
     [InlineData("1 und 2")]
+    [InlineData("Bd. 1-Bd. 3")]
+    [InlineData("Vol. 1, Vol. 2")]
     [InlineData("Sonderband")]
     public void NoNumberIsInvented(string designation)
     {
