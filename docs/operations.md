@@ -44,7 +44,7 @@ Everything else is configured in the app and stored in the database:
 - The sign-in (Keycloak authority, client ID, client secret) and the public base URL are entered in the first-run setup wizard. The public base URL (for example `https://app.example.com`) must use HTTPS and must not contain a path; Tsundoku builds the OpenID Connect redirect URIs from it.
 - The Data Protection keys, which encrypt the cookies and the secrets stored in the database, are generated automatically and stored in the database.
 - The container listens on port `8080`. The migrations of the database run automatically on startup.
-- The AniList API client, the Google Books API key and the time zone are entered on the system settings page (**Settings → System settings**). [anilist.md](anilist.md) describes how to register the AniList API client.
+- The AniList API client, the Google Books API key and the time zone are entered on the system settings page (**Settings → System settings**). [anilist.md](anilist.md) describes how to register the AniList API client. Google Books only answers metadata lookups with an API key; without one, the lookups use the Deutsche Nationalbibliothek and Open Library.
 
 Any setting can still be overridden with standard ASP.NET Core environment variables (for example `Oidc__ClientSecret`), but none of them is required. The system settings page shows an overridden setting as locked.
 
