@@ -19,6 +19,7 @@ Verdict: running
 | With the number in the subtitle, the text in front of it stays part of the series: `<title>: <text>`, separators trimmed; only the title when there is no such text. Both subtitle recordings assert the series | A spin-off must not become a volume of the main series | `02-plan-reviewer.md` note 2, overrides `01-planner.md` |
 | A DNB ISBN that covers several volumes returns no release date; the publisher is returned only when all its records agree | No single volume's data is right for a set | `02-plan-reviewer.md` note 3 |
 | An entry of Google Books or Open Library without a title is no result | `Title` is required; same rule as for the DNB | `02-plan-reviewer.md` note 4 |
+| `Box` directly before a marked single number belongs to the series name | `Blue Box` is a real series; the title alone cannot tell it from a box, and #37 lets the user confirm the proposal | `04-reviewer.md` finding 1, `05-implementer.md`, overrides `01-planner.md` |
 
 ## Follow-up candidates
 
@@ -28,4 +29,4 @@ Verdict: running
 
 ## Next step
 
-Repair round 1: the implementer repairs findings 1, 2 and 3 of `04-reviewer.md` and writes `05-implementer.md`; then a fresh reviewer writes `06-reviewer.md`.
+Fresh reviewer writes `06-reviewer.md` on repair round 1.
