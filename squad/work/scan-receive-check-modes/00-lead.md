@@ -34,6 +34,7 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 | The implementer settles the notes #11 to #14 without another plan revision and records each one | The plan is approved and the notes are internal | `05-plan-reviewer.md` |
 | Accepted: the result card shows the outcome above the title | Keeps the outcome visible on a phone, as the plan requires | `06-implementer.md` |
 | Finding #2 is repaired in this run: undo is not offered when the server's answer shows that the receipt may not be the scan's own. The entry stays in the list, and the status can still be changed on the page of the volume. Named to the maintainer in the chat and under `Review notes` | It upholds the rule the maintainer approved in Q5 (undo reverts what this receipt did) and the second criterion of #35; an undo that is missing in a doubtful case does no damage, a wrong one does | `07-reviewer.md` #2 |
+| Accepted: no undo either when a repeated receipt is answered with `Duplicate`, including the changed expectation in `UnansweredReceiptIsRepeatedWithSameCommand` | The answer does not show whose receipt it was, so the decision on #2 applies. The changed expectation follows the decided behavior and weakens no check. Named under `Review notes` | `08-implementer.md` |
 
 ## Environment
 
@@ -44,8 +45,8 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 
 ## Follow-up candidates
 
-None yet.
+- Undo can still revert a later receipt by somebody else if the volume was set back and received again elsewhere after the scan, and this client has not pulled since. Found by reading the code, not reproduced (`08-implementer.md`). Undecided.
 
 ## Next step
 
-Repair round 1: a fresh implementer repairs #1 and #2 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md` on the delta against `6ee025b`.
+A fresh reviewer writes `09-reviewer.md` on the repair delta against `6ee025b`. Then the follow-up candidates go to the maintainer.
