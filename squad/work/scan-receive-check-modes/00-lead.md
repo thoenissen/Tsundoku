@@ -37,6 +37,8 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 | Accepted: no undo either when a repeated receipt is answered with `Duplicate`, including the changed expectation in `UnansweredReceiptIsRepeatedWithSameCommand` | The answer does not show whose receipt it was, so the decision on #2 applies. The changed expectation follows the decided behavior and weakens no check. Named under `Review notes` | `08-implementer.md` |
 | Finding #3 is repaired in this run: undo is not offered once the store shows that the volume's current receipt is no longer the one of the scan. Without a pull since, the client cannot know about the other receipt; that rest is covered by "last write wins" in section 9 of the concept and accepted | Defect in code that is new in this run; same rule as for #2 | `09-reviewer.md` #3 |
 | Finding #4: the rule of #2 holds without an exception. Undo is offered only when the answer of the server shows that the receipt is the scan's own, also for a scan after an unconfirmed undo. The expectations of `RescanAfterUnconfirmedUndoReceivesVolume` that contradict this are changed; that the volume ends up received stays asserted. The concept names no exception | One rule is simpler to state and to check, and a missing undo does no damage | `09-reviewer.md` #4 |
+| Accepted: both deviations of the second repair round ("Try again" of an unconfirmed undo disappears once the store shows another receipt; a later undo restores the status shown at the scan) | Both follow from the rule of #2 to #4. Named under `Review notes` | `10-implementer.md` |
+| Accepted as remaining: the cases listed in `10-implementer.md` as what remains, including the theoretical one that needs a lost undo, a scan while it runs, and three changes elsewhere within moments | Covered by "last write wins" in section 9 of the concept; the status can be corrected on the page of the volume; more code would not be in proportion | `10-implementer.md` |
 
 ## Environment
 
@@ -51,4 +53,4 @@ None. The candidate of `08-implementer.md` (undo of a later receipt by somebody 
 
 ## Next step
 
-Repair round 2: a fresh implementer repairs #3 and #4 of `09-reviewer.md` and writes `10-implementer.md`; then a fresh reviewer writes `11-reviewer.md` on the delta against `9f2f599`.
+A fresh reviewer writes `11-reviewer.md` on the delta against `9f2f599`.
