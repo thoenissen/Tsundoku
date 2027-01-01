@@ -18,7 +18,7 @@ Repair round 1 for #33, findings 1 to 3 of `04-reviewer.md`.
 ## Tests
 
 - `MarkedNumberIsRead`: `Blue Box, Vol. 1`, `Blue Box (Band 12)`. `NumberInSubtitleIsRead`: title `Blue Box` with subtitle `Vol. 1`, which goes beyond the finding but has the same cause. All three failed before the change (`Actual: null`) and pass now.
-- `NoVolumeIsInvented`: nine more titles that must stay without a number (`Box Set`, `Box-Set`, `Boxset`, `Sammelbox`, `Bundle`, `Box mit Band 24`, `Blue Box, Vol. 1-3`, `Blue Box, Vol. 1 Box Set` and similar). They passed before and after the change.
+- `NoVolumeIsInvented`: eight more titles that must stay without a number (`Box Set`, `Box-Set`, `Boxset`, `Sammelbox`, `Bundle`, `Box mit Band 24`, `Blue Box, Vol. 1-3`, `Blue Box, Vol. 1 Box Set`). They passed before and after the change.
 - `OlderPublicationFieldIsUsed`, `OtherPublicationStatementIsIgnored`, `AnnouncedMonthOfOtherYearIsIgnored`: pass without a production change, because the behavior already existed. In a copy outside the repository each was seen failing with its mutation, and it was the only failing test of `DnbMetadataProviderTests`: `GetFields("999")` instead of `260`, no check of the second indicator, no comparison of the years.
 
 ## Checks run
@@ -27,7 +27,7 @@ Repair round 1 for #33, findings 1 to 3 of `04-reviewer.md`.
 - `dotnet build -c Release`: 0 warnings, 0 errors.
 - `dotnet test -c Release --no-build --filter "Category!=Integration"`: server 464 passed, client 1169 passed, 0 failed.
 - Docker is not available, so the integration tests did not run. They were not run in another way in this round.
-- The changed parser was not run against the live Open Library; the title from finding 1 is covered by the unit test.
+- The live Open Library still returns the title `Blue Box, Vol. 1` for 9781974734627. The changed provider itself was not run against it; the unit test covers this title.
 
 ## Repairs
 
