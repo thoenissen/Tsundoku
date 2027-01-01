@@ -20,6 +20,7 @@ Verdict: running
 | A DNB ISBN that covers several volumes returns no release date; the publisher is returned only when all its records agree | No single volume's data is right for a set | `02-plan-reviewer.md` note 3 |
 | An entry of Google Books or Open Library without a title is no result | `Title` is required; same rule as for the DNB | `02-plan-reviewer.md` note 4 |
 | `Box` directly before a marked single number belongs to the series name | `Blue Box` is a real series; the title alone cannot tell it from a box, and #37 lets the user confirm the proposal | `04-reviewer.md` finding 1, `05-implementer.md`, overrides `01-planner.md` |
+| A title that repeats the same marked number gives no number | No manga title of this form was found and the result is a missing proposal, not a wrong one; not worth another round | `08-reviewer.md` note 6 |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ Verdict: running
 
 ## Next step
 
-Fresh reviewer writes `08-reviewer.md` on repair round 2 (`07-implementer.md`). The maintainer was asked about the three follow-up candidates; no answer yet.
+The review passed (`08-reviewer.md`). The run waits for the maintainer's answer on the three follow-up candidates (asked with the recommendation to create an issue for each, milestone M4). Then: create the approved issues, delete the work folder, open the pull request.
