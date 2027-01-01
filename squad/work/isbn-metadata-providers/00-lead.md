@@ -28,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-Reviewer writes `04-reviewer.md`.
+Repair round 1: the implementer repairs findings 1, 2 and 3 of `04-reviewer.md` and writes `05-implementer.md`; then a fresh reviewer writes `06-reviewer.md`.
