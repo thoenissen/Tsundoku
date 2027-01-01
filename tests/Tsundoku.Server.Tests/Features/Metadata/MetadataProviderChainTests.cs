@@ -23,25 +23,144 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
     /// </summary>
     private const string Isbn = "9781974700523";
 
+    /// <summary>
+    /// ISBN of a German volume the DNB and Open Library know
+    /// </summary>
+    private const string GermanIsbn = "9783551756367";
+
+    /// <summary>
+    /// Address of the cover at Open Library
+    /// </summary>
+    private const string OpenLibraryCoverUrl = $"https://covers.openlibrary.org/b/isbn/{GermanIsbn}-L.jpg";
+
     #endregion // Constants
 
     #region Methods
 
     /// <summary>
-    /// The chain ends with the first result
+    /// The chain ends with the first result if it has a cover
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
     public async Task LaterProvidersAreNotAsked()
     {
-        Server.RespondRecording(MetadataSource.Dnb, "dnb-9783753945811.xml");
+        Server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer);
 
-        var result = await CreateService<MetadataProviderChain>().FindAsync("9783753945811", TestContext.Current.CancellationToken);
+        var result = await FindAsync();
 
-        Assert.Equal(MetadataSource.Dnb, result.Metadata?.Source);
+        Assert.Equal(MetadataSource.GoogleBooks, result.Metadata?.Source);
+        Assert.NotNull(result.Metadata?.CoverImageUrl);
         Assert.False(result.HasFailures);
-        Assert.Empty(Server.GetRequests(MetadataSource.GoogleBooks));
         Assert.Empty(Server.GetRequests(MetadataSource.OpenLibrary));
+    }
+
+    /// <summary>
+    /// A result without a cover gets the one of the next source that has one, and keeps all its other values
+    /// </summary>
+    /// <param name="source">First source with a cover</param>
+    /// <param name="expectedUrl">Expected address of the cover</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(MetadataSource.OpenLibrary, OpenLibraryCoverUrl)]
+    [InlineData(MetadataSource.GoogleBooks, "https://books.google.com/books/content?id=abc&zoom=1")]
+    public async Task MissingCoverIsTakenFromLaterProvider(MetadataSource source, string expectedUrl)
+    {
+        Server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{GermanIsbn}.json");
+
+        if (source == MetadataSource.GoogleBooks)
+        {
+            Server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer.Replace(Isbn, GermanIsbn, StringComparison.Ordinal));
+        }
+
+        var dnbResult = await FindGermanVolumeAtDnbAsync();
+        var result = await FindGermanVolumeAsync();
+
+        Assert.Equal(dnbResult with
+                               {
+                                   CoverImageUrl = expectedUrl
+                               },
+                     result.Metadata);
+        Assert.False(result.HasFailures);
+        Assert.Equal(source == MetadataSource.OpenLibrary ? 1 : 0, Server.GetRequests(MetadataSource.OpenLibrary).Count);
+    }
+
+    /// <summary>
+    /// If no source has a cover, the first result is returned without one
+    /// </summary>
+    /// <param name="statusCode">Status code of Open Library</param>
+    /// <param name="body">Body of Open Library</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(404, "")]
+    [InlineData(200, """{ "title": "ONE PIECE 26" }""")]
+    public async Task MissingCoverKeepsResult(int statusCode, string body)
+    {
+        Server.Respond(MetadataSource.OpenLibrary, statusCode, body);
+
+        var dnbResult = await FindGermanVolumeAtDnbAsync();
+        var result = await FindGermanVolumeAsync();
+
+        Assert.Equal(dnbResult, result.Metadata);
+        Assert.False(result.HasFailures);
+        Assert.Single(Server.GetRequests(MetadataSource.GoogleBooks));
+        Assert.Single(Server.GetRequests(MetadataSource.OpenLibrary));
+    }
+
+    /// <summary>
+    /// A source that fails while the cover is searched does not affect the result; the failure is only reported if it can be the reason for the missing cover
+    /// </summary>
+    /// <param name="failingSource">Source that fails</param>
+    /// <param name="expectedUrl">Expected address of the cover</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(MetadataSource.OpenLibrary, null)]
+    [InlineData(MetadataSource.GoogleBooks, OpenLibraryCoverUrl)]
+    public async Task FailureWhileLookingForCoverKeepsResult(MetadataSource failingSource, string? expectedUrl)
+    {
+        Server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{GermanIsbn}.json");
+        Server.Respond(failingSource, 503, string.Empty);
+
+        var dnbResult = await FindGermanVolumeAtDnbAsync();
+        var result = await FindGermanVolumeAsync();
+
+        Assert.Equal(dnbResult with
+                               {
+                                   CoverImageUrl = expectedUrl
+                               },
+                     result.Metadata);
+        Assert.Equal(expectedUrl == null, result.HasFailures);
+        Assert.Equal(failingSource, Assert.Single(GetWarnings()).Properties["Source"]);
+    }
+
+    /// <summary>
+    /// A failure before the first result is still reported if a later source has the cover, because the failed source may know the book better
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailureBeforeResultIsReportedDespiteLaterCover()
+    {
+        const string answerWithoutCover = """
+                                          {
+                                            "items": [
+                                              {
+                                                "volumeInfo": {
+                                                  "title": "Demon Slayer, Vol. 1",
+                                                  "industryIdentifiers": [{ "type": "ISBN_13", "identifier": "9781974700523" }]
+                                                }
+                                              }
+                                            ]
+                                          }
+                                          """;
+
+        Server.Respond(MetadataSource.Dnb, 503, string.Empty);
+        Server.Respond(MetadataSource.GoogleBooks, 200, answerWithoutCover);
+        Server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{Isbn}.json");
+
+        var result = await FindAsync();
+
+        Assert.Equal(MetadataSource.GoogleBooks, result.Metadata?.Source);
+        Assert.NotNull(result.Metadata?.CoverImageUrl);
+        Assert.True(result.HasFailures);
     }
 
     /// <summary>
@@ -198,6 +317,33 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
     private IEnumerable<CapturedLogEntry> GetWarnings()
     {
         return Logs.Entries.Where(entry => entry.Category == typeof(MetadataProviderChain).FullName && entry.Level == LogLevel.Warning);
+    }
+
+    /// <summary>
+    /// Looks up <see cref="GermanIsbn"/>, which the DNB knows
+    /// </summary>
+    /// <returns>The result</returns>
+    private Task<MetadataLookupResult> FindGermanVolumeAsync()
+    {
+        Server.RespondRecording(MetadataSource.Dnb, $"dnb-{GermanIsbn}.xml");
+
+        return CreateService<MetadataProviderChain>().FindAsync(GermanIsbn, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Looks up <see cref="GermanIsbn"/> at the DNB alone
+    /// </summary>
+    /// <returns>The metadata of the DNB</returns>
+    private async Task<IsbnMetadataResponse> FindGermanVolumeAtDnbAsync()
+    {
+        Server.RespondRecording(MetadataSource.Dnb, $"dnb-{GermanIsbn}.xml");
+
+        var metadata = await CreateService<DnbMetadataProvider>().FindAsync(GermanIsbn, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(metadata);
+        Assert.Null(metadata.CoverImageUrl);
+
+        return metadata;
     }
 
     /// <summary>

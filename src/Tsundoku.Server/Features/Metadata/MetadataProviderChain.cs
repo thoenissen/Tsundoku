@@ -1,10 +1,12 @@
 using System.Text.Json;
 using System.Xml;
 
+using Tsundoku.Shared.Features.Metadata;
+
 namespace Tsundoku.Server.Features.Metadata;
 
 /// <summary>
-/// Asks the metadata providers one after another until one returns a result
+/// Asks the metadata providers one after another until one returns a result, and then the remaining ones for the cover if the result has none
 /// </summary>
 /// <remarks>
 /// A failed provider is skipped like one without a result. Nothing is retried: the next provider is the answer to a failure, and the user is waiting.
@@ -47,21 +49,43 @@ public sealed class MetadataProviderChain
     /// </summary>
     /// <param name="isbn">Valid ISBN-13 without separators</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>The first result, and whether a provider asked before has failed</returns>
+    /// <returns>
+    /// The first result, completed with the cover of a later provider if it has none itself, and whether a failure can be the reason for a poorer result
+    /// </returns>
+    /// <remarks>
+    /// Once a cover was found, the failures during its search no longer count: another lookup could not improve the first result.
+    /// </remarks>
     public async Task<MetadataLookupResult> FindAsync(string isbn, CancellationToken cancellationToken)
     {
+        IsbnMetadataResponse? metadata = null;
         var hasFailures = false;
+        var hasFailuresBeforeResult = false;
 
         foreach (var provider in _providers)
         {
             try
             {
-                if (await provider.FindAsync(isbn, cancellationToken) is { } metadata)
+                var result = await provider.FindAsync(isbn, cancellationToken);
+
+                if (metadata == null)
+                {
+                    metadata = result;
+                    hasFailuresBeforeResult = hasFailures;
+                }
+                else
+                {
+                    metadata = metadata with
+                                        {
+                                            CoverImageUrl = result?.CoverImageUrl
+                                        };
+                }
+
+                if (metadata?.CoverImageUrl != null)
                 {
                     return new MetadataLookupResult
                            {
                                Metadata = metadata,
-                               HasFailures = hasFailures
+                               HasFailures = hasFailuresBeforeResult
                            };
                 }
             }
@@ -75,6 +99,7 @@ public sealed class MetadataProviderChain
 
         return new MetadataLookupResult
                {
+                   Metadata = metadata,
                    HasFailures = hasFailures
                };
     }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -171,6 +172,33 @@ public sealed class MetadataCoverApiTests : IClassFixture<PostgreSqlFixture>, IA
 
         Assert.Equal(CoverUrl, Assert.Single(await GetStoredCoversAsync()).Source);
         Assert.Equal([CoverUrl, ArchiveUrl], _coverServer.Requests);
+    }
+
+    /// <summary>
+    /// A German manga is resolved by the DNB, and its cover comes from Open Library
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task GermanMangaHasCover()
+    {
+        const string germanIsbn = "9783551756367";
+        const string germanCoverUrl = $"https://covers.openlibrary.org/b/isbn/{germanIsbn}-L.jpg";
+
+        var data = CoverTestImages.CreateJpeg();
+
+        _server.RespondRecording(MetadataSource.Dnb, $"dnb-{germanIsbn}.xml");
+        _server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{germanIsbn}.json");
+        _coverServer.Respond(germanCoverUrl, "image/jpeg", data);
+
+        using (var client = await CreateSignedInClientAsync())
+        {
+            var result = await client.GetFromJsonAsync<JsonElement>($"/api/metadata/isbn/{germanIsbn}", TestContext.Current.CancellationToken);
+
+            Assert.Equal("Dnb", result.GetProperty("source").GetString());
+            Assert.Equal("One piece", result.GetProperty("seriesTitle").GetString());
+            Assert.Equal(germanCoverUrl, result.GetProperty("coverImageUrl").GetString());
+            Assert.Equal(data, await client.GetByteArrayAsync($"/api/metadata/covers/{germanIsbn}", TestContext.Current.CancellationToken));
+        }
     }
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace Tsundoku.Shared.Features.Metadata;
 /// <remarks>
 /// Series and volume number are derived from texts of the source and can be wrong, so they are a proposal the user has to confirm.
 /// </remarks>
-public sealed class IsbnMetadataResponse
+public sealed record IsbnMetadataResponse
 {
     #region Properties
 
@@ -18,6 +18,9 @@ public sealed class IsbnMetadataResponse
     /// <summary>
     /// Source of the metadata
     /// </summary>
+    /// <remarks>
+    /// Only the cover can come from another source.
+    /// </remarks>
     public required MetadataSource Source { get; init; }
 
     /// <summary>
@@ -46,10 +49,11 @@ public sealed class IsbnMetadataResponse
     public MetadataReleaseDate? ReleaseDate { get; init; }
 
     /// <summary>
-    /// HTTPS address of the cover at the source, or <see langword="null"/> if the source has none
+    /// HTTPS address of the cover at its source, or <see langword="null"/> if no source has one
     /// </summary>
     /// <remarks>
-    /// The browser cannot load the address, because the Content Security Policy only allows images of the application.
+    /// The cover can come from another source than <see cref="Source"/>. The browser cannot load the address, because the Content Security
+    /// Policy only allows images of the application. If the value is set, <c>/api/metadata/covers/{isbn}</c> serves the cover instead.
     /// </remarks>
     public string? CoverImageUrl { get; init; }
 
