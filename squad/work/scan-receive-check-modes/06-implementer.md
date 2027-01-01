@@ -100,7 +100,7 @@ _None._
 
 Files, all in `/tmp/claude-0/s/046496255150/scratchpad/layout-check`:
 
-- `run.sh`: publishes the client and runs the check; repeat it with `bash /tmp/claude-0/s/046496255150/scratchpad/layout-check/run.sh` (about 3 minutes or less; prints `NO PROBLEMS` or a list)
+- `run.sh`: publishes the client and runs the check; repeat it with `bash /tmp/claude-0/s/046496255150/scratchpad/layout-check/run.sh` (about 2 minutes; prints `NO PROBLEMS` or a list)
 - `server.js`: serves the published client with the Content Security Policy and Permissions Policy of `SecurityHeadersMiddleware` and a stubbed API (answers, rejects or drops commands)
 - `camera.js`: replaces `getUserMedia` by a canvas that shows an EAN-13 code, so the real decoder reads it; records tones and vibrations
 - `check.js`: the states and assertions
@@ -116,6 +116,6 @@ Found and fixed:
 2. With a long title, the outcome was not visible on the phone; it is now above the title.
 3. On the desktop, a long title reached below the window in German; the result is now as wide as the list (40rem).
 
-Last run: `NO PROBLEMS`. The German screenshots of all three widths were also looked at; the English ones only for the phone, before the fixes.
+Last run, after all fixes: `NO PROBLEMS`. The screenshots of the phone and the desktop were also looked at in both languages, those of 320 x 640 in German.
 
 Limits: at 320 x 640 a long result needs scrolling while the camera runs. The camera, the vibration and the speaker are simulated or not audible here; sound and vibration on real devices, above all iOS, are not verified.
