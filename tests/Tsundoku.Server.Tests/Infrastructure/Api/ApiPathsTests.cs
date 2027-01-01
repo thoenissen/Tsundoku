@@ -26,6 +26,10 @@ public sealed class ApiPathsTests
     [InlineData("GET", "/api/anilist/covers/large/a.jpg", true)]
     [InlineData("PUT", "/api/anilist/covers/large/a.jpg", false)]
     [InlineData("GET", "/api/anilist/search", false)]
+    [InlineData("GET", "/api/metadata/covers/9783551756367", true)]
+    [InlineData("PUT", "/api/metadata/covers/9783551756367/0193e4a0-0000-7000-8000-000000000001", false)]
+    [InlineData("GET", "/api/metadata/covers", false)]
+    [InlineData("GET", "/api/metadata/isbn/9783551756367", false)]
     [InlineData("GET", "/api/account/me", false)]
     public void CoverImageRequestIsRecognized(string method, string path, bool expected)
     {

@@ -18,6 +18,21 @@ public sealed class CoverImageDownloaderTests : IDisposable
     /// </summary>
     private const string CoverUrl = "https://example.com/cover.jpg";
 
+    /// <summary>
+    /// URL of a cover at Open Library
+    /// </summary>
+    private const string OpenLibraryUrl = "https://covers.openlibrary.org/b/isbn/9783551756367-L.jpg";
+
+    /// <summary>
+    /// URL Open Library redirects to
+    /// </summary>
+    private const string ArchiveUrl = "https://archive.org/download/l_covers_0013/l_covers_0013_12.zip/0013122862-L.jpg";
+
+    /// <summary>
+    /// URL the archive redirects to; the host differs between the images
+    /// </summary>
+    private const string ArchiveHostUrl = "https://ia601909.us.archive.org/view_archive.php?archive=/31/items/l_covers_0013/l_covers_0013_12.zip&file=0013122862-L.jpg";
+
     #endregion // Constants
 
     #region Fields
@@ -82,7 +97,7 @@ public sealed class CoverImageDownloaderTests : IDisposable
     }
 
     /// <summary>
-    /// A response without success, including a redirect, is a failed download
+    /// A response without success, including a redirect to an unknown host, is a failed download
     /// </summary>
     /// <param name="statusCode">Status code of the response</param>
     /// <param name="location">Target of the redirect</param>
@@ -100,7 +115,102 @@ public sealed class CoverImageDownloaderTests : IDisposable
     }
 
     /// <summary>
-    /// The registered client does not follow redirects
+    /// The redirects of Open Library to the archive that keeps its covers are followed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RedirectToArchiveIsFollowed()
+    {
+        var data = CoverTestImages.CreateJpeg();
+
+        RespondWithRedirects(data);
+
+        var content = await DownloadAsync(OpenLibraryUrl);
+
+        Assert.Equal(data, content.Data);
+        Assert.Equal([OpenLibraryUrl, ArchiveUrl, ArchiveHostUrl], _server.Requests);
+    }
+
+    /// <summary>
+    /// A relative redirect is resolved against the address that answered with it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RelativeRedirectIsFollowed()
+    {
+        var data = CoverTestImages.CreateJpeg();
+
+        _server.RespondStatus(OpenLibraryUrl, HttpStatusCode.Redirect, "https://archive.org/download/a.jpg");
+        _server.RespondStatus("https://archive.org/download/a.jpg", HttpStatusCode.Redirect, "/view/b.jpg");
+        _server.Respond("https://archive.org/view/b.jpg", "image/jpeg", data);
+
+        var content = await DownloadAsync(OpenLibraryUrl);
+
+        Assert.Equal(data, content.Data);
+    }
+
+    /// <summary>
+    /// A redirect to any other address is a failed download, and the address is not requested
+    /// </summary>
+    /// <param name="location">Target of the redirect</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("https://example.com/other.jpg")]
+    [InlineData("http://archive.org/a.jpg")]
+    [InlineData("https://archive.org:8443/a.jpg")]
+    [InlineData("https://notarchive.org/a.jpg")]
+    [InlineData("https://archive.org.example.com/a.jpg")]
+    [InlineData("https://127.0.0.1/a.jpg")]
+    public async Task RedirectToOtherAddressIsNotFollowed(string location)
+    {
+        _server.RespondStatus(CoverUrl, HttpStatusCode.Redirect, location);
+        _server.Respond(location, "image/jpeg", CoverTestImages.CreateJpeg());
+
+        await AssertFailureAsync(CoverImageError.DownloadFailed);
+
+        Assert.Equal([CoverUrl], _server.Requests);
+    }
+
+    /// <summary>
+    /// Endless redirects end as a failed download
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RedirectLoopEnds()
+    {
+        _server.RespondStatus(CoverUrl, HttpStatusCode.Redirect, ArchiveUrl);
+        _server.RespondStatus(ArchiveUrl, HttpStatusCode.Redirect, ArchiveUrl);
+
+        await AssertFailureAsync(CoverImageError.DownloadFailed);
+
+        Assert.Equal([CoverUrl, ArchiveUrl, ArchiveUrl, ArchiveUrl], _server.Requests);
+    }
+
+    /// <summary>
+    /// The timeout limits a download with all its redirects, not each of its requests
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task TimeoutIncludesRedirects()
+    {
+        RespondWithRedirects(CoverTestImages.CreateJpeg());
+
+        _server.DelayResponses(TimeSpan.FromMilliseconds(600));
+
+        await using (var services = CreateServices(TimeSpan.FromSeconds(1)))
+        {
+            var downloader = services.GetRequiredService<CoverImageDownloader>();
+            var exception = await Assert.ThrowsAsync<CoverImageException>(() => downloader.DownloadAsync(new Uri(OpenLibraryUrl), TestContext.Current.CancellationToken));
+
+            Assert.Equal(CoverImageError.DownloadFailed, exception.Error);
+            Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
+        }
+
+        Assert.Equal([OpenLibraryUrl, ArchiveUrl], _server.Requests);
+    }
+
+    /// <summary>
+    /// The registered client does not follow redirects on its own, because it would follow them to any host
     /// </summary>
     /// <remarks>
     /// The stubbed server replaces the handler that would follow a redirect, so this test inspects the registered one.
@@ -213,6 +323,17 @@ public sealed class CoverImageDownloaderTests : IDisposable
         }
 
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// Lets Open Library answer with the redirects that lead to an image in the archive
+    /// </summary>
+    /// <param name="data">Image</param>
+    private void RespondWithRedirects(byte[] data)
+    {
+        _server.RespondStatus(OpenLibraryUrl, HttpStatusCode.Redirect, ArchiveUrl);
+        _server.RespondStatus(ArchiveUrl, HttpStatusCode.Redirect, ArchiveHostUrl);
+        _server.Respond(ArchiveHostUrl, "image/jpeg", data);
     }
 
     /// <summary>

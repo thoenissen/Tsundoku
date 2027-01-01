@@ -7,13 +7,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Tsundoku.Data;
+using Tsundoku.Server.Features.Covers;
 using Tsundoku.Server.Features.Metadata;
+using Tsundoku.Server.Tests.Features.Covers;
 using Tsundoku.Shared.Features.Metadata;
 
 namespace Tsundoku.Server.Tests.Features.Metadata;
 
 /// <summary>
-/// Tests the metadata endpoint as far as it does not access the database
+/// Tests the metadata endpoints as far as they do not access the database
 /// </summary>
 public sealed class MetadataEndpointsTests : IAsyncLifetime
 {
@@ -25,7 +27,12 @@ public sealed class MetadataEndpointsTests : IAsyncLifetime
     private readonly FakeMetadataServer _server = new();
 
     /// <summary>
-    /// Application with the metadata endpoint
+    /// Stubbed servers of the covers
+    /// </summary>
+    private readonly FakeCoverServer _coverServer = new();
+
+    /// <summary>
+    /// Application with the metadata endpoints
     /// </summary>
     private readonly WebApplication _application;
 
@@ -43,7 +50,9 @@ public sealed class MetadataEndpointsTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         builder.Services.AddDbContext<TsundokuDbContext>(options => options.UseTsundokuDatabase("Host=localhost;Database=unused"));
         builder.Services.AddTsundokuMetadata();
+        builder.Services.AddTsundokuCovers();
         _server.ConfigureClients(builder.Services);
+        _coverServer.ConfigureClient(builder.Services);
 
         _application = builder.Build();
         _application.MapGroup("/api")
@@ -55,7 +64,7 @@ public sealed class MetadataEndpointsTests : IAsyncLifetime
     #region Methods
 
     /// <summary>
-    /// An invalid ISBN is rejected without asking a source
+    /// An invalid ISBN, such as an address, is rejected by every endpoint without asking a source or loading an image
     /// </summary>
     /// <param name="isbn">Invalid ISBN</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -64,17 +73,53 @@ public sealed class MetadataEndpointsTests : IAsyncLifetime
     [InlineData("978-3-551-75636-7")]
     [InlineData("3551756368")]
     [InlineData("4012345678901")]
+    [InlineData("https:%2F%2Fexample.com%2Fa.jpg")]
     public async Task InvalidIsbnIsRejected(string isbn)
     {
         using (var client = _application.GetTestClient())
         {
-            using (var response = await client.GetAsync($"/api/metadata/isbn/{isbn}", TestContext.Current.CancellationToken))
+            foreach (var path in new[] { $"/api/metadata/isbn/{isbn}", $"/api/metadata/covers/{isbn}" })
+            {
+                using (var response = await client.GetAsync(path, TestContext.Current.CancellationToken))
+                {
+                    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+                }
+            }
+
+            using (var response = await client.PutAsync($"/api/metadata/covers/{isbn}/{Guid.CreateVersion7()}", null, TestContext.Current.CancellationToken))
             {
                 Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             }
         }
 
+        AssertNothingIsRequested();
+    }
+
+    /// <summary>
+    /// A cover is only stored under a UUID v7, and another identifier is rejected without asking a source
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task StoringWithOtherIdentifierIsRejected()
+    {
+        using (var client = _application.GetTestClient())
+        {
+            using (var response = await client.PutAsync($"/api/metadata/covers/9783551756367/{Guid.NewGuid()}", null, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            }
+        }
+
+        AssertNothingIsRequested();
+    }
+
+    /// <summary>
+    /// Asserts that neither a source nor the server of a cover was asked
+    /// </summary>
+    private void AssertNothingIsRequested()
+    {
         Assert.All(Enum.GetValues<MetadataSource>(), source => Assert.Empty(_server.GetRequests(source)));
+        Assert.Empty(_coverServer.Requests);
     }
 
     #endregion // Methods
@@ -97,6 +142,7 @@ public sealed class MetadataEndpointsTests : IAsyncLifetime
         await _application.DisposeAsync();
 
         _server.Dispose();
+        _coverServer.Dispose();
     }
 
     #endregion // IAsyncDisposable

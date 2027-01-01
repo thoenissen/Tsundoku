@@ -15,7 +15,7 @@ public static class CoverExtensions
     public const int MaxImageSize = CoverLimits.MaxImageSize;
 
     /// <summary>
-    /// Timeout of a download including the body
+    /// Timeout of a download including its redirects and the body
     /// </summary>
     public const int DownloadTimeoutSeconds = 30;
 
@@ -29,7 +29,8 @@ public static class CoverExtensions
     /// <param name="services">Service collection</param>
     /// <returns>The service collection</returns>
     /// <remarks>
-    /// Redirects are not followed, so an image is only loaded from the host its URL names, and the size of the response is limited.
+    /// The handler does not follow redirects, because it would follow them to any host. <see cref="CoverImageDownloader"/> follows
+    /// those to known hosts itself. The size of the response is limited.
     /// </remarks>
     public static IServiceCollection AddTsundokuCovers(this IServiceCollection services)
     {

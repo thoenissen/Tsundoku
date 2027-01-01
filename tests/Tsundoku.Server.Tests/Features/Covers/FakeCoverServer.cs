@@ -49,6 +49,11 @@ public sealed class FakeCoverServer : HttpMessageHandler
     /// </summary>
     private bool _holdResponses;
 
+    /// <summary>
+    /// Time after which a request is answered
+    /// </summary>
+    private TimeSpan _responseDelay;
+
     #endregion // Fields
 
     #region Properties
@@ -114,7 +119,7 @@ public sealed class FakeCoverServer : HttpMessageHandler
     /// </summary>
     /// <param name="url">URL</param>
     /// <param name="statusCode">Status code</param>
-    /// <param name="location">Value of the header <c>Location</c>, or <see langword="null"/> to omit it</param>
+    /// <param name="location">Value of the header <c>Location</c>, which can be relative, or <see langword="null"/> to omit it</param>
     public void RespondStatus(string url, HttpStatusCode statusCode, string? location = null)
     {
         SetResponse(url,
@@ -124,7 +129,7 @@ public sealed class FakeCoverServer : HttpMessageHandler
 
                         if (location != null)
                         {
-                            response.Headers.Location = new Uri(location);
+                            response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
                         }
 
                         return response;
@@ -146,6 +151,15 @@ public sealed class FakeCoverServer : HttpMessageHandler
     public void HoldResponses()
     {
         _holdResponses = true;
+    }
+
+    /// <summary>
+    /// Delays the response to every further request
+    /// </summary>
+    /// <param name="delay">Time after which a request is answered</param>
+    public void DelayResponses(TimeSpan delay)
+    {
+        _responseDelay = delay;
     }
 
     /// <summary>
@@ -193,6 +207,8 @@ public sealed class FakeCoverServer : HttpMessageHandler
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
+
+        await Task.Delay(_responseDelay, cancellationToken);
 
         return response == null
                    ? new HttpResponseMessage(HttpStatusCode.NotFound)

@@ -11,9 +11,9 @@ namespace Tsundoku.Server.Infrastructure.Api;
 /// cross-origin requests, so a request carrying the header originates from the application itself.
 /// </para>
 /// <para>
-/// <c>GET</c> requests for cover images are exempt, because an <c>img</c> element cannot send the header. They change no stored
-/// data, the <c>SameSite=Strict</c> cookie keeps out other sites, and <c>Cross-Origin-Resource-Policy: same-origin</c> prevents
-/// other hosts of the same site from embedding the images.
+/// <c>GET</c> requests for cover images are exempt, because an <c>img</c> element cannot send the header. They change no data
+/// of the collection; the lookup behind a cover can at most write the cache of the metadata. The <c>SameSite=Strict</c> cookie keeps
+/// out other sites, and <c>Cross-Origin-Resource-Policy: same-origin</c> prevents other hosts of the same site from embedding the images.
 /// </para>
 /// <para>
 /// The return from AniList is exempt as well, because it is a navigation started by another site. It is protected by a random
