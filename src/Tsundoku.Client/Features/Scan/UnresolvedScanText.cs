@@ -36,6 +36,7 @@ public static class UnresolvedScanText
         return problem switch
                {
                    UnresolvedScanProblem.DismissFailed => localizer["Scan.DismissFailed"].Value,
+                   UnresolvedScanProblem.ResolveFailed => localizer["Scan.ResolveFailed"].Value,
                    UnresolvedScanProblem.AssignmentRejected => localizer["SeriesDetail.NotSaved"].Value,
                    UnresolvedScanProblem.DuplicateIsbn => localizer["VolumeDetail.DuplicateIsbn"].Value,
                    _ => null

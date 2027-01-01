@@ -7,7 +7,7 @@
                 <div class="media-summary__text">
                     <span class="media-summary__title">@L["Scan.Isbn", entry.Isbn]</span>
                     <span class="media-summary__detail">@UnresolvedScanText.GetScannedOn(entry.ScannedAt, TimeProvider.LocalTimeZone, L)</span>
-                    <UnresolvedScanStatus State="entry.State" Problem="entry.Problem" IsAlert="true" />
+                    <UnresolvedScanStatus State="entry.State == UnresolvedScanState.Stored ? null : entry.State" Problem="entry.Problem" IsAlert="true" />
                 </div>
                 @if (entry.CanRetry || entry.CanResolve)
                 {

@@ -70,6 +70,16 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     private const string UnconfirmedText = "It is not certain that everything was saved.";
 
     /// <summary>
+    /// Text of a rejected assignment
+    /// </summary>
+    private const string RejectedText = "The change could not be saved.";
+
+    /// <summary>
+    /// Selector of the reason of a rejected assignment
+    /// </summary>
+    private const string RejectionSelector = ".isbn-assignment > .form__error";
+
+    /// <summary>
     /// Text of a running assignment
     /// </summary>
     private const string AssigningText = "The ISBN is being assigned…";
@@ -351,7 +361,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         var entry = Assert.Single(cut.FindAll(ListSelector));
 
         Assert.Equal($"ISBN {Isbn}", entry.QuerySelector(".media-summary__title")?.TextContent);
-        Assert.Equal([$"Scanned on {ValueText.FormatDate(scannedOn)}", StoredText], entry.QuerySelectorAll(".media-summary__detail").Select(element => element.TextContent));
+        Assert.Equal([$"Scanned on {ValueText.FormatDate(scannedOn)}"], entry.QuerySelectorAll(".media-summary__detail").Select(element => element.TextContent));
         Assert.Equal([$"Assign: ISBN {Isbn}", $"{DismissText}: ISBN {Isbn}"], FindButtons(cut, ListSelector).Select(button => button.GetAttribute("aria-label")));
 
         _collection.StubCommands(_ => SyncCommandError.NotFound);
@@ -417,7 +427,9 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await SetConnectionAsync(cut, true);
         await WaitForAnswersAsync(cut);
 
-        Assert.Contains(StoredText, Assert.Single(cut.FindAll(ListSelector)).TextContent, StringComparison.Ordinal);
+        // That a scan is stored is not mentioned in the list, which only contains a hint if something is wrong.
+        Assert.Empty(Assert.Single(cut.FindAll(ListSelector)).QuerySelectorAll(".form__error"));
+        Assert.All(UnresolvedScanOverview.Create(Store, Queue), entry => Assert.Equal(UnresolvedScanState.Stored, entry.State));
 
         await ClickAsync(cut, ListSelector, "Assign");
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
@@ -694,14 +706,64 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal((null, VolumeStatus.Ordered), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
-        Assert.Contains("The change could not be saved.", GetResult(cut), StringComparison.Ordinal);
+        Assert.Equal(RejectedText, cut.Find(RejectionSelector).TextContent);
+        Assert.DoesNotContain(RejectedText, GetResult(cut), StringComparison.Ordinal);
         Assert.Single(cut.FindAll(EditionSelector));
         Assert.Single(Store.GetUnresolvedScans());
+
+        // The form was hidden in the meantime, so the focus brings the reason into view.
+        JSInterop.VerifyFocusAsyncInvoke();
 
         // The reason is also part of the list, for example after another book was scanned.
         await ClickAsync(cut, AssignmentSelector, "Later");
 
-        Assert.Contains("The change could not be saved.", Assert.Single(cut.FindAll(ListSelector)).TextContent, StringComparison.Ordinal);
+        Assert.Contains(RejectedText, Assert.Single(cut.FindAll(ListSelector)).TextContent, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The search is not part of the form, because Enter in it would confirm a selection that still matches the search
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SearchDoesNotSubmitForm()
+    {
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        var search = cut.Find("#isbn-assignment-search");
+
+        Assert.Null(search.Closest("form"));
+        Assert.False(search.HasAttribute("form"));
+        Assert.NotNull(cut.Find(EditionSelector).Closest("form"));
+    }
+
+    /// <summary>
+    /// A recorded series without an edition cannot be chosen, and the hint says that the edition is missing
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SeriesWithoutEditionIsExplained()
+    {
+        _collection.Store(_edition with
+                                   {
+                                       IsDeleted = true
+                                   },
+                          _volume with
+                                  {
+                                      IsDeleted = true
+                                  },
+                          _knownVolume with
+                                       {
+                                           IsDeleted = true
+                                       });
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        Assert.Single(Store.GetSeries());
+        Assert.Contains("No matching series with an edition is part of the collection.", cut.Find(AssignmentSelector).TextContent, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -755,6 +817,9 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         var cut = await RenderPageAsync();
 
         await ClickAsync(cut, ListSelector, "Assign");
+
+        Assert.Equal($"A volume has the ISBN {Isbn} by now.", GetResult(cut));
+
         await ClickAsync(cut, AssignmentSelector, "Remove from the list");
         await WaitForAnswersAsync(cut);
 
@@ -762,6 +827,29 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         Assert.Empty(GetResult(cut));
         Assert.Empty(cut.FindAll(ListSelector));
         Assert.Equal(0, LookupCount);
+    }
+
+    /// <summary>
+    /// If the scan cannot be removed from the list, its entry stays and says so
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedRemovalIsReported()
+    {
+        _collection.Store(SyncTestData.CreateUnresolvedScan(Isbn),
+                          _volume with
+                                  {
+                                      Isbn = Isbn,
+                                      Status = VolumeStatus.Received
+                                  });
+
+        var cut = await RenderPageAsync();
+
+        await ClickAsync(cut, ListSelector, "Assign");
+        await GoOfflineAsync(cut);
+        await ClickAsync(cut, AssignmentSelector, "Remove from the list");
+
+        cut.WaitForAssertion(() => Assert.Equal("The scan could not be removed from the list.", cut.Find($"{ListSelector} [role='alert']").TextContent));
     }
 
     /// <summary>
@@ -896,7 +984,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         Assert.Equal(isRejected ? VolumeStatus.Ordered : VolumeStatus.Received, Store.FindVolume(_volume.Id)?.Status);
         Assert.Equal(isRejected ? 2 : 3, _collection.SentCommands.Count);
-        Assert.Contains(isRejected ? "The change could not be saved." : ReceivedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains(isRejected ? RejectedText : ReceivedText, isRejected ? cut.Find(RejectionSelector).TextContent : GetResult(cut), StringComparison.Ordinal);
     }
 
     /// <summary>

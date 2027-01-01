@@ -1067,6 +1067,9 @@
   <data name="Scan.DismissFailed" xml:space="preserve">
     <value>Der Scan konnte nicht verworfen werden.</value>
   </data>
+  <data name="Scan.ResolveFailed" xml:space="preserve">
+    <value>Der Scan konnte nicht aus der Liste entfernt werden.</value>
+  </data>
   <data name="Scan.IsbnAssigned" xml:space="preserve">
     <value>Die ISBN wurde zugeordnet. Der Band war bereits erhalten.</value>
   </data>
@@ -1092,7 +1095,7 @@
     <value>Andere Serie suchen</value>
   </data>
   <data name="IsbnAssignment.NoMatches" xml:space="preserve">
-    <value>Keine passende Serie ist Teil der Sammlung.</value>
+    <value>Keine passende Serie mit einer Ausgabe ist Teil der Sammlung.</value>
   </data>
   <data name="IsbnAssignment.AddSeries" xml:space="preserve">
     <value>Serie hinzufügen</value>

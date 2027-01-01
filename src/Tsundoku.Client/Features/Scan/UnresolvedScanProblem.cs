@@ -16,6 +16,11 @@ public enum UnresolvedScanProblem
     DismissFailed,
 
     /// <summary>
+    /// The scan could not be resolved with the volume that already has the ISBN
+    /// </summary>
+    ResolveFailed,
+
+    /// <summary>
     /// The server rejected the assignment
     /// </summary>
     AssignmentRejected,

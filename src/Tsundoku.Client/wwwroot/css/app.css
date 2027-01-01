@@ -985,12 +985,16 @@ code {
     margin: 0;
 }
 
-/* The heading gets the focus when a scan is opened from a list, which must not hide it below the app bar */
-.isbn-assignment > h2 {
+/* The heading gets the focus when a scan is opened from a list, and the reason of a rejected assignment when it appears. The app bar and the
+   navigation must not hide them. */
+.isbn-assignment > h2,
+.isbn-assignment > .form__error {
     scroll-margin-top: calc(var(--app-bar-height) + var(--safe-top) + 1rem);
+    scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 1rem);
 }
 
-.isbn-assignment > h2:focus {
+.isbn-assignment > h2:focus,
+.isbn-assignment > .form__error:focus {
     outline: none;
 }
 

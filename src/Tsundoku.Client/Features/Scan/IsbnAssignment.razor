@@ -69,12 +69,14 @@
                 <button type="button" class="button" disabled="@(IsLocked || Connectivity.IsOnline == false)" @onclick="LookUpAsync">@L["IsbnAssignment.LookUpAgain"]</button>
             }
 
+            @* Outside of the form, because Enter would confirm a selection that still matches the search. *@
+            <div class="form__field" role="search">
+                <label for="isbn-assignment-search">@L["IsbnAssignment.Search"]</label>
+                <input id="isbn-assignment-search" type="search" autocomplete="off" value="@_search" @oninput="arguments => Search(arguments.Value as string)" />
+                <small class="form__hint"><a href="series/new">@L["IsbnAssignment.AddSeries"]</a></small>
+            </div>
+
             <form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-                <div class="form__field" role="search">
-                    <label for="isbn-assignment-search">@L["IsbnAssignment.Search"]</label>
-                    <input id="isbn-assignment-search" type="search" autocomplete="off" value="@_search" @oninput="arguments => Search(arguments.Value as string)" />
-                    <small class="form__hint"><a href="series/new">@L["IsbnAssignment.AddSeries"]</a></small>
-                </div>
                 <div class="form__field">
                     <label for="isbn-assignment-edition">@L["IsbnAssignment.Edition"]</label>
                     <select id="isbn-assignment-edition" value="@_editionId" @onchange="arguments => SelectEdition(arguments.Value as string)">
@@ -124,6 +126,10 @@
                     <button type="submit" class="button button--primary" disabled="@(CanSubmit == false)">@SubmitText</button>
                 </div>
             </form>
+        }
+        @if (IsRejected)
+        {
+            <p class="form__error" tabindex="-1" @ref="_rejection">@UnresolvedScanText.GetProblem(UnresolvedScanProblem.AssignmentRejected, L)</p>
         }
     }
 

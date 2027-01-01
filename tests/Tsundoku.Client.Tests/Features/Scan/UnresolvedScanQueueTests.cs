@@ -372,27 +372,38 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     }
 
     /// <summary>
-    /// If the server does not answer, the scans stay open
+    /// If the server does not answer or rejects the commands, the scans stay open and say so
     /// </summary>
+    /// <param name="isRejected">Whether the server rejects the command instead of not answering</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task UnansweredResolutionKeepsScans()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedResolutionKeepsScans(bool isRejected)
     {
         var volume = CreateVolume();
 
         await LoadAsync(volume, SyncTestData.CreateUnresolvedScan(Isbn));
 
-        FailServer();
+        if (isRejected)
+        {
+            _collection.StubCommands(_ => SyncCommandError.IsbnMismatch);
+        }
+        else
+        {
+            FailServer();
+        }
 
         await Queue.ResolveAsync(Isbn, volume.Id);
 
-        Assert.Equal([(Isbn, UnresolvedScanState.Stored)], States);
+        Assert.Equal((UnresolvedScanState.Stored, UnresolvedScanProblem.ResolveFailed), (FindEntry(Isbn)?.State, FindEntry(Isbn)?.Problem));
 
         RestoreServer();
 
         await Queue.ResolveAsync(Isbn, volume.Id);
 
         Assert.Empty(States);
+        Assert.Empty(Queue.Entries);
     }
 
     /// <summary>

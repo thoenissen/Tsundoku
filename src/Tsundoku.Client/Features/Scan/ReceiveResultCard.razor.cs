@@ -39,6 +39,22 @@ public partial class ReceiveResultCard
     private UnresolvedScanOverviewEntry? Entry => UnresolvedScanOverview.Find(Store, Queue, Result.Isbn);
 
     /// <summary>
+    /// State to show, or <see langword="null"/> if there is none or it tells nothing: that a scan was stored is only of interest as long as
+    /// no volume has the ISBN
+    /// </summary>
+    private UnresolvedScanState? State => Entry?.State is { } state
+                                          && (state != UnresolvedScanState.Stored || Store.FindVolumeByIsbn(Result.Isbn) == null)
+                                              ? state
+                                              : null;
+
+    /// <summary>
+    /// Problem to show, except for a rejected assignment, whose reason <see cref="IsbnAssignment"/> shows at its form
+    /// </summary>
+    private UnresolvedScanProblem Problem => Queue.Find(Result.Isbn)?.Problem is { } problem and not UnresolvedScanProblem.AssignmentRejected
+                                                 ? problem
+                                                 : UnresolvedScanProblem.None;
+
+    /// <summary>
     /// Text about an ISBN no volume had at the scan
     /// </summary>
     /// <remarks>

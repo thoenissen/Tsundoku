@@ -4,7 +4,7 @@
 {
     <div class="card scan-unknown">
         <p class="scan-outcome">@UnknownText</p>
-        <UnresolvedScanStatus State="Entry?.State" Problem="Queue.Find(Result.Isbn)?.Problem ?? UnresolvedScanProblem.None" />
+        <UnresolvedScanStatus State="State" Problem="Problem" />
     </div>
 }
 else

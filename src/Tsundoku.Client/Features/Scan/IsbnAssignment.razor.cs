@@ -16,7 +16,8 @@ namespace Tsundoku.Client.Features.Scan;
 /// Looks up a scanned ISBN no volume has and lets the user confirm or choose the volume that gets it
 /// </summary>
 /// <remarks>
-/// An instance belongs to one ISBN, so the page has to use the ISBN as key. The state of the scan is shown by <see cref="ReceiveResultCard"/>.
+/// An instance belongs to one ISBN, so the page has to use the ISBN as key. The state of the scan is shown by <see cref="ReceiveResultCard"/>,
+/// except for the reason of a rejected assignment, which has to be visible after a tap on the button of the form.
 /// </remarks>
 public partial class IsbnAssignment : IDisposable
 {
@@ -40,6 +41,16 @@ public partial class IsbnAssignment : IDisposable
     /// Heading, which gets the focus when the user opens a scan of the list
     /// </summary>
     private ElementReference _heading;
+
+    /// <summary>
+    /// Reason of a rejected assignment, which gets the focus when it appears
+    /// </summary>
+    private ElementReference _rejection;
+
+    /// <summary>
+    /// Whether the last rendering has shown the reason of a rejected assignment
+    /// </summary>
+    private bool _wasRejected;
 
     /// <summary>
     /// State that decided where the controls were rendered last, or <see langword="null"/> before the first rendering
@@ -201,6 +212,11 @@ public partial class IsbnAssignment : IDisposable
                        : IsbnAssignmentView.Assigned;
         }
     }
+
+    /// <summary>
+    /// Whether the last assignment was rejected, so that the form is shown again with the reason
+    /// </summary>
+    private bool IsRejected => View == IsbnAssignmentView.Form && Queue.Find(Isbn)?.Problem == UnresolvedScanProblem.AssignmentRejected;
 
     /// <summary>
     /// Volumes of the selected edition that have no ISBN
@@ -570,7 +586,7 @@ public partial class IsbnAssignment : IDisposable
     /// <returns>The state, which can be compared with another one</returns>
     private object GetLayout()
     {
-        return (View, Entry?.State, Owner?.Status, _isLookingUp, _lookup, Connectivity.IsOnline, _editionId, (_isNewVolume, HasOtherIsbn, GetCandidates().Count == 0, Number == null));
+        return (View, Entry?.State, Owner?.Status, _isLookingUp, _lookup, Connectivity.IsOnline, _editionId, (_isNewVolume, HasOtherIsbn, GetCandidates().Count == 0, Number == null, IsRejected));
     }
 
     #endregion // Methods
@@ -599,9 +615,21 @@ public partial class IsbnAssignment : IDisposable
 
         _renderedLayout = layout;
 
-        if (firstRender && IsFocused)
+        var isRejectionNew = IsRejected && _wasRejected == false;
+
+        _wasRejected = IsRejected;
+
+        if (firstRender)
         {
-            await _heading.FocusAsync();
+            if (IsFocused)
+            {
+                await _heading.FocusAsync();
+            }
+        }
+        else if (isRejectionNew)
+        {
+            // The form was hidden while the assignment was running, so the browser may have scrolled. The focus brings the reason into view.
+            await _rejection.FocusAsync();
         }
 
         if (hasChanged)

@@ -7,7 +7,7 @@ namespace Tsundoku.Client.Features.Scan;
 
 /// <summary>
 /// Records scans of unknown ISBNs and owns everything about them that is not part of the collection: scans that are not stored, failed
-/// dismissals, and assignments that are running, unanswered or rejected
+/// dismissals and resolutions, and assignments that are running, unanswered or rejected
 /// </summary>
 /// <remarks>
 /// The state is kept until the application is reloaded or closed. Use <see cref="UnresolvedScanOverview"/> to read it together with the
@@ -259,6 +259,12 @@ public sealed class UnresolvedScanQueue
             sentEntry.IsSending = false;
 
             ApplyResult(sentEntry, commands, results);
+        }
+
+        if ((results == null || results.Any(result => result.Status == SyncCommandStatus.Rejected))
+            && IsOpen(isbn))
+        {
+            GetOrAdd(isbn).Problem = UnresolvedScanProblem.ResolveFailed;
         }
 
         NotifyChanged();
