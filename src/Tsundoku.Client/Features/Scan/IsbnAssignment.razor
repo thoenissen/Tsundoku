@@ -1,0 +1,147 @@
+@using Tsundoku.Client.Features.Metadata
+@using Tsundoku.Client.Features.Volumes
+@using Tsundoku.Shared.Features.Volumes
+
+<section class="card isbn-assignment">
+    <h2 @ref="_heading" tabindex="-1">@L["IsbnAssignment.Title"]</h2>
+
+    @if (View == IsbnAssignmentView.Pending)
+    {
+        @if (Entry?.State == UnresolvedScanState.Assigning)
+        {
+            <LoadingIndicator />
+        }
+    }
+    else if (Owner is { } owner)
+    {
+        <VolumeEntry Volume="owner" Href="@($"volumes/{owner.Id}")">
+            <span class="media-summary__detail">@L[$"VolumeStatus.{owner.Status}"]</span>
+        </VolumeEntry>
+        @if (owner.Status != VolumeStatus.Received)
+        {
+            <div class="form__actions">
+                <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="Receive">@L["IsbnAssignment.Receive"]</button>
+            </div>
+        }
+        else if (Entry != null)
+        {
+            <div class="form__actions">
+                <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="() => Remove(owner)">@L["IsbnAssignment.Remove"]</button>
+            </div>
+        }
+    }
+    else
+    {
+        @if (_isLookingUp)
+        {
+            <p class="isbn-assignment__loading" role="status">
+                <span class="loading-indicator__spinner" aria-hidden="true"></span>
+                <span>@L["IsbnAssignment.Loading"]</span>
+            </p>
+        }
+        @if (Connectivity.IsOnline == false)
+        {
+            <p role="status">@L["Common.OnlineOnly"]</p>
+        }
+        @if (_lookup is { } lookup)
+        {
+            @if (lookup.Metadata is { } metadata)
+            {
+                <div class="media-summary">
+                    @if (metadata.CoverImageUrl == null || _isCoverHidden)
+                    {
+                        <span class="media-summary__cover"></span>
+                    }
+                    else
+                    {
+                        <img class="media-summary__cover" src="@MetadataClient.GetCoverPath(Isbn)" alt="" width="64" height="96" @onerror="HideCover" />
+                    }
+                    <div class="media-summary__text">
+                        <span class="media-summary__title">@GetTitle(metadata)</span>
+                        @if (metadata.Publisher != null)
+                        {
+                            <span class="media-summary__detail">@metadata.Publisher</span>
+                        }
+                        @if (metadata.ReleaseDate is { } releaseDate)
+                        {
+                            <span class="media-summary__detail">@L["IsbnAssignment.ReleaseDate", FormatReleaseDate(releaseDate)]</span>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <p role="status">@(lookup.Status == IsbnLookupStatus.Unknown ? L["IsbnAssignment.Unknown"] : L["IsbnAssignment.Failed"])</p>
+                <button type="button" class="button" disabled="@(IsLocked || Connectivity.IsOnline == false)" @onclick="LookUpAsync">@L["IsbnAssignment.LookUpAgain"]</button>
+            }
+
+            <form class="form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+                <div class="form__field">
+                    <label for="isbn-assignment-edition">@L["IsbnAssignment.Edition"]</label>
+                    <select id="isbn-assignment-edition" value="@_editionId" @onchange="arguments => SelectEdition(arguments.Value as string)">
+                        <option value="">@L["IsbnAssignment.ChooseEdition"]</option>
+                        @foreach (var candidate in GetCandidates())
+                        {
+                            <option @key="candidate.Edition.Id" value="@candidate.Edition.Id">@GetText(candidate)</option>
+                        }
+                    </select>
+                    @if (GetCandidates().Count == 0 && (lookup.Metadata != null || string.IsNullOrWhiteSpace(_search) == false))
+                    {
+                        <small class="form__hint" role="status">@L["IsbnAssignment.NoMatches"]</small>
+                    }
+                </div>
+                <div class="form__field" role="search">
+                    <label for="isbn-assignment-search">@L["IsbnAssignment.Search"]</label>
+                    <input id="isbn-assignment-search" type="search" autocomplete="off" value="@_search" @oninput="arguments => Search(arguments.Value as string)" />
+                    <small class="form__hint"><a href="series/new">@L["IsbnAssignment.AddSeries"]</a></small>
+                </div>
+                @if (_editionId != null)
+                {
+                    <div class="form__row">
+                        <div class="form__field">
+                            <label for="isbn-assignment-volume">@L["IsbnAssignment.Volume"]</label>
+                            <select id="isbn-assignment-volume" value="@VolumeChoice" @onchange="arguments => SelectVolume(arguments.Value as string)">
+                                <option value="">@L["IsbnAssignment.ChooseVolume"]</option>
+                                <option value="@NewVolumeChoice">@L["IsbnAssignment.NewVolume"]</option>
+                                @foreach (var volume in Volumes)
+                                {
+                                    <option @key="volume.Id" value="@volume.Id">@GetText(volume)</option>
+                                }
+                            </select>
+                        </div>
+                        @if (_isNewVolume)
+                        {
+                            <div class="form__field">
+                                <label for="isbn-assignment-number">@L["VolumeFields.Number"]</label>
+                                <input id="isbn-assignment-number" type="text" inputmode="decimal" autocomplete="off" @bind="_number" @bind:event="oninput" />
+                            </div>
+                        }
+                    </div>
+                    @if (_isNewVolume && Number == null && string.IsNullOrWhiteSpace(_number) == false)
+                    {
+                        <p class="form__error" role="alert">@L["VolumeFields.NumberInvalid"]</p>
+                    }
+                    @if (HasOtherIsbn)
+                    {
+                        <p class="isbn-assignment__hint">@L["IsbnAssignment.NumberHasOtherIsbn", FormatNumber(lookup.Metadata?.VolumeNumber)]</p>
+                    }
+                }
+                <div class="form__actions">
+                    <button type="submit" class="button button--primary" disabled="@(CanSubmit == false)">@SubmitText</button>
+                </div>
+            </form>
+        }
+    }
+
+    <div class="isbn-assignment__scan-actions">
+        @if (Entry?.CanRetry == true)
+        {
+            <button type="button" class="button" disabled="@IsLocked" @onclick="() => OnRetried.InvokeAsync(Isbn)">@L["Common.TryAgain"]</button>
+        }
+        @if (Entry?.CanResolve == true)
+        {
+            <button type="button" class="button" disabled="@IsLocked" @onclick="() => OnDismissed.InvokeAsync(Isbn)">@L["Scan.Dismiss"]</button>
+        }
+        <button type="button" class="button" disabled="@IsLocked" @onclick="() => OnClosed.InvokeAsync(Isbn)">@L["Scan.Later"]</button>
+    </div>
+</section>

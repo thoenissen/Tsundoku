@@ -26,6 +26,11 @@ public sealed class ScanSession
     private readonly CommandDispatcher _dispatcher;
 
     /// <summary>
+    /// Records the scans of unknown ISBNs
+    /// </summary>
+    private readonly UnresolvedScanQueue _queue;
+
+    /// <summary>
     /// Receipts, starting with the newest, with at most one per volume
     /// </summary>
     private readonly List<ScanReceipt> _receipts = [];
@@ -39,10 +44,12 @@ public sealed class ScanSession
     /// </summary>
     /// <param name="store">Collection containing the volumes</param>
     /// <param name="dispatcher">Changes the collection</param>
-    public ScanSession(CollectionStore store, CommandDispatcher dispatcher)
+    /// <param name="queue">Records the scans of unknown ISBNs</param>
+    public ScanSession(CollectionStore store, CommandDispatcher dispatcher, UnresolvedScanQueue queue)
     {
         _store = store;
         _dispatcher = dispatcher;
+        _queue = queue;
 
         _store.Changed += UpdateReceivedAt;
     }
@@ -72,8 +79,11 @@ public sealed class ScanSession
     public ScanMode Mode { get; private set; }
 
     /// <summary>
-    /// Result of the last scan in the mode <see cref="ScanMode.Receive"/>, or <see langword="null"/> if there is none
+    /// Result of the last scan or assignment in the mode <see cref="ScanMode.Receive"/>, or <see langword="null"/> if there is none
     /// </summary>
+    /// <remarks>
+    /// Without a volume, the ISBN is the one the page offers to assign.
+    /// </remarks>
     public ReceiveResult? LastResult { get; private set; }
 
     /// <summary>
@@ -130,56 +140,94 @@ public sealed class ScanSession
     }
 
     /// <summary>
-    /// Marks the volume with an ISBN as received, without waiting for the server
+    /// Marks the volume with an ISBN as received, or records the scan if no volume has the ISBN, without waiting for the server
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <returns>The outcome</returns>
+    /// <remarks>
+    /// Receiving a volume also resolves the open scans of its ISBN. Their commands are sent in a request of their own, because the ones of
+    /// the receipt prove that it is the scan's own.
+    /// </remarks>
     public ReceiveOutcome Receive(string isbn)
     {
-        var volume = _store.FindVolumeByIsbn(isbn);
-        var earlierReceipt = _receipts.Find(receipt => receipt.Volume.Id == volume?.Id);
+        // While the ISBN is being assigned, the store already shows the volume with it, but the server can still reject the assignment.
+        var volume = _queue.IsAssigning(isbn)
+                         ? null
+                         : _store.FindVolumeByIsbn(isbn);
 
-        // The shown status is not reliable as long as a change is unconfirmed: the server may have stored an undo whose answer was lost.
-        var isUnconfirmed = earlierReceipt?.Problem == ScanReceiptProblem.Unconfirmed;
-
-        if (volume == null
-            || (volume.Status == VolumeStatus.Received && isUnconfirmed == false))
+        if (volume == null)
         {
-            LastResult = new ReceiveResult
-                         {
-                             Isbn = isbn,
-                             Outcome = volume == null
-                                           ? ReceiveOutcome.UnknownIsbn
-                                           : ReceiveOutcome.AlreadyReceived,
-                             Volume = volume,
-                             Receipt = earlierReceipt
-                         };
+            LastResult = CreateUnknownResult(isbn);
+
+            _queue.Record(isbn);
 
             NotifyChanged();
 
-            return LastResult.Outcome;
+            return ReceiveOutcome.UnknownIsbn;
         }
 
-        var receipt = CreateReceipt(volume, isUnconfirmed ? earlierReceipt : null);
+        var result = CreateResult(isbn, volume, false, false);
 
-        if (earlierReceipt != null)
+        LastResult = result;
+
+        SendReceipt(result);
+        ResolveScans(isbn, volume);
+
+        return result.Outcome;
+    }
+
+    /// <summary>
+    /// Marks a volume as received after an ISBN was assigned to it, unless it was already received
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    /// <param name="isCoverMissing">Whether the volume was created without the cover found by the lookup</param>
+    /// <remarks>
+    /// The result is only shown if the user has not scanned another book or switched the mode in the meantime.
+    /// </remarks>
+    public void ReceiveAssigned(string isbn, bool isCoverMissing)
+    {
+        if (_store.FindVolumeByIsbn(isbn) is not { } volume)
         {
-            _receipts.Remove(earlierReceipt);
+            return;
         }
 
-        _receipts.Insert(0, receipt);
+        var result = CreateResult(isbn, volume, true, isCoverMissing);
 
-        LastResult = new ReceiveResult
-                     {
-                         Isbn = isbn,
-                         Outcome = ReceiveOutcome.Received,
-                         Volume = volume,
-                         Receipt = receipt
-                     };
+        if (Mode == ScanMode.Receive
+            && (LastResult == null || LastResult.Isbn == isbn))
+        {
+            LastResult = result;
+        }
 
-        _ = SendAsync(receipt, true);
+        SendReceipt(result);
+        ResolveScans(isbn, volume);
+    }
 
-        return ReceiveOutcome.Received;
+    /// <summary>
+    /// Shows an unresolved scan again, so that its ISBN can be assigned
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    public void Open(string isbn)
+    {
+        Mode = ScanMode.Receive;
+        CheckedIsbn = null;
+        LastResult = CreateUnknownResult(isbn);
+
+        NotifyChanged();
+    }
+
+    /// <summary>
+    /// Removes the result if it is the one of an ISBN
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    public void Close(string isbn)
+    {
+        if (LastResult?.Isbn == isbn)
+        {
+            LastResult = null;
+
+            NotifyChanged();
+        }
     }
 
     /// <summary>
@@ -253,6 +301,20 @@ public sealed class ScanSession
         {
             _ = SendAsync(receipt, false);
         }
+    }
+
+    /// <summary>
+    /// Creates the result of an ISBN no volume has
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    /// <returns>The result</returns>
+    private static ReceiveResult CreateUnknownResult(string isbn)
+    {
+        return new ReceiveResult
+               {
+                   Isbn = isbn,
+                   Outcome = ReceiveOutcome.UnknownIsbn
+               };
     }
 
     /// <summary>
@@ -330,6 +392,77 @@ public sealed class ScanSession
         return volume?.Status == VolumeStatus.Received
                && (volume.Version == receipt.ReceivedVersion
                    || (receipt.ReceivedAt != null && volume.ReceivedAt == receipt.ReceivedAt));
+    }
+
+    /// <summary>
+    /// Decides whether a volume has to be received and adds its receipt to the list
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    /// <param name="volume">Volume with the ISBN as the store shows it</param>
+    /// <param name="isAssigned">Whether the ISBN was assigned to the volume right before</param>
+    /// <param name="isCoverMissing">Whether the volume was created without the cover found by the lookup</param>
+    /// <returns>The result; the receipt is not sent yet</returns>
+    private ReceiveResult CreateResult(string isbn, VolumeDto volume, bool isAssigned, bool isCoverMissing)
+    {
+        var earlierReceipt = _receipts.Find(receipt => receipt.Volume.Id == volume.Id);
+
+        // The shown status is not reliable as long as a change is unconfirmed: the server may have stored an undo whose answer was lost.
+        var isUnconfirmed = earlierReceipt?.Problem == ScanReceiptProblem.Unconfirmed;
+        var isReceived = volume.Status == VolumeStatus.Received && isUnconfirmed == false;
+        var receipt = isReceived
+                          ? earlierReceipt
+                          : CreateReceipt(volume, isUnconfirmed ? earlierReceipt : null);
+
+        if (isReceived == false && receipt != null)
+        {
+            if (earlierReceipt != null)
+            {
+                _receipts.Remove(earlierReceipt);
+            }
+
+            _receipts.Insert(0, receipt);
+        }
+
+        return new ReceiveResult
+               {
+                   Isbn = isbn,
+                   Outcome = isReceived
+                                 ? ReceiveOutcome.AlreadyReceived
+                                 : ReceiveOutcome.Received,
+                   Volume = volume,
+                   Receipt = receipt,
+                   IsAssigned = isAssigned,
+                   IsCoverMissing = isCoverMissing
+               };
+    }
+
+    /// <summary>
+    /// Sends the receipt of a result if the volume was not received before
+    /// </summary>
+    /// <param name="result">Result</param>
+    private void SendReceipt(ReceiveResult result)
+    {
+        if (result is { Outcome: ReceiveOutcome.Received, Receipt: { } receipt })
+        {
+            _ = SendAsync(receipt, true);
+        }
+        else
+        {
+            NotifyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Resolves the open scans of an ISBN without waiting for the server
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    /// <param name="volume">Volume with the ISBN</param>
+    private void ResolveScans(string isbn, VolumeDto volume)
+    {
+        if (_queue.IsOpen(isbn))
+        {
+            _ = _queue.ResolveAsync(isbn, volume.Id);
+        }
     }
 
     /// <summary>

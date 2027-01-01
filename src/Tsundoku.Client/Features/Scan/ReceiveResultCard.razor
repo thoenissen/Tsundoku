@@ -2,14 +2,18 @@
 
 @if (Result.Volume == null)
 {
-    <div class="card">
-        <p class="scan-outcome">@L["Scan.UnknownIsbn", Result.Isbn]</p>
-        <p>@L["Scan.UnknownReceiveHint"]</p>
+    <div class="card scan-unknown">
+        <p class="scan-outcome">@UnknownText</p>
+        <UnresolvedScanStatus State="Entry?.State" Problem="Queue.Find(Result.Isbn)?.Problem ?? UnresolvedScanProblem.None" />
     </div>
 }
 else
 {
     <VolumeEntry Volume="Result.Volume" Href="@($"volumes/{Result.Volume.Id}")">
         <span class="@(HasProblem ? "form__error" : "scan-outcome")">@OutcomeText</span>
+        @if (Result.IsCoverMissing)
+        {
+            <span class="media-summary__detail">@L["IsbnAssignment.CoverMissing"]</span>
+        }
     </VolumeEntry>
 }

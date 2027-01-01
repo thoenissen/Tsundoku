@@ -267,28 +267,6 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// An ISBN no volume has is shown with a hint and changes nothing
-    /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task UnknownIsbnShowsHintAndSendsNothing()
-    {
-        _collection.Store(_volume with
-                                  {
-                                      Isbn = null
-                                  });
-
-        var cut = await RenderPageAsync();
-
-        await ScanAsync(cut, Isbn);
-
-        Assert.Contains($"No volume has the ISBN {Isbn}.", GetResult(cut), StringComparison.Ordinal);
-        Assert.Contains("Enter the ISBN on the page of the volume", GetResult(cut), StringComparison.Ordinal);
-        Assert.Empty(_collection.SentCommands);
-        Assert.Empty(cut.FindAll(EntrySelector));
-    }
-
-    /// <summary>
     /// A second book is received while the first receipt is unanswered
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

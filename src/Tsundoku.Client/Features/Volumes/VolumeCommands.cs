@@ -35,6 +35,26 @@ public static class VolumeCommands
     }
 
     /// <summary>
+    /// Creates the command that assigns an ISBN to a volume, which keeps all its other values
+    /// </summary>
+    /// <param name="volume">Volume in the version the user has seen</param>
+    /// <param name="isbn">ISBN-13 without separators</param>
+    /// <returns>The command</returns>
+    public static UpdateVolumeCommand AssignIsbn(VolumeDto volume, string isbn)
+    {
+        return new UpdateVolumeCommand
+               {
+                   EntityId = volume.Id,
+                   BaseVersion = volume.Version,
+                   Number = volume.Number,
+                   Label = volume.Label,
+                   Isbn = isbn,
+                   ReleaseDate = volume.ReleaseDate,
+                   ListPrice = volume.ListPrice
+               };
+    }
+
+    /// <summary>
     /// Creates the command that changes the status of a volume
     /// </summary>
     /// <param name="volume">Volume in the version the user has seen</param>

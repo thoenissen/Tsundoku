@@ -3,14 +3,14 @@ using System.Globalization;
 namespace Tsundoku.Client.Features.Series;
 
 /// <summary>
-/// Searches words in titles
+/// Searches and compares words of titles
 /// </summary>
 public static class TitleSearch
 {
     #region Constants
 
     /// <summary>
-    /// Differences ignored by the search, so that titles are found without typing diacritics or the exact kind of kana
+    /// Differences ignored by the comparison, so that titles are found without typing diacritics or the exact kind of kana
     /// </summary>
     private const CompareOptions TextComparison = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType;
 
@@ -29,6 +29,17 @@ public static class TitleSearch
         var words = (search ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
         return words.All(word => titles.Any(title => Contains(title, word)));
+    }
+
+    /// <summary>
+    /// Checks whether two words are equal apart from the differences the search ignores as well
+    /// </summary>
+    /// <param name="word">First word</param>
+    /// <param name="otherWord">Second word</param>
+    /// <returns><see langword="true"/> if the words are equal</returns>
+    public static bool AreEqual(string word, string otherWord)
+    {
+        return CultureInfo.InvariantCulture.CompareInfo.Compare(word, otherWord, TextComparison) == 0;
     }
 
     /// <summary>

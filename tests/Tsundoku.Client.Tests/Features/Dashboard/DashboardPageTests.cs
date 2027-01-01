@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Dashboard;
+using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Features.Sync;
@@ -34,6 +35,16 @@ public sealed class DashboardPageTests : ClientTestContext
     /// Heading of the overdue deliveries
     /// </summary>
     private const string OverdueDeliveriesTitle = "Overdue deliveries";
+
+    /// <summary>
+    /// Heading of the unresolved scans
+    /// </summary>
+    private const string UnresolvedScansTitle = "Unresolved scans";
+
+    /// <summary>
+    /// ISBN of another scan
+    /// </summary>
+    private const string OtherIsbn = "9783551756367";
 
     /// <summary>
     /// Text shown if no section has entries
@@ -209,6 +220,53 @@ public sealed class DashboardPageTests : ClientTestContext
 
         Assert.Equal([title], GetSectionTitles(cut));
         Assert.DoesNotContain(EmptyText, cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An unresolved scan opens its assignment and shows the date of the scan. The section is the only one, so the empty text is not shown.
+    /// Resolved scans are left out
+    /// </summary>
+    [Fact]
+    public void UnresolvedScanShowsValues()
+    {
+        var scan = SyncTestData.CreateUnresolvedScan();
+
+        Load(scan,
+             SyncTestData.CreateUnresolvedScan(OtherIsbn) with
+                                                          {
+                                                              ResolvedVolumeId = _volume.Id
+                                                          });
+
+        var cut = Render<DashboardPage>();
+        var entry = Assert.Single(FindEntries(cut, UnresolvedScansTitle));
+
+        Assert.Equal([UnresolvedScansTitle], GetSectionTitles(cut));
+        Assert.Equal($"scan?isbn={scan.Isbn}", entry.GetAttribute("href"));
+        Assert.Equal($"ISBN {scan.Isbn}", GetTitle(entry));
+        Assert.Equal([$"Scanned on {ValueText.FormatDate(new DateOnly(2026, 12, 1))}"], GetDetails(entry));
+        Assert.DoesNotContain(EmptyText, cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A scan that is only kept in the app is listed with the hint that it can be lost, and disappears when it is dismissed
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnsentScanShowsHint()
+    {
+        Load();
+
+        var queue = Services.GetRequiredService<UnresolvedScanQueue>();
+        var cut = Render<DashboardPage>();
+
+        // The stubbed server answers requests it does not know with an error.
+        queue.Record(SyncTestData.Isbn);
+
+        cut.WaitForAssertion(() => Assert.StartsWith("The scan has not been sent yet.", Assert.Single(FindEntries(cut, UnresolvedScansTitle)).QuerySelector(".form__error")?.TextContent, StringComparison.Ordinal));
+
+        await queue.DismissAsync(SyncTestData.Isbn);
+
+        cut.WaitForAssertion(() => Assert.Equal(EmptyText, cut.Find("p").TextContent));
     }
 
     /// <summary>

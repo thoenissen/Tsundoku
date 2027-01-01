@@ -1,0 +1,29 @@
+<section>
+    <h2>@L["Scan.UnresolvedScans"]</h2>
+    <ul class="unresolved-scans">
+        @foreach (var entry in Entries)
+        {
+            <li @key="entry.Isbn" class="card unresolved-scans__item">
+                <div class="media-summary__text">
+                    <span class="media-summary__title">@L["Scan.Isbn", entry.Isbn]</span>
+                    <span class="media-summary__detail">@UnresolvedScanText.GetScannedOn(entry.ScannedAt, TimeProvider.LocalTimeZone, L)</span>
+                    <UnresolvedScanStatus State="entry.State" Problem="entry.Problem" IsAlert="true" />
+                </div>
+                @if (entry.CanRetry || entry.CanResolve)
+                {
+                    <div class="edition__actions">
+                        @if (entry.CanRetry)
+                        {
+                            <button type="button" class="button" disabled="@IsLocked" aria-label="@GetLabel(L["Common.TryAgain"], entry)" @onclick="() => OnRetried.InvokeAsync(entry.Isbn)">@L["Common.TryAgain"]</button>
+                        }
+                        @if (entry.CanResolve)
+                        {
+                            <button type="button" class="button" disabled="@IsLocked" aria-label="@GetLabel(L["Scan.Assign"], entry)" @onclick="() => OnAssigned.InvokeAsync(entry.Isbn)">@L["Scan.Assign"]</button>
+                            <button type="button" class="button" disabled="@IsLocked" aria-label="@GetLabel(L["Scan.Dismiss"], entry)" @onclick="() => OnDismissed.InvokeAsync(entry.Isbn)">@L["Scan.Dismiss"]</button>
+                        }
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+</section>

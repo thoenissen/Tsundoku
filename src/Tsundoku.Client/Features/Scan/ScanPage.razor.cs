@@ -8,7 +8,8 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Scan;
 
 /// <summary>
-/// Page that scans books, either to mark their volumes as received or to check whether they are part of the collection
+/// Page that scans books, either to mark their volumes as received or to check whether they are part of the collection, and assigns the
+/// ISBNs of scans no volume was found for
 /// </summary>
 public partial class ScanPage : IAsyncDisposable
 {
@@ -31,9 +32,25 @@ public partial class ScanPage : IAsyncDisposable
     /// </summary>
     private bool _isSwitchHintShown;
 
+    /// <summary>
+    /// Whether the heading of the assignment gets the focus, because the user has opened it from a list and not by a scan
+    /// </summary>
+    private bool _isAssignmentFocused;
+
+    /// <summary>
+    /// Number of changes of the assignment that may have moved the controls below it
+    /// </summary>
+    private int _assignmentRevision;
+
     #endregion // Fields
 
     #region Properties
+
+    /// <summary>
+    /// ISBN of the unresolved scan to open, or <see langword="null"/> if the page was opened without one
+    /// </summary>
+    [SupplyParameterFromQuery]
+    public string? Isbn { get; set; }
 
     /// <summary>
     /// Collection containing the volumes
@@ -48,6 +65,18 @@ public partial class ScanPage : IAsyncDisposable
     public required ScanSession Session { get; set; }
 
     /// <summary>
+    /// Local state of the unresolved scans
+    /// </summary>
+    [Inject]
+    public required UnresolvedScanQueue Queue { get; set; }
+
+    /// <summary>
+    /// Repeats an unanswered assignment
+    /// </summary>
+    [Inject]
+    public required VolumeAssigner Assigner { get; set; }
+
+    /// <summary>
     /// Sound and vibration
     /// </summary>
     [Inject]
@@ -60,13 +89,27 @@ public partial class ScanPage : IAsyncDisposable
     public required TimeProvider TimeProvider { get; set; }
 
     /// <summary>
-    /// Loads the application again
+    /// Loads the application again and removes the ISBN from the address
     /// </summary>
     [Inject]
     public required NavigationManager Navigation { get; set; }
 
     /// <summary>
-    /// Whether the buttons of the receipts are locked, because a scan or an answer may have moved them under the finger
+    /// ISBN the page offers to assign, or <see langword="null"/> if the last result is a volume or there is none
+    /// </summary>
+    private string? OpenIsbn => Session.LastResult is { Volume: null } result
+                                    ? result.Isbn
+                                    : null;
+
+    /// <summary>
+    /// Unresolved scans except the open one, whose state and actions are shown with the result
+    /// </summary>
+    private IReadOnlyList<UnresolvedScanOverviewEntry> UnresolvedScans => UnresolvedScanOverview.Create(Store, Queue)
+                                                                                                .Where(entry => entry.Isbn != OpenIsbn)
+                                                                                                .ToList();
+
+    /// <summary>
+    /// Whether the buttons of the receipts and the unresolved scans are locked, because a scan or an answer may have moved them under the finger
     /// </summary>
     private bool IsLocked => _controlLock.IsLocked(GetControls());
 
@@ -99,7 +142,10 @@ public partial class ScanPage : IAsyncDisposable
     /// <returns>The state, which can be compared with another one</returns>
     private object GetControls()
     {
-        return (Store.IsLoaded, Store.HasLoadFailed, Session.Revision);
+        // Another device can add an entry to the list of the unresolved scans, which changes neither the session nor the queue.
+        var unresolvedIsbns = string.Join(',', UnresolvedScans.Select(entry => entry.Isbn));
+
+        return (Store.IsLoaded, Store.HasLoadFailed, Session.Revision, Queue.Revision, _assignmentRevision, unresolvedIsbns);
     }
 
     /// <summary>
@@ -109,6 +155,7 @@ public partial class ScanPage : IAsyncDisposable
     private void HandleScan(string isbn)
     {
         _isSwitchHintShown = false;
+        _isAssignmentFocused = false;
 
         if (Session.Mode == ScanMode.Check)
         {
@@ -158,6 +205,106 @@ public partial class ScanPage : IAsyncDisposable
     }
 
     /// <summary>
+    /// Opens the assignment of an unresolved scan unless the buttons are locked
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    private void Assign(string isbn)
+    {
+        if (IsLocked == false)
+        {
+            OpenScan(isbn);
+        }
+    }
+
+    /// <summary>
+    /// Opens the assignment of an unresolved scan
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    private void OpenScan(string isbn)
+    {
+        _isSwitchHintShown = false;
+        _isAssignmentFocused = true;
+
+        Session.Open(isbn);
+    }
+
+    /// <summary>
+    /// Dismisses an unresolved scan unless the buttons are locked
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    private void Dismiss(string isbn)
+    {
+        if (IsLocked == false)
+        {
+            _ = Queue.DismissAsync(isbn);
+
+            Session.Close(isbn);
+        }
+    }
+
+    /// <summary>
+    /// Closes the assignment unless the buttons are locked; the scan is then part of the list
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    private void Close(string isbn)
+    {
+        if (IsLocked == false)
+        {
+            Session.Close(isbn);
+        }
+    }
+
+    /// <summary>
+    /// Sends an unresolved scan or its unanswered assignment again unless the buttons are locked
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    private void RetryScan(string isbn)
+    {
+        if (IsLocked)
+        {
+            return;
+        }
+
+        if (Queue.Find(isbn)?.Assignment == null)
+        {
+            Queue.Retry(isbn);
+        }
+        else
+        {
+            _ = Assigner.RetryAsync(isbn);
+        }
+    }
+
+    /// <summary>
+    /// Opens the scan named in the address as soon as the collection is loaded, and then removes it from the address, so that going back
+    /// does not open it again
+    /// </summary>
+    private void OpenRequestedScan()
+    {
+        if (Isbn is not { } isbn || Store.IsLoaded == false)
+        {
+            return;
+        }
+
+        Isbn = null;
+
+        if (UnresolvedScanOverview.Find(Store, Queue, isbn) != null)
+        {
+            OpenScan(isbn);
+        }
+
+        Navigation.NavigateTo("scan", replace: true);
+    }
+
+    /// <summary>
+    /// Locks the buttons after the assignment may have moved them
+    /// </summary>
+    private void OnAssignmentMoved()
+    {
+        _assignmentRevision++;
+    }
+
+    /// <summary>
     /// Loads the application again, which repeats the failed load of the collection
     /// </summary>
     private void Reload()
@@ -166,11 +313,15 @@ public partial class ScanPage : IAsyncDisposable
     }
 
     /// <summary>
-    /// Renders the page after the collection or the session has changed
+    /// Renders the page after the collection, the session or the unresolved scans have changed
     /// </summary>
     private void OnChanged()
     {
-        InvokeAsync(StateHasChanged);
+        InvokeAsync(() =>
+                    {
+                        OpenRequestedScan();
+                        StateHasChanged();
+                    });
     }
 
     /// <summary>
@@ -193,11 +344,18 @@ public partial class ScanPage : IAsyncDisposable
     {
         Store.Changed += OnChanged;
         Session.Changed += OnChanged;
+        Queue.Changed += OnChanged;
         Session.ReceiptFailed += OnReceiptFailed;
 
         await Feedback.StartAsync();
 
         _hasFeedbackStarted = true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        OpenRequestedScan();
     }
 
     /// <inheritdoc/>
@@ -218,6 +376,7 @@ public partial class ScanPage : IAsyncDisposable
     {
         Store.Changed -= OnChanged;
         Session.Changed -= OnChanged;
+        Queue.Changed -= OnChanged;
         Session.ReceiptFailed -= OnReceiptFailed;
 
         _controlLock.Dispose();

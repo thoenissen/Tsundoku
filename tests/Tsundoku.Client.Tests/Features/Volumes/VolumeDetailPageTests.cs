@@ -9,6 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
 using Tsundoku.Client.Features.Covers;
+using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Features.Sync;
@@ -44,6 +45,11 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     /// Text shown if a change was refused
     /// </summary>
     private const string NotSavedText = "The change could not be saved.";
+
+    /// <summary>
+    /// Text of the button that opens the scanner
+    /// </summary>
+    private const string ScanIsbnText = "Assign ISBN by scanning";
 
     /// <summary>
     /// Text shown if another volume has the ISBN
@@ -514,6 +520,104 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         AssertNoProblem(cut);
         Assert.Empty(cut.FindAll("form"));
         Assert.Equal(["Changed", "9791234567896"], GetValues(cut).Skip(1).Take(2));
+    }
+
+    /// <summary>
+    /// A scanned ISBN is assigned after the confirmation, which names the replaced one, and all other values are kept
+    /// </summary>
+    /// <param name="previousIsbn">ISBN before the scan</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("9791234567896")]
+    public async Task ScannedIsbnIsAssigned(string? previousIsbn)
+    {
+        var volume = _volume with
+                             {
+                                 Label = "Label",
+                                 Isbn = previousIsbn,
+                                 ReleaseDate = new DateOnly(2026, 12, 15),
+                                 ListPrice = 7.5m
+                             };
+
+        _collection.Store(volume);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, ScanIsbnText);
+
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent == "Save");
+
+        await ScanIsbnAsync(cut, SyncTestData.Isbn);
+
+        Assert.Contains($"Scanned ISBN: {SyncTestData.Isbn}", cut.Find(".scan-isbn").TextContent, StringComparison.Ordinal);
+        Assert.Equal(previousIsbn != null, cut.Find(".scan-isbn").TextContent.Contains($"It replaces the ISBN {previousIsbn}.", StringComparison.Ordinal));
+        Assert.Empty(_collection.SentCommands);
+
+        ClickButton(cut, "Save");
+
+        var command = GetSentCommand<UpdateVolumeCommand>();
+
+        Assert.Equal((volume.Id, volume.Version, SyncTestData.Isbn), (command.EntityId, command.BaseVersion, command.Isbn));
+        Assert.Equal((volume.Number, volume.Label, volume.ReleaseDate, volume.ListPrice), (command.Number, command.Label, command.ReleaseDate, command.ListPrice));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".scan-isbn")));
+        AssertNoProblem(cut);
+    }
+
+    /// <summary>
+    /// An ISBN that this or another volume already has is reported and cannot be saved, until another book is scanned
+    /// </summary>
+    /// <param name="isOwn">Whether the volume itself has the ISBN</param>
+    /// <param name="expected">Expected text</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true, "The volume already has this ISBN.")]
+    [InlineData(false, DuplicateIsbnText)]
+    public async Task UsedIsbnIsNotAssigned(bool isOwn, string expected)
+    {
+        _collection.Store((isOwn ? _volume : _other) with
+                                                     {
+                                                         Isbn = SyncTestData.Isbn
+                                                     });
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, ScanIsbnText);
+        await ScanIsbnAsync(cut, SyncTestData.Isbn);
+
+        Assert.Contains(expected, cut.Find(".scan-isbn").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent == "Save");
+
+        await ScanIsbnAsync(cut, "9791234567896");
+
+        Assert.Single(cut.FindAll("button"), button => button.TextContent == "Save");
+
+        ClickButton(cut, "Cancel");
+
+        Assert.Empty(cut.FindAll(".scan-isbn"));
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// If the server knows another volume with the ISBN, the form stays open and reports it until another book is scanned
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedScannedIsbnKeepsForm()
+    {
+        _collection.StubCommands(_ => SyncCommandError.DuplicateIsbn);
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, ScanIsbnText);
+        await ScanIsbnAsync(cut, SyncTestData.Isbn);
+        ClickButton(cut, "Save");
+
+        AssertProblem(cut, DuplicateIsbnText);
+
+        await ScanIsbnAsync(cut, "9791234567896");
+
+        AssertNoProblem(cut);
     }
 
     /// <summary>
@@ -1779,6 +1883,18 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         await FlushAsync(cut);
 
         Assert.DoesNotContain(cut.FindAll("button"), button => button.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Raises the event of the scanner and waits until commands can be sent
+    /// </summary>
+    /// <param name="cut">Rendered page with the open scanner</param>
+    /// <param name="isbn">ISBN</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task ScanIsbnAsync(IRenderedComponent<VolumeDetailPage> cut, string isbn)
+    {
+        await cut.InvokeAsync(() => cut.FindComponent<BarcodeScanner>().Instance.OnIsbnScanned.InvokeAsync(isbn));
+        await WaitForUnlockAsync(cut);
     }
 
     /// <summary>

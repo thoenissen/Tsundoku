@@ -32,6 +32,11 @@ public partial class VolumeDetailPage
     private VolumeDetailEditor _editor;
 
     /// <summary>
+    /// ISBN scanned last in the open form, or <see langword="null"/> if there is none
+    /// </summary>
+    private string? _scannedIsbn;
+
+    /// <summary>
     /// Reason why the last change did not succeed
     /// </summary>
     private VolumeDetailProblem _problem;
@@ -188,6 +193,7 @@ public partial class VolumeDetailPage
     private void OpenEditor(VolumeDetailEditor editor)
     {
         _editor = editor;
+        _scannedIsbn = null;
         _problem = VolumeDetailProblem.None;
     }
 
@@ -197,6 +203,20 @@ public partial class VolumeDetailPage
     private void CloseEditor()
     {
         OpenEditor(VolumeDetailEditor.None);
+    }
+
+    /// <summary>
+    /// Shows a scanned ISBN, which is only assigned after a confirmation: a wrong book in front of the camera must not replace an ISBN
+    /// </summary>
+    /// <param name="isbn">ISBN</param>
+    private void ShowScannedIsbn(string isbn)
+    {
+        _scannedIsbn = isbn;
+
+        if (_problem == VolumeDetailProblem.DuplicateIsbn)
+        {
+            _problem = VolumeDetailProblem.None;
+        }
     }
 
     /// <summary>
@@ -328,7 +348,7 @@ public partial class VolumeDetailPage
     /// </remarks>
     protected override object GetControls()
     {
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Volume != null, _editor, Volume?.CoverImageId != null, _problem, _userId != null, Store.GetUsers().Count);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Volume != null, _editor, _scannedIsbn, Volume?.CoverImageId != null, _problem, _userId != null, Store.GetUsers().Count);
     }
 
     /// <inheritdoc/>

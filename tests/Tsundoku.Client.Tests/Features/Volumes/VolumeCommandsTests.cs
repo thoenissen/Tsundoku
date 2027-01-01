@@ -5,7 +5,7 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Tests.Features.Volumes;
 
 /// <summary>
-/// Tests the commands that receive a volume and undo the receipt
+/// Tests the commands that receive a volume, undo the receipt and assign an ISBN
 /// </summary>
 public sealed class VolumeCommandsTests
 {
@@ -65,6 +65,26 @@ public sealed class VolumeCommandsTests
         Assert.Equal([(_volume.Id, 7L, VolumeStatus.Ordered), (_volume.Id, 8L, previousStatus)],
                      commands.Cast<SetVolumeStatusCommand>().Select(command => (command.EntityId, command.BaseVersion, command.Status)));
         Assert.NotEqual(commands[0].CommandId, commands[1].CommandId);
+    }
+
+    /// <summary>
+    /// Assigning an ISBN replaces a previous one and keeps all other values, which the command carries as well
+    /// </summary>
+    [Fact]
+    public void AssigningIsbnKeepsOtherValues()
+    {
+        var volume = _volume with
+                             {
+                                 Number = 2.5m,
+                                 Label = "Label",
+                                 Isbn = "9783551756367",
+                                 ReleaseDate = new DateOnly(2026, 12, 15),
+                                 ListPrice = 7.5m
+                             };
+        var command = VolumeCommands.AssignIsbn(volume, SyncTestData.Isbn);
+
+        Assert.Equal((volume.Id, 7L, SyncTestData.Isbn), (command.EntityId, command.BaseVersion, command.Isbn));
+        Assert.Equal((volume.Number, volume.Label, volume.ReleaseDate, volume.ListPrice), (command.Number, command.Label, command.ReleaseDate, command.ListPrice));
     }
 
     #endregion // Methods

@@ -16,6 +16,11 @@ public enum VolumeDetailEditor
     Edit,
 
     /// <summary>
+    /// Scans the ISBN of the volume
+    /// </summary>
+    ScanIsbn,
+
+    /// <summary>
     /// Asks for confirmation before the volume is deleted
     /// </summary>
     Delete
