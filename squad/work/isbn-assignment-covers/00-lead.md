@@ -16,6 +16,12 @@ Instructions given with the start of the run:
 - The merged pull request #124 describes the endpoints that show and store the covers found by the lookup. #37 uses them: show the cover with the proposal, and take it over when a volume is created.
 - The layout of the changed pages is additionally checked in Chromium against a stubbed API, at phone and desktop width, in German and English. The check's scripts and screenshots are not committed.
 
+Answers to the open questions of 01-planner.md (all as recommended):
+1. Created offline: option a. Unsent scans stay in memory and are sent when the connection returns; the entry says that they are lost when the app is reloaded or closed offline.
+2. Stored online: option a. Every unknown ISBN scanned in Receive is stored at once, and confirming the proposal resolves it. Concept 8.4 changes.
+3. Assigning also receives: option a. One confirmation assigns the ISBN and marks the volume as received, with the usual undo; the date of receipt is the day of the confirmation.
+4. Visibility: option a. Everyone sees, resolves and dismisses unresolved scans.
+
 ## Decisions
 | Decision | Reason | Source |
 |---|---|---|
@@ -26,4 +32,4 @@ Instructions given with the start of the run:
 - #39 should replace the in-memory queue of unsent scans by the outbox (01-planner.md)
 
 ## Next step
-Waiting for the maintainer's answers to the four open questions of 01-planner.md; then the planner folds them into a new plan
+Planner folds the answers into 02-planner.md, then the plan reviewer writes 03-plan-reviewer.md
