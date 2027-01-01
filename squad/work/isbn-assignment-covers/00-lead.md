@@ -28,6 +28,7 @@ Answers to the open questions of 01-planner.md (all as recommended):
 | The implementer does the Chromium layout check, the reviewer repeats it independently | Both roles have a shell, and the browser and Playwright are pre-installed | lead |
 | First plan revision: all blocking findings and all notes of 03-plan-reviewer.md go to the planner | The blocking findings follow from the concept and the answers; the notes are cheap to settle in the same revision | 03-plan-reviewer.md |
 | Notes 13 to 17 of 05-plan-reviewer.md are adopted as suggested there and bind the implementer; 04-planner.md is not revised again | They settle behavior the plan leaves open and need no new design; for 15, an edition is not preselected when both publishers are known and differ | 05-plan-reviewer.md |
+| Repair round 1 covers findings 18 and 19 and the notes 20 to 23 | All are in scope; the notes are misleading texts or missing feedback a user notices, and small to repair | 07-reviewer.md |
 
 ## Follow-up candidates
 - Offer the cover and release date of the lookup for an existing volume that has none (01-planner.md)
@@ -35,4 +36,4 @@ Answers to the open questions of 01-planner.md (all as recommended):
 - Fall back to the smaller Google Books cover when the download of the Open Library image fails (04-planner.md)
 
 ## Next step
-A fresh reviewer reviews the change and writes 07-reviewer.md
+Repair round 1 of 3: a fresh implementer repairs 18 to 23 and writes 08-implementer.md, then a fresh reviewer writes 09-reviewer.md
