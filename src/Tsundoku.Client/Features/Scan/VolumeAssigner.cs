@@ -29,7 +29,7 @@ public sealed class VolumeAssigner
     private readonly CommandDispatcher _dispatcher;
 
     /// <summary>
-    /// Stores the covers of new volumes
+    /// Stores the covers of the lookup
     /// </summary>
     private readonly MetadataClient _metadataClient;
 
@@ -52,7 +52,7 @@ public sealed class VolumeAssigner
     /// </summary>
     /// <param name="store">Collection containing the volumes</param>
     /// <param name="dispatcher">Changes the collection</param>
-    /// <param name="metadataClient">Stores the covers of new volumes</param>
+    /// <param name="metadataClient">Stores the covers of the lookup</param>
     /// <param name="queue">Keeps the running and unanswered assignments</param>
     /// <param name="session">Receives the volumes</param>
     public VolumeAssigner(CollectionStore store, CommandDispatcher dispatcher, MetadataClient metadataClient, UnresolvedScanQueue queue, ScanSession session)
@@ -69,21 +69,57 @@ public sealed class VolumeAssigner
     #region Methods
 
     /// <summary>
-    /// Assigns an ISBN to an existing volume, which keeps all its other values
+    /// Gets a release date of which the source knows the day
+    /// </summary>
+    /// <param name="date">Release date of the lookup</param>
+    /// <returns>The date, or <see langword="null"/> if it is unknown or incomplete</returns>
+    public static DateOnly? GetFullDate(MetadataReleaseDate? date)
+    {
+        return date is { Month: { } month, Day: { } day }
+                   ? new DateOnly(date.Year, month, day)
+                   : null;
+    }
+
+    /// <summary>
+    /// Assigns an ISBN to an existing volume, which only gets a cover and a release date of the lookup if it has none and keeps all its other values
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <param name="volume">Volume in the version the user has seen</param>
+    /// <param name="takesCover">Whether the volume should get the cover of the lookup</param>
+    /// <param name="releaseDate">Release date the volume should get, or <see langword="null"/> if there is none</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    public async Task AssignAsync(string isbn, VolumeDto volume)
+    /// <remarks>
+    /// The cover is stored first: if the app is closed while a slow cover is loading, the scan is still open. A cover that cannot be stored
+    /// does not stop the assignment.
+    /// </remarks>
+    public async Task AssignAsync(string isbn, VolumeDto volume, bool takesCover, DateOnly? releaseDate)
     {
-        if (_queue.BeginAssignment(isbn, volume.Id, false) is not { } assignment)
+        if (_queue.BeginAssignment(isbn, volume.Id, takesCover) is not { } assignment)
         {
             return;
         }
 
         await _queue.WaitUntilSentAsync(isbn);
 
-        assignment.Commands = [VolumeCommands.AssignIsbn(volume, isbn), .. _queue.CreateResolveCommands(isbn, volume.Id)];
+        if (takesCover)
+        {
+            var coverImageId = Guid.CreateVersion7();
+
+            if (await _metadataClient.StoreCoverAsync(isbn, coverImageId))
+            {
+                assignment.CoverImageId = coverImageId;
+            }
+        }
+
+        // Storing the cover takes time in which the volume can have changed, so the command carries the current values. It is still based on the
+        // version the user has seen: the server logs the conflict, also if the volume has got another ISBN, which the confirmed one replaces.
+        var current = _store.FindVolume(volume.Id) ?? volume;
+        var command = VolumeCommands.AssignIsbn(current, isbn, releaseDate) with
+                                                                            {
+                                                                                BaseVersion = volume.Version
+                                                                            };
+
+        assignment.Commands = [command, .. _queue.CreateResolveCommands(isbn, volume.Id)];
 
         await SendAsync(isbn, assignment);
     }
@@ -157,25 +193,15 @@ public sealed class VolumeAssigner
     }
 
     /// <summary>
-    /// Gets a release date of which the source knows the day
-    /// </summary>
-    /// <param name="date">Release date of the lookup</param>
-    /// <returns>The date, or <see langword="null"/> if it is unknown or incomplete</returns>
-    private static DateOnly? GetFullDate(MetadataReleaseDate? date)
-    {
-        return date is { Month: { } month, Day: { } day }
-                   ? new DateOnly(date.Year, month, day)
-                   : null;
-    }
-
-    /// <summary>
-    /// Sends the commands of an assignment and receives the volume if it has got the ISBN
+    /// Sends the commands of an assignment, and if the volume has got the ISBN, adds its cover and receives it
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <param name="assignment">Running assignment</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     /// <remarks>
     /// Only the command of the volume decides about the success. Without an answer, the pull after it can show that the ISBN was assigned.
+    /// The cover of an existing volume has a request of its own, because the server executes every command of a request, also after a rejected one:
+    /// the volume would get the cover of an ISBN it did not get. The assignment is running until then, so a scan of the same ISBN changes nothing.
     /// </remarks>
     private async Task SendAsync(string isbn, UnresolvedScanAssignment assignment)
     {
@@ -183,6 +209,13 @@ public sealed class VolumeAssigner
         var isAssigned = results == null
                              ? _store.FindVolume(assignment.VolumeId)?.Isbn == isbn
                              : results[0].Status != SyncCommandStatus.Rejected;
+
+        if (isAssigned
+            && assignment.CoverImageId is { } coverImageId
+            && _store.FindVolume(assignment.VolumeId) is { CoverImageId: null } volume)
+        {
+            await _dispatcher.DispatchAsync([VolumeCommands.SetCover(volume, coverImageId)]);
+        }
 
         _queue.EndAssignment(isbn, results, isAssigned);
 

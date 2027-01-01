@@ -1118,6 +1118,15 @@
   <data name="IsbnAssignment.NumberHasOtherIsbn" xml:space="preserve">
     <value>Volume {0} already has another ISBN.</value>
   </data>
+  <data name="IsbnAssignment.AddsCover" xml:space="preserve">
+    <value>The volume also gets this cover.</value>
+  </data>
+  <data name="IsbnAssignment.AddsReleaseDate" xml:space="preserve">
+    <value>The volume also gets this release date.</value>
+  </data>
+  <data name="IsbnAssignment.AddsCoverAndReleaseDate" xml:space="preserve">
+    <value>The volume also gets this cover and this release date.</value>
+  </data>
   <data name="IsbnAssignment.AssignAndReceive" xml:space="preserve">
     <value>Assign and receive</value>
   </data>
@@ -1134,6 +1143,6 @@
     <value>Remove from the list</value>
   </data>
   <data name="IsbnAssignment.CoverMissing" xml:space="preserve">
-    <value>The volume was created without its cover. You can add one on the page of the volume.</value>
+    <value>The cover could not be added. You can add one on the page of the volume.</value>
   </data>
 </root>

@@ -68,7 +68,7 @@ public sealed class VolumeCommandsTests
     }
 
     /// <summary>
-    /// Assigning an ISBN replaces a previous one and keeps all other values, which the command carries as well
+    /// Assigning an ISBN replaces a previous one and keeps all other values, which the command carries as well, also a release date the lookup knows differently
     /// </summary>
     [Fact]
     public void AssigningIsbnKeepsOtherValues()
@@ -81,10 +81,26 @@ public sealed class VolumeCommandsTests
                                  ReleaseDate = new DateOnly(2026, 12, 15),
                                  ListPrice = 7.5m
                              };
-        var command = VolumeCommands.AssignIsbn(volume, SyncTestData.Isbn);
+        var command = VolumeCommands.AssignIsbn(volume, SyncTestData.Isbn, new DateOnly(2003, 4, 15));
 
         Assert.Equal((volume.Id, 7L, SyncTestData.Isbn), (command.EntityId, command.BaseVersion, command.Isbn));
         Assert.Equal((volume.Number, volume.Label, volume.ReleaseDate, volume.ListPrice), (command.Number, command.Label, command.ReleaseDate, command.ListPrice));
+    }
+
+    /// <summary>
+    /// A volume without a release date gets the one that comes with the ISBN, if there is one
+    /// </summary>
+    [Fact]
+    public void AssigningIsbnAddsMissingReleaseDate()
+    {
+        var volume = _volume with
+                             {
+                                 ReleaseDate = null
+                             };
+        var releaseDate = new DateOnly(2003, 4, 15);
+
+        Assert.Equal(releaseDate, VolumeCommands.AssignIsbn(volume, SyncTestData.Isbn, releaseDate).ReleaseDate);
+        Assert.Null(VolumeCommands.AssignIsbn(volume, SyncTestData.Isbn, null).ReleaseDate);
     }
 
     #endregion // Methods

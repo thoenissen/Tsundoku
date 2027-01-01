@@ -31,6 +31,12 @@ public sealed class UnresolvedScanAssignment
     public IReadOnlyList<SyncCommand> Commands { get; set; } = [];
 
     /// <summary>
+    /// Identifier of the stored cover an existing volume gets after the ISBN, or <see langword="null"/> if there is none. The cover of a
+    /// created volume is part of <see cref="Commands"/>
+    /// </summary>
+    public Guid? CoverImageId { get; set; }
+
+    /// <summary>
     /// Whether the assignment is not answered yet
     /// </summary>
     public bool IsRunning { get; set; } = true;

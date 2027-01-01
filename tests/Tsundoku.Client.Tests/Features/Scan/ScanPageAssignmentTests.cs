@@ -100,6 +100,36 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     private const string CreateAndReceiveText = "Create and receive";
 
     /// <summary>
+    /// Text of the button that assigns the ISBN to a volume that is already received
+    /// </summary>
+    private const string AssignOnlyText = "Assign ISBN";
+
+    /// <summary>
+    /// Text that announces that a volume gets the looked-up cover
+    /// </summary>
+    private const string AddsCoverText = "The volume also gets this cover.";
+
+    /// <summary>
+    /// Text that announces that a volume gets the looked-up release date
+    /// </summary>
+    private const string AddsReleaseDateText = "The volume also gets this release date.";
+
+    /// <summary>
+    /// Text that announces that a volume gets the looked-up cover and release date
+    /// </summary>
+    private const string AddsCoverAndReleaseDateText = "The volume also gets this cover and this release date.";
+
+    /// <summary>
+    /// Start of the text of a cover that could not be stored
+    /// </summary>
+    private const string CoverMissingText = "The cover could not be added.";
+
+    /// <summary>
+    /// Selector of the hints about the selected volume
+    /// </summary>
+    private const string HintSelector = ".isbn-assignment__hint";
+
+    /// <summary>
     /// Text of the button that sends something again
     /// </summary>
     private const string TryAgainText = "Try again";
@@ -149,6 +179,24 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.Zero));
 
     /// <summary>
+    /// Release date of <see cref="_fullMetadata"/>
+    /// </summary>
+    private readonly DateOnly _lookedUpDate = new(2003, 4, 15);
+
+    /// <summary>
+    /// Result of the lookup with a cover and a complete release date
+    /// </summary>
+    private readonly IsbnMetadataResponse _fullMetadata = CreateMetadata() with
+                                                                           {
+                                                                               ReleaseDate = new MetadataReleaseDate
+                                                                                             {
+                                                                                                 Year = 2003,
+                                                                                                 Month = 4,
+                                                                                                 Day = 15
+                                                                                             }
+                                                                           };
+
+    /// <summary>
     /// Collection on the stubbed server
     /// </summary>
     private readonly CollectionServerStub _collection;
@@ -167,7 +215,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     private readonly EditionDto _edition;
 
     /// <summary>
-    /// Ordered volume without an ISBN, which is the scanned one
+    /// Ordered volume without an ISBN, which is the scanned one and has a cover and a release date
     /// </summary>
     private readonly VolumeDto _volume;
 
@@ -197,6 +245,8 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
                                                               Version = 3,
                                                               Label = "Label",
                                                               ListPrice = 7.5m,
+                                                              ReleaseDate = new DateOnly(2026, 12, 15),
+                                                              CoverImageId = Guid.CreateVersion7(),
                                                               Status = VolumeStatus.Ordered
                                                           };
         _knownVolume = SyncTestData.CreateVolume(_edition, 27, KnownIsbn) with
@@ -442,18 +492,21 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// The proposed volume gets the ISBN and keeps its other values, the scan is resolved, and the volume is received with the usual undo
+    /// The proposed volume gets the ISBN and keeps its other values, also those the lookup has found differently, the scan is resolved, and the volume is received with the usual undo
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
     public async Task ProposedVolumeIsAssignedAndReceived()
     {
+        StubLookup(_fullMetadata);
+
         var cut = await RenderPageAsync();
 
         await ScanAsync(cut, Isbn);
 
         Assert.Equal(_edition.Id.ToString(), GetSelected(cut, EditionSelector));
         Assert.Equal(_volume.Id.ToString(), GetSelected(cut, VolumeSelector));
+        Assert.Empty(cut.FindAll(HintSelector));
 
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
@@ -463,6 +516,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         var update = Assert.IsType<UpdateVolumeCommand>(_collection.SentCommands[1][0]);
 
         Assert.Equal((_volume.Id, _volume.Version, Isbn, _volume.Number, _volume.Label, _volume.ListPrice), (update.EntityId, update.BaseVersion, update.Isbn, update.Number, update.Label, update.ListPrice));
+        Assert.Equal((_volume.ReleaseDate, _volume.CoverImageId), (Store.FindVolume(_volume.Id)?.ReleaseDate, Store.FindVolume(_volume.Id)?.CoverImageId));
         Assert.Equal((Isbn, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
         Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(AssignmentSelector));
@@ -475,7 +529,324 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// A volume that is already received only gets the ISBN: it keeps its date of receipt, and there is no receipt to undo
+    /// A volume that lacks a cover or a release date gets them from the lookup with its ISBN, and the form says so before
+    /// </summary>
+    /// <param name="hasCover">Whether the volume already has a cover</param>
+    /// <param name="hasReleaseDate">Whether the volume already has a release date</param>
+    /// <param name="expectedHint">Expected text of the form</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false, false, AddsCoverAndReleaseDateText)]
+    [InlineData(false, true, AddsCoverText)]
+    [InlineData(true, false, AddsReleaseDateText)]
+    public async Task GapsOfVolumeAreFilled(bool hasCover, bool hasReleaseDate, string expectedHint)
+    {
+        StoreVolumeWithGaps(hasCover, hasReleaseDate);
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        Assert.Equal(expectedHint, Assert.Single(cut.FindAll(HintSelector)).TextContent);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        string[] expectedCommands = hasCover
+                                        ? ["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"]
+                                        : ["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "SetVolumeCover", "MarkVolumeReceived"];
+
+        Assert.Equal(expectedCommands, SentTypes);
+
+        var volume = Store.FindVolume(_volume.Id);
+
+        Assert.NotNull(volume);
+        Assert.Equal((Isbn, VolumeStatus.Received, hasReleaseDate ? _volume.ReleaseDate : _lookedUpDate), (volume.Isbn, volume.Status, volume.ReleaseDate));
+        Assert.DoesNotContain(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
+
+        if (hasCover)
+        {
+            Assert.Equal(_volume.CoverImageId, volume.CoverImageId);
+            Assert.DoesNotContain(Server.Requests, request => request.Method == HttpMethod.Put);
+        }
+        else
+        {
+            var command = Assert.IsType<SetVolumeCoverCommand>(Assert.Single(_collection.SentCommands[2]));
+
+            Assert.NotNull(volume.CoverImageId);
+            Assert.Equal((_volume.Version + 1, volume.CoverImageId), (command.BaseVersion, command.CoverImageId));
+            Assert.Equal($"{CoverPath}{volume.CoverImageId}", Assert.Single(Server.Requests, request => request.Method == HttpMethod.Put).Path);
+        }
+    }
+
+    /// <summary>
+    /// A release date without a day is neither announced nor taken over, because the day must not be invented
+    /// </summary>
+    /// <param name="month">Month of the release, or <see langword="null"/> if the source only knows the year</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(null)]
+    public async Task IncompleteReleaseDateIsNotTakenOver(int? month)
+    {
+        StoreVolumeWithGaps();
+        StubLookup(CreateMetadata() with
+                                    {
+                                        ReleaseDate = new MetadataReleaseDate
+                                                      {
+                                                          Year = 2003,
+                                                          Month = month
+                                                      }
+                                    });
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        Assert.Equal(AddsCoverText, Assert.Single(cut.FindAll(HintSelector)).TextContent);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(Isbn, Store.FindVolume(_volume.Id)?.Isbn);
+        Assert.Null(Store.FindVolume(_volume.Id)?.ReleaseDate);
+        Assert.NotNull(Store.FindVolume(_volume.Id)?.CoverImageId);
+    }
+
+    /// <summary>
+    /// A cover the browser could not load is not on the screen, so it is neither announced nor taken over
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task HiddenCoverIsNotTakenOver()
+    {
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+        await cut.Find($"{AssignmentSelector} img").TriggerEventAsync("onerror", EventArgs.Empty);
+
+        Assert.Equal(AddsReleaseDateText, Assert.Single(cut.FindAll(HintSelector)).TextContent);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal((Isbn, _lookedUpDate, null), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.ReleaseDate, Store.FindVolume(_volume.Id)?.CoverImageId));
+        Assert.DoesNotContain(Server.Requests, request => request.Method == HttpMethod.Put);
+        Assert.DoesNotContain(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A cover that cannot be stored does not prevent an existing volume from getting the ISBN and the release date, and the result says so
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedCoverStillAssignsIsbn()
+    {
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.BadGateway);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal((Isbn, _lookedUpDate, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.ReleaseDate, Store.FindVolume(_volume.Id)?.Status));
+        Assert.Contains(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A volume that does not get the ISBN does not get its cover either
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedAssignmentAddsNoCover()
+    {
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        // Like the server, the stub would still execute a command for the cover.
+        _collection.StubCommands(command => command switch
+                                            {
+                                                UpdateVolumeCommand => SyncCommandError.DuplicateIsbn,
+                                                ResolveUnresolvedScanCommand => SyncCommandError.IsbnMismatch,
+                                                _ => null
+                                            });
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Single(Server.Requests, request => request.Method == HttpMethod.Put);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan"], SentTypes);
+        Assert.Equal((null, null, null), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.ReleaseDate, Store.FindVolume(_volume.Id)?.CoverImageId));
+    }
+
+    /// <summary>
+    /// Values the volume gets while the cover is being stored are kept, and the command is still based on the version the user has seen
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ValuesAddedMeanwhileAreKept()
+    {
+        var coverResponse = new TaskCompletionSource<HttpResponseMessage>();
+
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        Server.RespondToPrefixAsync(HttpMethod.Put, CoverPath, _ => coverResponse.Task);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitUntilAsync(cut, () => Server.Requests.Any(request => request.Method == HttpMethod.Put));
+
+        var changed = _volume with
+                              {
+                                  Version = _volume.Version + 1,
+                                  Label = "New label"
+                              };
+
+        _collection.Store(changed);
+
+        await PullAsync(cut);
+
+        coverResponse.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+
+        var update = Assert.IsType<UpdateVolumeCommand>(_collection.SentCommands[1][0]);
+
+        Assert.Equal((_volume.Version, changed.ReleaseDate, changed.Label), (update.BaseVersion, update.ReleaseDate, update.Label));
+        Assert.Equal((Isbn, changed.CoverImageId), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.CoverImageId));
+        Assert.DoesNotContain(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A repeated assignment also adds the cover that was stored before the answer was lost
+    /// </summary>
+    /// <param name="isStored">Whether the server has stored the commands before the answer was lost</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RepeatedAssignmentAddsCover(bool isStored)
+    {
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        LoseAnswer(isStored, true);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan"], SentTypes);
+
+        RestoreServer();
+
+        await ClickAsync(cut, AssignmentSelector, TryAgainText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["UpdateVolume ResolveUnresolvedScan", "SetVolumeCover", "MarkVolumeReceived"], SentTypes.Skip(2));
+
+        var volume = Store.FindVolume(_volume.Id);
+
+        Assert.Equal((Isbn, _lookedUpDate, VolumeStatus.Received), (volume?.Isbn, volume?.ReleaseDate, volume?.Status));
+        Assert.NotNull(volume?.CoverImageId);
+        Assert.Equal($"{CoverPath}{volume.CoverImageId}", Assert.Single(Server.Requests, request => request.Method == HttpMethod.Put).Path);
+    }
+
+    /// <summary>
+    /// A volume that is already received gets the values it lacks as well and keeps its date of receipt
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReceivedVolumeGetsMissingValues()
+    {
+        _collection.Store(_volume with
+                                  {
+                                      Status = VolumeStatus.Received,
+                                      ReceivedAt = DateTimeOffset.UnixEpoch.AddDays(1),
+                                      CoverImageId = null,
+                                      ReleaseDate = null
+                                  });
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        Assert.Equal(AddsCoverAndReleaseDateText, Assert.Single(cut.FindAll(HintSelector)).TextContent);
+
+        await ClickAsync(cut, AssignmentSelector, AssignOnlyText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "SetVolumeCover"], SentTypes);
+
+        var volume = Store.FindVolume(_volume.Id);
+
+        Assert.Equal((Isbn, _lookedUpDate, DateTimeOffset.UnixEpoch.AddDays(1)), (volume?.Isbn, volume?.ReleaseDate, volume?.ReceivedAt));
+        Assert.NotNull(volume?.CoverImageId);
+    }
+
+    /// <summary>
+    /// The hint moves the buttons, so they are locked for a moment after a volume with other gaps was chosen. A new volume has no hint
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangedOfferLocksButtons()
+    {
+        var other = SyncTestData.CreateVolume(_edition, 28);
+
+        _collection.Store(other);
+
+        StubLookup(_fullMetadata);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+        await UnlockAsync(cut);
+
+        Assert.Empty(cut.FindAll(HintSelector));
+        Assert.False(FindButton(cut, AssignmentSelector, AssignAndReceiveText).HasAttribute("disabled"));
+
+        await cut.Find(VolumeSelector).ChangeAsync(other.Id.ToString());
+
+        Assert.Single(cut.FindAll(HintSelector));
+        Assert.True(FindButton(cut, AssignmentSelector, AssignAndReceiveText).HasAttribute("disabled"));
+
+        await UnlockAsync(cut);
+
+        Assert.False(FindButton(cut, AssignmentSelector, AssignAndReceiveText).HasAttribute("disabled"));
+
+        await cut.Find(VolumeSelector).ChangeAsync("new");
+
+        Assert.Empty(cut.FindAll(HintSelector));
+    }
+
+    /// <summary>
+    /// A volume that is already received and lacks nothing only gets the ISBN: it keeps its date of receipt, and there is no receipt to undo
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -490,7 +861,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         var cut = await RenderPageAsync();
 
         await ScanAsync(cut, Isbn);
-        await ClickAsync(cut, AssignmentSelector, "Assign ISBN");
+        await ClickAsync(cut, AssignmentSelector, AssignOnlyText);
         await WaitForAnswersAsync(cut);
 
         Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan"], SentTypes);
@@ -578,7 +949,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         Assert.Equal((_edition.Id, 26m, VolumeStatus.Received, month == null ? (DateOnly?)null : new DateOnly(2003, 4, 15)), (volume.EditionId, volume.Number, volume.Status, volume.ReleaseDate));
         Assert.Equal($"{CoverPath}{volume.CoverImageId}", Assert.Single(Server.Requests, request => request.Method == HttpMethod.Put).Path);
         Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.DoesNotContain("without its cover", GetResult(cut), StringComparison.Ordinal);
+        Assert.DoesNotContain(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -599,7 +970,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         Assert.Equal(["CreateUnresolvedScan", "CreateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
         Assert.Equal(VolumeStatus.Received, Store.FindVolumeByIsbn(Isbn)?.Status);
-        Assert.Contains("The volume was created without its cover.", GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1434,6 +1805,29 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
                                   {
                                       IsDeleted = true
                                   });
+    }
+
+    /// <summary>
+    /// Removes values of the volume without an ISBN on the server
+    /// </summary>
+    /// <param name="hasCover">Whether the volume keeps its cover</param>
+    /// <param name="hasReleaseDate">Whether the volume keeps its release date</param>
+    private void StoreVolumeWithGaps(bool hasCover = false, bool hasReleaseDate = false)
+    {
+        _collection.Store(_volume with
+                                  {
+                                      CoverImageId = hasCover ? _volume.CoverImageId : null,
+                                      ReleaseDate = hasReleaseDate ? _volume.ReleaseDate : null
+                                  });
+    }
+
+    /// <summary>
+    /// Answers the requests that store the cover of the lookup
+    /// </summary>
+    /// <param name="statusCode">Status code of the answers</param>
+    private void StubCover(HttpStatusCode statusCode)
+    {
+        Server.RespondToPrefix(HttpMethod.Put, CoverPath, _ => new HttpResponseMessage(statusCode));
     }
 
     /// <summary>

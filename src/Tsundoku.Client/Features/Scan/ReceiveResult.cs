@@ -30,7 +30,7 @@ public sealed class ReceiveResult
     public bool IsAssigned { get; init; }
 
     /// <summary>
-    /// Whether the volume was created without the cover found by the lookup
+    /// Whether the volume was created or has got its ISBN without the cover of the lookup it should get
     /// </summary>
     public bool IsCoverMissing { get; init; }
 

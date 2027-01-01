@@ -249,6 +249,35 @@ public partial class IsbnAssignment : IDisposable
                                  && VolumeProposals.FindVolume(Store, editionId, _lookup?.Metadata?.VolumeNumber).HasOtherIsbn;
 
     /// <summary>
+    /// Whether the selected volume has no cover and gets the one of the lookup
+    /// </summary>
+    /// <remarks>
+    /// A cover the browser could not load is not on the screen, so the user cannot confirm it.
+    /// </remarks>
+    private bool OffersCover => _isNewVolume == false
+                                && SelectedVolume is { CoverImageId: null }
+                                && _lookup?.Metadata?.CoverImageUrl != null
+                                && _isCoverHidden == false;
+
+    /// <summary>
+    /// Release date of the lookup the selected volume gets, or <see langword="null"/> if the volume has one or the source does not know the day
+    /// </summary>
+    private DateOnly? OfferedReleaseDate => _isNewVolume == false && SelectedVolume is { ReleaseDate: null }
+                                                ? VolumeAssigner.GetFullDate(_lookup?.Metadata?.ReleaseDate)
+                                                : null;
+
+    /// <summary>
+    /// Text that tells what the selected volume gets besides the ISBN, or <see langword="null"/> if it gets nothing else
+    /// </summary>
+    private string? OfferText => (OffersCover, OfferedReleaseDate != null) switch
+                                 {
+                                     (true, true) => L["IsbnAssignment.AddsCoverAndReleaseDate"].Value,
+                                     (true, false) => L["IsbnAssignment.AddsCover"].Value,
+                                     (false, true) => L["IsbnAssignment.AddsReleaseDate"].Value,
+                                     _ => null
+                                 };
+
+    /// <summary>
     /// Whether the selection can be confirmed
     /// </summary>
     private bool CanSubmit => IsLocked == false
@@ -501,7 +530,7 @@ public partial class IsbnAssignment : IDisposable
     }
 
     /// <summary>
-    /// Assigns the ISBN to the selected volume or creates it
+    /// Assigns the ISBN to the selected volume, which also gets what the form announces, or creates the volume
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task SubmitAsync()
@@ -518,7 +547,7 @@ public partial class IsbnAssignment : IDisposable
         }
         else if (SelectedVolume is { } volume)
         {
-            await Assigner.AssignAsync(Isbn, volume);
+            await Assigner.AssignAsync(Isbn, volume, OffersCover, OfferedReleaseDate);
         }
     }
 
@@ -586,7 +615,7 @@ public partial class IsbnAssignment : IDisposable
     /// <returns>The state, which can be compared with another one</returns>
     private object GetLayout()
     {
-        return (View, Entry?.State, Owner?.Status, _isLookingUp, _lookup, Connectivity.IsOnline, _editionId, (_isNewVolume, HasOtherIsbn, GetCandidates().Count == 0, Number == null, IsRejected));
+        return (View, Entry?.State, Owner?.Status, _isLookingUp, _lookup, Connectivity.IsOnline, _editionId, (_isNewVolume, HasOtherIsbn, GetCandidates().Count == 0, Number == null, IsRejected, OffersCover, OfferedReleaseDate != null));
     }
 
     #endregion // Methods
