@@ -95,6 +95,11 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<VolumeReadOverride> VolumeReadOverrides => Set<VolumeReadOverride>();
 
     /// <summary>
+    /// Scanned ISBNs that were not known at the scan
+    /// </summary>
+    public DbSet<UnresolvedScan> UnresolvedScans => Set<UnresolvedScan>();
+
+    /// <summary>
     /// Commands that have already been applied
     /// </summary>
     public DbSet<CommandLog> CommandLogs => Set<CommandLog>();

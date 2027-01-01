@@ -1,6 +1,7 @@
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -595,7 +596,7 @@ public sealed class CommandProjectionTests
     public void CommandsForUnavailableEntitiesHaveNoEffect()
     {
         var changes = SyncTestData.CreateCommandsOfEveryType()
-                                  .Where(command => command is not (CreateSeriesCommand or CreateEditionCommand or CreateVolumeCommand or CreateOrderCommand or AddOrderItemCommand))
+                                  .Where(command => command is not (CreateSeriesCommand or CreateEditionCommand or CreateVolumeCommand or CreateOrderCommand or AddOrderItemCommand or CreateUnresolvedScanCommand))
                                   .ToList();
 
         var order = SyncTestData.CreateOrder();
@@ -636,6 +637,85 @@ public sealed class CommandProjectionTests
                                        EntityId = item.Id
                                    });
         }
+    }
+
+    /// <summary>
+    /// An unresolved scan is added once and resolved by the volume that has its ISBN
+    /// </summary>
+    [Fact]
+    public void UnresolvedScanIsCreatedAndResolved()
+    {
+        const string otherIsbn = "9783551756367";
+
+        var create = GetCommand<CreateUnresolvedScanCommand>() with
+                                                               {
+                                                                   Isbn = otherIsbn
+                                                               };
+
+        Apply(create);
+
+        Assert.Equal(new UnresolvedScanDto
+                     {
+                         Id = create.EntityId,
+                         Version = 1,
+                         Isbn = create.Isbn,
+                         ScannedAt = create.ScannedAt
+                     },
+                     Assert.Single(_state.UnresolvedScans.Values));
+        AssertNoEffect(create with
+                              {
+                                  CommandId = Guid.CreateVersion7()
+                              });
+
+        var resolve = new ResolveUnresolvedScanCommand
+                      {
+                          EntityId = create.EntityId,
+                          BaseVersion = 1,
+                          VolumeId = _volume.Id
+                      };
+
+        // The scan stays open if the assignment of the ISBN before it was rejected.
+        AssertNoEffect(resolve);
+
+        _state.Volumes[_volume.Id] = _volume with
+                                             {
+                                                 Isbn = otherIsbn
+                                             };
+
+        Apply(resolve);
+
+        Assert.Equal((_volume.Id, 2, false), (_state.UnresolvedScans[create.EntityId].ResolvedVolumeId, _state.UnresolvedScans[create.EntityId].Version, _state.UnresolvedScans[create.EntityId].IsDeleted));
+    }
+
+    /// <summary>
+    /// A dismissed scan is deleted and can neither be dismissed again nor resolved, and a missing volume resolves nothing
+    /// </summary>
+    [Fact]
+    public void UnresolvedScanIsDismissed()
+    {
+        var create = GetCommand<CreateUnresolvedScanCommand>();
+        var dismiss = new DismissUnresolvedScanCommand
+                      {
+                          EntityId = create.EntityId,
+                          BaseVersion = 1
+                      };
+        var resolve = new ResolveUnresolvedScanCommand
+                      {
+                          EntityId = create.EntityId,
+                          BaseVersion = 1,
+                          VolumeId = Guid.CreateVersion7()
+                      };
+
+        Apply(create);
+        AssertNoEffect(resolve);
+        Apply(dismiss);
+
+        Assert.Equal((2, true), (_state.UnresolvedScans[create.EntityId].Version, _state.UnresolvedScans[create.EntityId].IsDeleted));
+        AssertNoEffect(dismiss);
+        AssertNoEffect(resolve with
+                               {
+                                   VolumeId = _volume.Id
+                               });
     }
 
     /// <summary>
@@ -736,6 +816,7 @@ public sealed class CommandProjectionTests
         Assert.Equal(before.Orders, _state.Orders);
         Assert.Equal(before.OrderItems, _state.OrderItems);
         Assert.Equal(before.VolumeReadOverrides, _state.VolumeReadOverrides);
+        Assert.Equal(before.UnresolvedScans, _state.UnresolvedScans);
     }
 
     #endregion // Methods

@@ -1,5 +1,6 @@
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -367,6 +368,58 @@ public static class SyncCommandFactory
         return new DeleteOrderCommand
                {
                    EntityId = orderId,
+                   BaseVersion = baseVersion
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that stores an unresolved scan
+    /// </summary>
+    /// <param name="isbn">Scanned ISBN</param>
+    /// <param name="scannedAt">Point in time of the scan, or <see langword="null"/> for a fixed one</param>
+    /// <returns>The command with a new identifier of the scan</returns>
+    /// <remarks>
+    /// The fixed point in time has whole seconds: the database stores fewer digits than .NET, so the current time would be rounded.
+    /// </remarks>
+    public static CreateUnresolvedScanCommand CreateUnresolvedScan(string isbn, DateTimeOffset? scannedAt = null)
+    {
+        return new CreateUnresolvedScanCommand
+               {
+                   EntityId = Guid.CreateVersion7(),
+                   BaseVersion = 0,
+                   Isbn = isbn,
+                   ScannedAt = scannedAt ?? new DateTimeOffset(2026, 12, 20, 9, 30, 0, TimeSpan.Zero)
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that resolves an unresolved scan
+    /// </summary>
+    /// <param name="scanId">Identifier of the scan</param>
+    /// <param name="volumeId">Identifier of the volume with its ISBN</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <returns>The command</returns>
+    public static ResolveUnresolvedScanCommand ResolveUnresolvedScan(Guid scanId, Guid volumeId, long baseVersion = 1)
+    {
+        return new ResolveUnresolvedScanCommand
+               {
+                   EntityId = scanId,
+                   BaseVersion = baseVersion,
+                   VolumeId = volumeId
+               };
+    }
+
+    /// <summary>
+    /// Creates a command that dismisses an unresolved scan
+    /// </summary>
+    /// <param name="scanId">Identifier of the scan</param>
+    /// <param name="baseVersion">Version the command is based on</param>
+    /// <returns>The command</returns>
+    public static DismissUnresolvedScanCommand DismissUnresolvedScan(Guid scanId, long baseVersion = 1)
+    {
+        return new DismissUnresolvedScanCommand
+               {
+                   EntityId = scanId,
                    BaseVersion = baseVersion
                };
     }

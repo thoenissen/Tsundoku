@@ -51,5 +51,10 @@ public enum SyncCommandError
     /// <summary>
     /// The order item to cancel is already delivered
     /// </summary>
-    OrderItemDelivered
+    OrderItemDelivered,
+
+    /// <summary>
+    /// The volume does not have the ISBN of the scan to resolve
+    /// </summary>
+    IsbnMismatch
 }

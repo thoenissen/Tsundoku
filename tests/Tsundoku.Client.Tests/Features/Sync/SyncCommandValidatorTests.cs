@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -94,6 +95,34 @@ public sealed class SyncCommandValidatorTests
                                                            });
         AssertValidity(false,
                        Get<SetVolumeReadOverrideCommand>() with
+                                                           {
+                                                               VolumeId = Guid.Empty
+                                                           });
+    }
+
+    /// <summary>
+    /// An unresolved scan needs a valid ISBN and the time of the scan, and its resolution a volume
+    /// </summary>
+    [Fact]
+    public void ValuesOfUnresolvedScansAreChecked()
+    {
+        AssertValidity(false,
+                       Get<CreateUnresolvedScanCommand>() with
+                                                          {
+                                                              Isbn = null!
+                                                          });
+        AssertValidity(false,
+                       Get<CreateUnresolvedScanCommand>() with
+                                                          {
+                                                              Isbn = "9783551790018"
+                                                          });
+        AssertValidity(false,
+                       Get<CreateUnresolvedScanCommand>() with
+                                                          {
+                                                              ScannedAt = default
+                                                          });
+        AssertValidity(false,
+                       Get<ResolveUnresolvedScanCommand>() with
                                                            {
                                                                VolumeId = Guid.Empty
                                                            });

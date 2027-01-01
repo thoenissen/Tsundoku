@@ -6,6 +6,7 @@ using Tsundoku.Data;
 using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Features.Orders;
 using Tsundoku.Server.Features.Progress;
+using Tsundoku.Server.Features.Scan;
 using Tsundoku.Server.Features.Series;
 using Tsundoku.Server.Features.Sync;
 using Tsundoku.Server.Features.Volumes;
@@ -116,6 +117,7 @@ public sealed class SyncCommandExecutorTests : IClassFixture<PostgreSqlFixture>
                                        new VolumeCommandHandler(context, orderItemUpdater, readOverrideUpdater, TimeProvider.System),
                                        new OrderCommandHandler(context),
                                        new VolumeReadOverrideCommandHandler(context, auditUserProvider),
+                                       new UnresolvedScanCommandHandler(context, auditUserProvider),
                                        TimeProvider.System,
                                        auditUserProvider,
                                        NullLogger<SyncCommandExecutor>.Instance);

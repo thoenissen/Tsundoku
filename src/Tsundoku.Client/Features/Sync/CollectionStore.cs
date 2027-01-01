@@ -1,6 +1,7 @@
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -281,6 +282,18 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Gets the scans of all users that are neither resolved nor dismissed
+    /// </summary>
+    /// <returns>The scans in no particular order, of which several can have the same ISBN</returns>
+    public IReadOnlyList<UnresolvedScanDto> GetUnresolvedScans()
+    {
+        return _view.UnresolvedScans
+                    .Values
+                    .Where(scan => scan.IsDeleted == false && scan.ResolvedVolumeId == null)
+                    .ToList();
+    }
+
+    /// <summary>
     /// Gets all users
     /// </summary>
     /// <returns>The users ordered by their creation, so that every client shows them in the same order</returns>
@@ -368,6 +381,7 @@ public sealed class CollectionStore
         Upsert(_confirmed.OrderItems, changes.OrderItems);
         Upsert(_confirmed.ReadingProgress, changes.ReadingProgress);
         Upsert(_confirmed.VolumeReadOverrides, changes.VolumeReadOverrides);
+        Upsert(_confirmed.UnresolvedScans, changes.UnresolvedScans);
         Upsert(_confirmed.Users, changes.Users);
 
         _pending.RemoveAll(pending => pending.IsAcknowledged);

@@ -100,6 +100,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         Assert.Empty(second.OrderItems);
         Assert.Empty(second.ReadingProgress);
         Assert.Empty(second.VolumeReadOverrides);
+        Assert.Empty(second.UnresolvedScans);
         Assert.Empty(second.Users);
     }
 
@@ -285,7 +286,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         {
             var root = document.RootElement;
 
-            Assert.Equal(["cursor", "editions", "orderItems", "orders", "readingProgress", "series", "timeZone", "users", "volumeReadOverrides", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(["cursor", "editions", "orderItems", "orders", "readingProgress", "series", "timeZone", "unresolvedScans", "users", "volumeReadOverrides", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             Assert.Equal(["avatarImageId", "displayName", "id", "isDeleted", "version"],
                          Assert.Single(root.GetProperty("users").EnumerateArray()).EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         }

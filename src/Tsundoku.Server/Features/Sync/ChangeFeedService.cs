@@ -14,8 +14,8 @@ namespace Tsundoku.Server.Features.Sync;
 /// Provides the changes of the collection since a cursor
 /// </summary>
 /// <remarks>
-/// The feed contains series, editions, volumes, orders, order items, the reading progress and the manual read states of all users, and the
-/// users themselves, of whom only the name and the avatar are returned. Cover images are synchronized entities as well, but they are not part
+/// The feed contains series, editions, volumes, orders, order items, the reading progress, the manual read states and the unresolved scans of
+/// all users, and the users themselves, of whom only the name and the avatar are returned. Cover images are synchronized entities as well, but they are not part
 /// of the feed because of their data. Every response also carries the configured time zone, which is the only setting returned to clients.
 /// </remarks>
 public sealed class ChangeFeedService
@@ -72,6 +72,7 @@ public sealed class ChangeFeedService
             var orderItems = await GetChangedAsync(_context.OrderItems, since, cancellationToken);
             var readingProgress = await GetChangedAsync(_context.ReadingProgress, since, cancellationToken);
             var readOverrides = await GetChangedAsync(_context.VolumeReadOverrides, since, cancellationToken);
+            var unresolvedScans = await GetChangedAsync(_context.UnresolvedScans, since, cancellationToken);
             var users = await GetChangedAsync(_context.AppUsers, since, cancellationToken);
 
             var cursor = series.Concat<EntityBase>(editions)
@@ -80,6 +81,7 @@ public sealed class ChangeFeedService
                                .Concat(orderItems)
                                .Concat(readingProgress)
                                .Concat(readOverrides)
+                               .Concat(unresolvedScans)
                                .Concat(users)
                                .Select(entity => entity.ChangeSequence)
                                .Append(since)
@@ -94,6 +96,7 @@ public sealed class ChangeFeedService
                        OrderItems = orderItems.ConvertAll(SyncDtoMapper.ToDto),
                        ReadingProgress = readingProgress.ConvertAll(SyncDtoMapper.ToDto),
                        VolumeReadOverrides = readOverrides.ConvertAll(SyncDtoMapper.ToDto),
+                       UnresolvedScans = unresolvedScans.ConvertAll(SyncDtoMapper.ToDto),
                        Users = users.ConvertAll(SyncDtoMapper.ToDto),
                        Cursor = cursor,
                        TimeZone = _generalOptions.CurrentValue.TimeZone

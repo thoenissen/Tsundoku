@@ -1,6 +1,7 @@
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -171,6 +172,23 @@ public static class SyncTestData
     }
 
     /// <summary>
+    /// Creates an open unresolved scan
+    /// </summary>
+    /// <param name="isbn">Scanned ISBN</param>
+    /// <param name="day">Day of the scan in December 2026</param>
+    /// <returns>The scan</returns>
+    public static UnresolvedScanDto CreateUnresolvedScan(string isbn = Isbn, int day = 1)
+    {
+        return new UnresolvedScanDto
+               {
+                   Id = Guid.CreateVersion7(),
+                   Version = 1,
+                   Isbn = isbn,
+                   ScannedAt = new DateTimeOffset(2026, 12, day, 12, 0, 0, TimeSpan.Zero)
+               };
+    }
+
+    /// <summary>
     /// Creates a response of the change feed
     /// </summary>
     /// <param name="cursor">New cursor</param>
@@ -199,6 +217,7 @@ public static class SyncTestData
                    OrderItems = entities.OfType<OrderItemDto>().ToList(),
                    ReadingProgress = entities.OfType<ReadingProgressDto>().ToList(),
                    VolumeReadOverrides = entities.OfType<VolumeReadOverrideDto>().ToList(),
+                   UnresolvedScans = entities.OfType<UnresolvedScanDto>().ToList(),
                    Users = entities.OfType<UserDto>().ToList(),
                    Cursor = cursor,
                    TimeZone = timeZone
@@ -277,7 +296,7 @@ public static class SyncTestData
     /// <returns>The commands</returns>
     public static IReadOnlyList<SyncCommand> CreateCommandsOfEveryType()
     {
-        return [.. CreateCollectionCommands(), .. CreateOrderCommands()];
+        return [.. CreateCollectionCommands(), .. CreateOrderCommands(), .. CreateUnresolvedScanCommands()];
     }
 
     /// <summary>
@@ -396,6 +415,34 @@ public static class SyncTestData
                        UserId = Guid.CreateVersion7(),
                        VolumeId = Guid.CreateVersion7(),
                        IsRead = true
+                   }
+               ];
+    }
+
+    /// <summary>
+    /// Creates a valid command of every type that changes an unresolved scan
+    /// </summary>
+    /// <returns>The commands</returns>
+    private static IReadOnlyList<SyncCommand> CreateUnresolvedScanCommands()
+    {
+        return [
+                   new CreateUnresolvedScanCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 0,
+                       Isbn = Isbn,
+                       ScannedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.FromHours(1))
+                   },
+                   new ResolveUnresolvedScanCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 17,
+                       VolumeId = Guid.CreateVersion7()
+                   },
+                   new DismissUnresolvedScanCommand
+                   {
+                       EntityId = Guid.CreateVersion7(),
+                       BaseVersion = 18
                    }
                ];
     }

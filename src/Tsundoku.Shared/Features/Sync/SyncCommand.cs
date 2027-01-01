@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -34,6 +35,9 @@ namespace Tsundoku.Shared.Features.Sync;
 [JsonDerivedType(typeof(AddOrderItemCommand), "AddOrderItem")]
 [JsonDerivedType(typeof(UpdateOrderItemCommand), "UpdateOrderItem")]
 [JsonDerivedType(typeof(CancelOrderItemCommand), "CancelOrderItem")]
+[JsonDerivedType(typeof(CreateUnresolvedScanCommand), "CreateUnresolvedScan")]
+[JsonDerivedType(typeof(ResolveUnresolvedScanCommand), "ResolveUnresolvedScan")]
+[JsonDerivedType(typeof(DismissUnresolvedScanCommand), "DismissUnresolvedScan")]
 public abstract record SyncCommand
 {
     #region Properties

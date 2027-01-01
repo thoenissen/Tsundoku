@@ -1,5 +1,6 @@
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
@@ -51,7 +52,9 @@ public static class SyncCommandValidator
                    OrderDataCommand data => AreOrderValuesValid(data),
                    AddOrderItemCommand add => add.OrderId != Guid.Empty && add.VolumeId != Guid.Empty && IsPriceValid(add.Price),
                    OrderItemDataCommand data => IsPriceValid(data.Price),
-                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or DeleteOrderCommand or MarkVolumeReceivedCommand or CancelOrderItemCommand => true,
+                   CreateUnresolvedScanCommand create => create.Isbn != null && IsIsbnValid(create.Isbn) && create.ScannedAt != default,
+                   ResolveUnresolvedScanCommand resolve => resolve.VolumeId != Guid.Empty,
+                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or DeleteOrderCommand or MarkVolumeReceivedCommand or CancelOrderItemCommand or DismissUnresolvedScanCommand => true,
                    _ => false
                };
     }
