@@ -14,11 +14,14 @@ Verdict: running
 
 | Decision | Reason | Source |
 |---|---|---|
+| Read MARC 245 in addition to 490/800/830 and extend concept 8.2 accordingly | Extends the concept instead of contradicting it; the first acceptance criterion fails for most manga records otherwise | `01-planner.md` |
 
 ## Follow-up candidates
 
-None.
+- Show and store the covers of the metadata lookup (`01-planner.md`)
+- Covers for German volumes, which the DNB does not provide (`01-planner.md`)
+- Text of the Google Books key on the system settings page (`01-planner.md`)
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Plan reviewer writes `02-plan-reviewer.md` on `01-planner.md`.
