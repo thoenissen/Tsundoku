@@ -28,4 +28,4 @@ Verdict: running
 - "Try again" of an unanswered assignment resends the stored `UpdateVolume` with every value of the volume, so it can overwrite later edits if the first request was never stored (`05-reviewer.md`, `03-plan-reviewer.md` note 2). Asked the maintainer, answer pending.
 
 ## Next step
-The implementer adds the tests of note 1 (`06-implementer.md`), then a fresh reviewer checks the repair (`07-reviewer.md`). The maintainer's answer on the follow-up candidate is needed before the pull request.
+`07-reviewer.md` passes both issues. Waiting for the maintainer's answer on the follow-up candidate (recommended: issue with `bug`, `client`, milestone M7). Then section 7 of `squad/lead.md`: delete this directory and open the pull request.
