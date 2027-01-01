@@ -21,6 +21,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Remove="Features\Metadata\Recordings\**" />
+    <Content Remove="Features\Metadata\Recordings\**" />
+    <Content Include="Features\Metadata\Recordings\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

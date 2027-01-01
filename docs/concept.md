@@ -219,6 +219,7 @@ Tables and columns use snake_case names. Migrations live in `Tsundoku.Data` and 
 | `VolumeSuggestion` | `EditionId`, `Isbn`, `Title`, `Number`, `ReleaseDate`, `Source`, `State` (`Open` / `Accepted` / `Dismissed`) |
 | `NotificationLog` | `UserId`, `Kind`, `ReferenceId`, `SentAt` (unique per user/kind/reference) |
 | `CommandLog` | `CommandId`, `AppliedAt` (idempotency of offline commands) |
+| `MetadataCacheEntry` | `Isbn`, `Content` (result of a metadata lookup as JSON), `ExpiresAt` |
 | `SystemSetting` | `Key`, `Value`, `IsSecret` |
 
 There is exactly one shared collection, so no collection entity is needed.
@@ -228,6 +229,8 @@ The uniqueness of `Isbn` and `AniListMediaId` ignores tombstones, so a deleted s
 An order is created together with its items and has at least one of them. The address of an order is shown as a link, so other schemes than `http` and `https` are rejected. Deleting a volume, alone or with its edition or series, tombstones its order items in every state. The order itself stays, even without items. Deleting an order tombstones its items in every state as well. The volumes stay, and their status follows [7.1](#71-volume-status).
 
 `SystemSetting` is never synchronized to clients; only the value of the time zone is returned with the change feed (see [9](#9-offline-support)). It does not derive from the common base entity, and `Key` is its primary key. The system settings page reads the non-secret values through its own endpoint (see [5.1](#51-principle)).
+
+`MetadataCacheEntry` is never synchronized to clients either. It does not derive from the common base entity, and `Isbn` is its primary key (see [8.2](#82-metadata-lookup-by-isbn)).
 
 Two users may link the same AniList account, so `AniListUserId` is not unique.
 
@@ -309,13 +312,19 @@ Read state belongs to the series (AniList media), so it applies to all editions 
 
 ### 8.2 Metadata lookup by ISBN
 
-Providers are queried in this order until one returns a result:
+`GET /api/metadata/isbn/{isbn}` returns title, series, volume number, publisher, release date and cover address of an ISBN-13. The answer is `200` with the result, `400` if the ISBN is invalid, `404` if no provider knows the ISBN, or `502` if there is no result and at least one provider has failed.
 
-1. **Deutsche Nationalbibliothek (DNB) SRU**: `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml`. No API key. Provides title, series and volume number (MARC 490/800), publisher and publication date. Best source for German editions.
-2. **Google Books**: `https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}`. API key optional.
+Providers are queried in this order until one returns a result. A provider that has no result, fails or does not answer within 10 seconds is followed by the next one:
+
+1. **Deutsche Nationalbibliothek (DNB) SRU**: `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml`. No API key. Provides title, series and volume number, publisher and publication date. Series and volume number are read from MARC 490/800/830 or, because most manga records only have them there, from the title in MARC 245. Best source for German editions, but without covers.
+2. **Google Books**: `https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}`. API key optional, but Google currently rejects every request without one. This counts as no result and not as a failure.
 3. **Open Library**: `https://openlibrary.org/isbn/{isbn}.json`, covers from `https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg`.
 
-Results are cached.
+Google Books and Open Library only name the series within the title or subtitle. Series and volume number are therefore a proposal the user confirms. An ISBN that belongs to several volumes, such as the one of a box, has no volume number and no release date of a single volume.
+
+The release date consists of a year with an optional month and day, because most sources do not know the day and it must not be invented. The cover address is the one at the source, which the browser cannot load because of the Content Security Policy.
+
+Results are cached in the database for 30 days. Not cached are a lookup without a result, because announced volumes are added at any time, and a result that was only found after another provider had failed, because it can be poorer than the one of the failed provider.
 
 ### 8.3 New volume detection
 

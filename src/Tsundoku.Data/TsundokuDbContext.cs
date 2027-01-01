@@ -99,6 +99,11 @@ public class TsundokuDbContext : DbContext, IDataProtectionKeyContext
     /// </summary>
     public DbSet<CommandLog> CommandLogs => Set<CommandLog>();
 
+    /// <summary>
+    /// Cached metadata of ISBNs
+    /// </summary>
+    public DbSet<MetadataCacheEntry> MetadataCacheEntries => Set<MetadataCacheEntry>();
+
     #endregion // Properties
 
     #region Methods
