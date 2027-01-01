@@ -158,13 +158,17 @@ public sealed class ScanSession
             return LastResult.Outcome;
         }
 
+        // If the undo of an own receipt is unconfirmed, the new receipt continues the earlier one, whatever the server has stored of the undo.
+        var isContinued = isUnconfirmed && earlierReceipt?.IsOwn == true;
+
         // Always a new command: the server would answer a repeated one as a duplicate, even if the volume was changed again after it.
         var receipt = new ScanReceipt
                       {
                           Volume = volume,
-                          PreviousStatus = earlierReceipt != null && isUnconfirmed
+                          PreviousStatus = earlierReceipt != null && isContinued
                                                ? earlierReceipt.PreviousStatus
                                                : volume.Status,
+                          IsOwn = isContinued,
                           Commands = [VolumeCommands.MarkReceived(volume)]
                       };
 
@@ -189,7 +193,7 @@ public sealed class ScanSession
     }
 
     /// <summary>
-    /// Checks whether a receipt can be undone, which is only possible as long as the volume is still received
+    /// Checks whether a receipt can be undone, which is only possible if it is certainly the scan's own and the volume is still received
     /// </summary>
     /// <param name="receipt">Receipt</param>
     /// <returns><see langword="true"/> if the receipt can be undone</returns>
@@ -197,6 +201,7 @@ public sealed class ScanSession
     {
         return receipt.IsRunning == false
                && receipt.Problem == ScanReceiptProblem.None
+               && receipt.IsOwn
                && _store.FindVolume(receipt.Volume.Id)?.Status == VolumeStatus.Received;
     }
 
@@ -259,6 +264,22 @@ public sealed class ScanSession
     }
 
     /// <summary>
+    /// Checks whether the answer of the server proves that a receipt has changed the volume from the status the store showed at the scan
+    /// </summary>
+    /// <param name="receipt">Receipt</param>
+    /// <param name="results">Results of its commands, or <see langword="null"/> if the server did not answer</param>
+    /// <returns><see langword="true"/> if it is proven</returns>
+    /// <remarks>
+    /// <see cref="SyncCommandStatus.Conflict"/> means that the volume had been changed elsewhere, perhaps to received.
+    /// <see cref="SyncCommandStatus.Duplicate"/> hides whether the lost first answer was a conflict.
+    /// </remarks>
+    private static bool IsProvenOwn(ScanReceipt receipt, IReadOnlyList<SyncCommandResult>? results)
+    {
+        return receipt.Volume.Status != VolumeStatus.Received
+               && results?.All(result => result.Status == SyncCommandStatus.Applied) == true;
+    }
+
+    /// <summary>
     /// Sends the commands of a receipt and takes over the answer, unless a newer scan has replaced the receipt in the meantime
     /// </summary>
     /// <param name="receipt">Receipt</param>
@@ -274,6 +295,9 @@ public sealed class ScanSession
 
         receipt.IsRunning = false;
         receipt.Problem = GetProblem(results);
+
+        // An undo is only sent for an own receipt, which stays one whatever the answer to the undo is.
+        receipt.IsOwn = receipt.IsOwn || IsProvenOwn(receipt, results);
 
         if (_receipts.Contains(receipt) == false)
         {

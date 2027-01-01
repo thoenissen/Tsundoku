@@ -21,6 +21,15 @@ public sealed class ScanReceipt
     public required VolumeStatus PreviousStatus { get; init; }
 
     /// <summary>
+    /// Whether it is certain that the scan itself has received the volume
+    /// </summary>
+    /// <remarks>
+    /// If not, somebody else may have received the volume before, or <see cref="PreviousStatus"/> may be outdated, so the receipt must not
+    /// be undone.
+    /// </remarks>
+    public bool IsOwn { get; set; }
+
+    /// <summary>
     /// Commands of the last change, which are kept to send the same instances again
     /// </summary>
     public required IReadOnlyList<SyncCommand> Commands { get; set; }

@@ -199,7 +199,8 @@ public sealed class CollectionServerStub
     }
 
     /// <summary>
-    /// Executes commands and creates the answer; commands applied before are reported as duplicates
+    /// Executes commands and creates the answer. Like the server, it reports commands applied before as duplicates, and commands based on
+    /// another version than the stored one as conflicts.
     /// </summary>
     /// <param name="commands">Commands</param>
     /// <param name="reject">Returns the reason of rejecting a command, or <see langword="null"/> to apply it</param>
@@ -211,6 +212,7 @@ public sealed class CollectionServerStub
         foreach (var command in commands)
         {
             var isDuplicate = _appliedCommandIds.Contains(command.CommandId);
+            var isConflict = FindVersion(command.EntityId) is { } version && version != command.BaseVersion;
             var error = isDuplicate ? null : reject(command);
 
             if (isDuplicate == false && error == null)
@@ -224,7 +226,7 @@ public sealed class CollectionServerStub
                             Status = (isDuplicate, error) switch
                                      {
                                          (true, _) => SyncCommandStatus.Duplicate,
-                                         (_, null) => SyncCommandStatus.Applied,
+                                         (_, null) => isConflict ? SyncCommandStatus.Conflict : SyncCommandStatus.Applied,
                                          _ => SyncCommandStatus.Rejected
                                      },
                             Error = error
@@ -262,6 +264,25 @@ public sealed class CollectionServerStub
     private static IReadOnlyList<SyncCommand> ReadCommands(string? body)
     {
         return JsonSerializer.Deserialize<SyncCommandsRequest>(body ?? string.Empty, JsonSerializerOptions.Web)?.Commands ?? [];
+    }
+
+    /// <summary>
+    /// Finds the version of a stored entity
+    /// </summary>
+    /// <param name="id">Identifier of the entity</param>
+    /// <returns>The version, or <see langword="null"/> if the entity is not stored</returns>
+    private long? FindVersion(Guid id)
+    {
+        IEnumerable<SyncEntityDto> entities = [
+                                                  .. _stored.Series.Values,
+                                                  .. _stored.Editions.Values,
+                                                  .. _stored.Volumes.Values,
+                                                  .. _stored.Orders.Values,
+                                                  .. _stored.OrderItems.Values,
+                                                  .. _stored.VolumeReadOverrides.Values
+                                              ];
+
+        return entities.FirstOrDefault(entity => entity.Id == id)?.Version;
     }
 
     #endregion // Methods
