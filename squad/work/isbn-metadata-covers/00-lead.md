@@ -30,4 +30,4 @@ Instructions given with the run:
 
 ## Next step
 
-Implementer implements `01-planner.md` with the notes as decided above (`03-implementer.md`).
+Reviewer reviews the change (`04-reviewer.md`).
