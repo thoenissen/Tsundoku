@@ -9,6 +9,9 @@ Verdict: running
 ## Maintainer answers
 
 - Instruction at the start of the run: in addition to the normal checks, the layout of the changed pages is checked in Chromium against a stubbed API, at phone and desktop width, in German and in English. The implementer and the reviewer each do this check and report what they looked at. Chromium and Playwright are pre-installed in the sandbox (`require('playwright')` works from any directory, `chromium.launch()` needs no options). Scripts and screenshots stay outside the repository.
+- Question 1 of `01-planner.md` (where the scanner is reachable): option A, `/scan` shows the scanner and the last scanned ISBN.
+- Question 2 of `01-planner.md` (vendoring `zxing-wasm` 3.1.9): option A, yes.
+- General: the concept is not law. Where a better solution exists, the run may deviate from it; the concept is then updated in the same pull request (`AGENTS.md`).
 
 ## Decisions
 
@@ -21,4 +24,4 @@ Verdict: running
 
 ## Next step
 
-Waiting for the maintainer's answers to the two open questions of `01-planner.md` (where the scanner is reachable; vendoring `zxing-wasm`). Then the plan reviewer writes `02-plan-reviewer.md`.
+Planner folds the answers into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
