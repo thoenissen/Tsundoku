@@ -39,6 +39,8 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 | Finding #4: the rule of #2 holds without an exception. Undo is offered only when the answer of the server shows that the receipt is the scan's own, also for a scan after an unconfirmed undo. The expectations of `RescanAfterUnconfirmedUndoReceivesVolume` that contradict this are changed; that the volume ends up received stays asserted. The concept names no exception | One rule is simpler to state and to check, and a missing undo does no damage | `09-reviewer.md` #4 |
 | Accepted: both deviations of the second repair round ("Try again" of an unconfirmed undo disappears once the store shows another receipt; a later undo restores the status shown at the scan) | Both follow from the rule of #2 to #4. Named under `Review notes` | `10-implementer.md` |
 | Accepted as remaining: the cases listed in `10-implementer.md` as what remains, including the theoretical one that needs a lost undo, a scan while it runs, and three changes elsewhere within moments | Covered by "last write wins" in section 9 of the concept; the status can be corrected on the page of the volume; more code would not be in proportion | `10-implementer.md` |
+| Note #5 is not repaired | Covered by the remaining cases accepted above | `11-reviewer.md` #5 |
+| Note #6 is corrected by the implementer without another review, because only a documentation comment changes | The comment must describe the code | `11-reviewer.md` #6 |
 
 ## Environment
 
@@ -53,4 +55,4 @@ None. The candidate of `08-implementer.md` (undo of a later receipt by somebody 
 
 ## Next step
 
-A fresh reviewer writes `11-reviewer.md` on the delta against `9f2f599`.
+The review passed. The implementer corrects the comment of note #6 and writes `12-implementer.md`; then publish. There are no follow-up candidates to decide.
