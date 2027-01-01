@@ -69,8 +69,8 @@ public static class MetadataEndpoints
     /// <param name="response">Current response</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>
-    /// The image; 400 if the ISBN is invalid, 404 if no provider has a cover, or 502 if there is no cover and a provider has failed or if the
-    /// source does not provide a valid image, all without cache headers
+    /// The image; 400 if the ISBN is invalid, 404 if no provider has a cover, or 502 if there is no cover and a provider has failed or if no
+    /// source provides a valid image, all without cache headers
     /// </returns>
     private static async Task<IResult> GetCoverAsync(string isbn, MetadataLookupService service, CoverImageDownloader downloader, HttpResponse response, CancellationToken cancellationToken)
     {
@@ -79,27 +79,17 @@ public static class MetadataEndpoints
             return Results.BadRequest();
         }
 
-        var result = await service.FindAsync(isbn, cancellationToken);
+        return await UseCoverAsync(await service.FindAsync(isbn, cancellationToken),
+                                   async url =>
+                                   {
+                                       var image = await downloader.DownloadAsync(url, cancellationToken);
 
-        if (result.Metadata?.CoverImageUrl is not { } url)
-        {
-            return CreateMissingResponse(result);
-        }
+                                       response.Headers.CacheControl = CoverCacheControl;
 
-        try
-        {
-            var image = await downloader.DownloadAsync(new Uri(url), cancellationToken);
+                                       CoverEndpoints.RestrictToSameOrigin(response);
 
-            response.Headers.CacheControl = CoverCacheControl;
-
-            CoverEndpoints.RestrictToSameOrigin(response);
-
-            return Results.Bytes(image.Data, image.ContentType);
-        }
-        catch (CoverImageException)
-        {
-            return Results.StatusCode(StatusCodes.Status502BadGateway);
-        }
+                                       return Results.Bytes(image.Data, image.ContentType);
+                                   });
     }
 
     /// <summary>
@@ -112,8 +102,8 @@ public static class MetadataEndpoints
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>
     /// 201 if the image was stored, 204 if the same image is already stored under the identifier, or 409 if the identifier belongs to another or a deleted image;
-    /// 400 if the ISBN is invalid or the identifier is no UUID v7, 404 if no provider has a cover, or 502 if there is no cover and a provider has failed or if the
-    /// source does not provide a valid image
+    /// 400 if the ISBN is invalid or the identifier is no UUID v7, 404 if no provider has a cover, or 502 if there is no cover and a provider has failed or if no
+    /// source provides a valid image
     /// </returns>
     private static async Task<IResult> StoreCoverAsync(string isbn, Guid id, MetadataLookupService service, CoverImageService covers, CancellationToken cancellationToken)
     {
@@ -123,21 +113,36 @@ public static class MetadataEndpoints
             return Results.BadRequest();
         }
 
-        var result = await service.FindAsync(isbn, cancellationToken);
+        return await UseCoverAsync(await service.FindAsync(isbn, cancellationToken),
+                                   async url => CoverEndpoints.CreateStoreResponse(id, await covers.StoreFromUrlAsync(id, url, cancellationToken)));
+    }
 
-        if (result.Metadata?.CoverImageUrl is not { } url)
+    /// <summary>
+    /// Uses the cover of a result or, if it cannot be downloaded or is invalid, the smaller one of another source
+    /// </summary>
+    /// <param name="result">Result of the lookup</param>
+    /// <param name="useCoverAsync">Downloads the cover of an address and creates the response; throws a <see cref="CoverImageException"/> if there is no valid image</param>
+    /// <returns>The created response; 404 if no provider has a cover, or 502 if there is no cover and a provider has failed or if no source provides a valid image</returns>
+    private static async Task<IResult> UseCoverAsync(MetadataLookupResult result, Func<Uri, Task<IResult>> useCoverAsync)
+    {
+        if (result.Metadata is not { CoverImageUrl: { } coverImageUrl } metadata)
         {
             return CreateMissingResponse(result);
         }
 
-        try
+        foreach (var url in new[] { coverImageUrl, metadata.FallbackCoverImageUrl }.OfType<string>())
         {
-            return CoverEndpoints.CreateStoreResponse(id, await covers.StoreFromUrlAsync(id, new Uri(url), cancellationToken));
+            try
+            {
+                return await useCoverAsync(new Uri(url));
+            }
+            catch (CoverImageException)
+            {
+                // The downloader has logged the reason. The next address, if there is one, replaces this cover.
+            }
         }
-        catch (CoverImageException)
-        {
-            return Results.StatusCode(StatusCodes.Status502BadGateway);
-        }
+
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 
     /// <summary>

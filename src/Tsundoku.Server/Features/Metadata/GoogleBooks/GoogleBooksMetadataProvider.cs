@@ -87,7 +87,8 @@ public sealed class GoogleBooksMetadataProvider : IMetadataProvider
                        VolumeNumber = volume?.VolumeNumber,
                        Publisher = info.Publisher,
                        ReleaseDate = MetadataReleaseDateParser.Parse(info.PublishedDate),
-                       CoverImageUrl = CreateCoverUrl(info.ImageLinks?.Thumbnail)
+                       CoverImageUrl = CreateCoverUrl(info.ImageLinks?.Thumbnail),
+                       FallbackCoverImageUrl = null
                    };
         }
 

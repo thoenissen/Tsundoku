@@ -1236,7 +1236,8 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
                                  {
                                      Year = 2003
                                  },
-                   CoverImageUrl = "https://example.com/cover.jpg"
+                   CoverImageUrl = "https://example.com/cover.jpg",
+                   FallbackCoverImageUrl = null
                };
     }
 

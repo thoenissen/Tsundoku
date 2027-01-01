@@ -50,7 +50,8 @@ public sealed class MetadataClientTests : ClientTestContext
                            Isbn = Isbn,
                            Source = MetadataSource.Dnb,
                            Title = "Title",
-                           VolumeNumber = 26
+                           VolumeNumber = 26,
+                           FallbackCoverImageUrl = null
                        };
 
         Server.Respond(HttpMethod.Get, LookupPath, HttpStatusCode.OK, metadata);

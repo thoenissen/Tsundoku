@@ -170,6 +170,25 @@ public sealed class MetadataLookupServiceTests : IClassFixture<PostgreSqlFixture
     }
 
     /// <summary>
+    /// A cached result still contains the smaller cover, which replaces the larger one if that cannot be downloaded
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SmallerCoverIsCached()
+    {
+        _server.RespondRecording(MetadataSource.Dnb, $"dnb-{Isbn}.xml");
+        _server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer.Replace("9781974700523", Isbn, StringComparison.Ordinal));
+        _server.Respond(MetadataSource.OpenLibrary, 200, """{ "title": "Another title", "covers": [1] }""");
+
+        var found = (await FindAsync()).Metadata;
+        var cached = (await FindAsync()).Metadata;
+
+        Assert.Equal(($"https://covers.openlibrary.org/b/isbn/{Isbn}-L.jpg", "https://books.google.com/books/content?id=abc&zoom=1"), (cached?.CoverImageUrl, cached?.FallbackCoverImageUrl));
+        Assert.Equal(found, cached);
+        Assert.Single(_server.GetRequests(MetadataSource.Dnb));
+    }
+
+    /// <summary>
     /// A lookup without a result is not cached, because the sources add announced volumes at any time
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -184,13 +203,14 @@ public sealed class MetadataLookupServiceTests : IClassFixture<PostgreSqlFixture
     }
 
     /// <summary>
-    /// Content that can no longer be read, for example after a change of the response, is replaced
+    /// Content that can no longer be read, for example a complete result stored before the response contained the smaller cover, is replaced
     /// </summary>
     /// <param name="content">Stored content</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData("no JSON")]
     [InlineData("{}")]
+    [InlineData($$"""{ "isbn": "{{Isbn}}", "source": "Dnb", "title": "Title", "seriesTitle": null, "volumeNumber": 1, "publisher": null, "releaseDate": null, "coverImageUrl": null }""")]
     public async Task UnreadableContentIsReplaced(string content)
     {
         _server.RespondRecording(MetadataSource.Dnb, $"dnb-{Isbn}.xml");

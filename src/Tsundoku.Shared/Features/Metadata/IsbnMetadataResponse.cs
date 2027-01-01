@@ -57,5 +57,15 @@ public sealed record IsbnMetadataResponse
     /// </remarks>
     public string? CoverImageUrl { get; init; }
 
+    /// <summary>
+    /// HTTPS address of a smaller cover at another source, which is used if the image of <see cref="CoverImageUrl"/> cannot be downloaded or is invalid,
+    /// or <see langword="null"/> if there is none
+    /// </summary>
+    /// <remarks>
+    /// The property is required although it can be <see langword="null"/>: a cached result without it cannot be read, therefore counts as not cached, and the
+    /// next lookup finds the smaller cover.
+    /// </remarks>
+    public required string? FallbackCoverImageUrl { get; init; }
+
     #endregion // Properties
 }

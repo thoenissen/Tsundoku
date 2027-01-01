@@ -50,10 +50,11 @@ public sealed class MetadataProviderChain
     /// <param name="isbn">Valid ISBN-13 without separators</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>
-    /// The first result, with the cover of a later provider if it has none itself or the later one is larger, and whether a failure can be the reason for a poorer result
+    /// The first result, with the cover of a later provider if it has none itself or the later one is larger, in which case the smaller one is kept as a fallback,
+    /// and whether a failure can be the reason for a poorer result
     /// </returns>
     /// <remarks>
-    /// Once a large cover was found, the failures during its search no longer count: another lookup could not improve the first result. A small
+    /// Once a large cover was found, the failures during its search no longer count: another lookup could at most add a smaller cover as a fallback. A small
     /// cover is returned with every failure, because the failed provider may have a large one.
     /// </remarks>
     public async Task<MetadataLookupResult> FindAsync(string isbn, CancellationToken cancellationToken)
@@ -78,7 +79,8 @@ public sealed class MetadataProviderChain
                 {
                     metadata = metadata with
                                         {
-                                            CoverImageUrl = result.CoverImageUrl
+                                            CoverImageUrl = result.CoverImageUrl,
+                                            FallbackCoverImageUrl = metadata.CoverImageUrl
                                         };
                 }
 
