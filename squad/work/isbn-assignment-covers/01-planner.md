@@ -185,7 +185,7 @@ With an API key for Google Books, a volume that Google Books and Open Library bo
 
 **Decision: fixed preference for Open Library.** Measured while planning, comparing the `-L` cover of Open Library with the Google Books cover at `zoom=1`:
 
-- 29 ISBNs of VIZ, Yen Press and Carlsen. Open Library had a cover for 26 of them, and it was larger in width and height every time: 196x293 to 355x500 (one 500x281) against 128x144 to 128x202.
+- 30 ISBNs of VIZ, Yen Press and Carlsen. Both sources had a cover for 26 of them, and the one of Open Library was larger in width and height every time: its smallest had 196x293 pixels, most had a height of 400 to 500, and one was 500x281. All covers of Google Books were 128 pixels wide and 144 to 202 high.
 - The Google covers were requested by ISBN at `books.google.com`, not through the API, for which there was no key.
 - The three ISBNs without a cover at Open Library have `"covers": null`, which `OpenLibraryMetadataProvider` already reads as no cover.
 
