@@ -17,6 +17,8 @@ Verdict: running
 
 | Decision | Reason | Source |
 |---|---|---|
+| Notes 1 to 4 of the plan review are part of the implementation, without a plan revision | They close small gaps in the plan and change no scope | `03-plan-reviewer.md` |
+| The pull request mentions that the camera stops in the background and restarts with a tap | Visible behavior the maintainer could overrule | `03-plan-reviewer.md`, note 5 |
 
 ## Follow-up candidates
 
@@ -24,4 +26,4 @@ Verdict: running
 
 ## Next step
 
-Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
+Implementer implements `02-planner.md` with notes 1 to 4 of `03-plan-reviewer.md` and writes `04-implementer.md`.
