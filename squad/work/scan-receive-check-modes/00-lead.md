@@ -15,7 +15,7 @@ Maintainer's instructions for the run, from the prompt that started it:
 
 ## Maintainer answers
 
-None yet.
+Q1 to Q5 of `01-planner.md` were asked in the chat; the answers are pending.
 
 ## Decisions
 
@@ -36,4 +36,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to Q1 to Q5 of `01-planner.md`. Then the planner folds them into `02-planner.md`, and the plan reviewer runs on it.
