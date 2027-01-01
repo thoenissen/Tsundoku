@@ -70,7 +70,7 @@ In a copy, each part of the rule was removed from `ScanSession` in turn (10 vari
 | 5 | Scan of a received volume without an unconfirmed change | the entry is unchanged, nothing is sent | `ReceivedVolumeShowsNoticeAndSendsNothing`, `RescanDuringReceiptIsNotSentTwice` |
 | 6 | Scan while the undo runs; undo stored, `Applied` | yes | `ScanDuringUndoKeepsNewReceipt` asserts the entry; the button: code |
 | 6a | as 6, undo not or partly stored | no | `UndoIsNotOfferedIfScanDuringLostUndoMeetsOtherReceipt`; partly stored gives `Conflict`: code |
-| 7 | Undo, `Applied`, `Conflict` or `Duplicate` | the entry is removed | `UndoRestoresVolumeAndOrderItem`, `UnansweredUndoIsRepeatedWithSameCommands`; `Conflict`: `UndoIsOfferedAfterFailedPull` |
+| 7 | Undo, `Applied`, `Conflict` or `Duplicate` | the entry is removed | `UndoRestoresVolumeAndOrderItem`, `UnansweredUndoIsRepeatedWithSameCommands`; `Conflict`: code |
 | 8 | Undo, rejected | no | `RejectedUndoIsReported` |
 | 9 | Undo, no answer; store shows the own receipt or a volume not received | "Try again" | `UnansweredUndoIsRepeatedWithSameCommands` |
 | 9a | as 9, store shows another receipt | no, no "Try again" | `UnansweredUndoIsNotRepeatedAfterVolumeWasReceivedElsewhere` |
