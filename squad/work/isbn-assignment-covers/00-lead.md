@@ -26,10 +26,11 @@ Answers to the open questions of 01-planner.md (all as recommended):
 | Decision | Reason | Source |
 |---|---|---|
 | The implementer does the Chromium layout check, the reviewer repeats it independently | Both roles have a shell, and the browser and Playwright are pre-installed | lead |
+| First plan revision: all blocking findings and all notes of 03-plan-reviewer.md go to the planner | The blocking findings follow from the concept and the answers; the notes are cheap to settle in the same revision | 03-plan-reviewer.md |
 
 ## Follow-up candidates
 - Offer the cover and release date of the lookup for an existing volume that has none (01-planner.md)
 - #39 should replace the in-memory queue of unsent scans by the outbox (01-planner.md)
 
 ## Next step
-Planner folds the answers into 02-planner.md, then the plan reviewer writes 03-plan-reviewer.md
+A fresh planner writes 04-planner.md (revision 1 of 2), then a fresh plan reviewer writes 05-plan-reviewer.md
