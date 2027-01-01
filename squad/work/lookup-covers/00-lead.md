@@ -27,4 +27,4 @@ Verdict: running
 _None._
 
 ## Next step
-Implementer implements `02-planner.md` and writes `04-implementer.md`.
+Reviewer reviews the head of the branch and writes `05-reviewer.md`. Afterwards: section 6 (no candidates so far) and 7 of `squad/lead.md`.
