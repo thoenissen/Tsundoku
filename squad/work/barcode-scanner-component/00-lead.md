@@ -17,8 +17,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-None yet.
+- The client's JavaScript modules have no automated tests in CI (`01-planner.md`). Undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to the two open questions of `01-planner.md` (where the scanner is reachable; vendoring `zxing-wasm`). Then the plan reviewer writes `02-plan-reviewer.md`.
