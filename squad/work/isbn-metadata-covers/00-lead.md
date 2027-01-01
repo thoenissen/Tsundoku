@@ -16,6 +16,10 @@ Instructions given with the run:
 - #37 follows directly after this run. It is meant to show the covers and take them over when a volume is created. #37 itself is not part of this run.
 - The layout of the changed pages is additionally checked in Chromium against a stubbed API, in phone and desktop width, in German and English.
 
+Answered during the run:
+
+- Follow-up candidate "prefer the larger cover": create an issue. Created as #123.
+
 ## Decisions
 
 | Decision | Reason | Source |
@@ -27,8 +31,8 @@ Instructions given with the run:
 
 ## Follow-up candidates
 
-- Prefer the larger cover when several sources have one (`01-planner.md`, #120)
+- Prefer the larger cover when several sources have one (`01-planner.md`, #120): issue #123
 
 ## Next step
 
-Implementer repairs note 8 (`05-implementer.md`), then a fresh reviewer (`06-reviewer.md`). In parallel, the maintainer is asked about the follow-up candidate.
+A fresh reviewer reviews the repair (`06-reviewer.md`), then the pull request is opened.
