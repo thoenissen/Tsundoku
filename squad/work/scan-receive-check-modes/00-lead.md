@@ -31,6 +31,7 @@ Also presented, without an objection: Receive is the default mode; the mode and 
 |---|---|---|
 | The implementer performs the Chromium layout check and records how and with what result; the reviewer checks the layout independently. Check scripts and screenshots stay outside the repository. | The lead performs no role; the check belongs to making and reviewing the change. | Maintainer's instruction on the layout check |
 | Accepted as consequences of the findings, and named to the maintainer in the chat and under `Review notes` of the pull request: switching the mode removes the last result; a hint then says to scan a book again that is still in front of the camera; Check shows a silent line when changes made in Receive may not have been saved | They keep the page from showing a wrong result and change no domain rule | `03-plan-reviewer.md` #2, #4, #5; `04-planner.md` |
+| The implementer settles the notes #11 to #14 without another plan revision and records each one | The plan is approved and the notes are internal | `05-plan-reviewer.md` |
 
 ## Environment
 
@@ -45,4 +46,4 @@ None yet.
 
 ## Next step
 
-A fresh plan reviewer writes `05-plan-reviewer.md` on `04-planner.md` (first revision). On approval, the implementer writes `06-implementer.md`.
+The plan `04-planner.md` is approved. The implementer writes `06-implementer.md`; then a fresh reviewer writes `07-reviewer.md`.
