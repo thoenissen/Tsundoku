@@ -1359,6 +1359,52 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
+    /// The assignment is running until the command for the cover is answered, so a rescan during it changes nothing. The volume is then received
+    /// with every outcome, and the result says if the cover is missing
+    /// </summary>
+    /// <param name="isStored">Whether the server stores the cover of the volume</param>
+    /// <param name="isAnswered">Whether the answer arrives; an answer without a stored cover rejects the command</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task RescanDuringCoverChangesNothing(bool isStored, bool isAnswered)
+    {
+        StoreVolumeWithGaps();
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        var answer = HoldCoverAnswer(isStored, isAnswered);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitUntilAsync(cut, () => SentTypes.Last() == "SetVolumeCover");
+        await RaiseScanAsync(cut, Isbn);
+
+        string[] expectedCommands = ["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "SetVolumeCover"];
+
+        Assert.Equal(expectedCommands, SentTypes);
+        Assert.Equal((Isbn, VolumeStatus.Ordered), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
+        Assert.Contains(AssigningText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(ReceiptSelector));
+
+        answer.SetResult();
+
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal([.. expectedCommands, "MarkVolumeReceived"], SentTypes);
+        Assert.Equal((Isbn, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
+        Assert.Equal(isStored, Store.FindVolume(_volume.Id)?.CoverImageId != null);
+        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Equal(isStored == false, GetResult(cut).Contains(CoverMissingText, StringComparison.Ordinal));
+        Assert.Single(cut.FindAll(ReceiptSelector));
+    }
+
+    /// <summary>
     /// A book scanned while an assignment is running keeps its result, and the assigned volume is received as well
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -1857,6 +1903,37 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
                                 await answer.Task;
 
                                 return _collection.CreateResponse(commands, reject);
+                            });
+
+        return answer;
+    }
+
+    /// <summary>
+    /// Holds back the answer to the command for the cover of a volume; all other commands are applied at once
+    /// </summary>
+    /// <param name="isStored">Whether the server stores the cover of the volume</param>
+    /// <param name="isAnswered">Whether the answer arrives; an answer without a stored cover rejects the command</param>
+    /// <returns>Releases the answer</returns>
+    private TaskCompletionSource HoldCoverAnswer(bool isStored, bool isAnswered)
+    {
+        var answer = new TaskCompletionSource();
+
+        Server.RespondAsync(HttpMethod.Post,
+                            CollectionServerStub.CommandsPath,
+                            async _ =>
+                            {
+                                var commands = _collection.SentCommands[^1];
+
+                                if (commands[0] is SetVolumeCoverCommand)
+                                {
+                                    await answer.Task;
+                                }
+
+                                var response = _collection.CreateResponse(commands, command => command is SetVolumeCoverCommand && isStored == false ? SyncCommandError.CoverNotFound : null);
+
+                                return isAnswered || commands[0] is not SetVolumeCoverCommand
+                                           ? response
+                                           : throw new HttpRequestException("The answer is lost.");
                             });
 
         return answer;
