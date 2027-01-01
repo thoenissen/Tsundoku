@@ -23,6 +23,7 @@ Instructions given with the run:
 | The Chromium layout check is done by the implementer and verified by the reviewer | The lead performs no role | Lead |
 | Notes 1, 2, 3, 4, 5 and 7 of `02-plan-reviewer.md` are applied in the implementation without a plan revision; note 6 needs no change | They add tests and documentation and do not change the approach; the concept has to describe the new way of storing a cover in this pull request | `02-plan-reviewer.md` |
 | Note 7: the English hint uses "Deutsche Nationalbibliothek", the name the English documentation uses | One name for the same source | `02-plan-reviewer.md` |
+| Note 8 of `04-reviewer.md` is routed as a repair | A test that depends on a margin of 400 ms can fail on a busy CI runner | `04-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -30,4 +31,4 @@ Instructions given with the run:
 
 ## Next step
 
-Reviewer reviews the change (`04-reviewer.md`).
+Implementer repairs note 8 (`05-implementer.md`), then a fresh reviewer (`06-reviewer.md`). In parallel, the maintainer is asked about the follow-up candidate.
