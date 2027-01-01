@@ -565,6 +565,44 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
+    /// The form stays as it was confirmed while the ISBN is being saved, although the collection already shows the ISBN
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ScannedIsbnStaysWhileSaving()
+    {
+        const string previousIsbn = "9791234567896";
+
+        _collection.Store(_volume with
+                                  {
+                                      Isbn = previousIsbn
+                                  });
+
+        var (requested, answer) = DelayCommands();
+
+        var cut = await RenderPageAsync();
+
+        ClickButton(cut, ScanIsbnText);
+        await ScanIsbnAsync(cut, SyncTestData.Isbn);
+
+        var text = cut.Find(".scan-isbn").TextContent;
+
+        Assert.Contains($"It replaces the ISBN {previousIsbn}.", text, StringComparison.Ordinal);
+
+        ClickButton(cut, "Save");
+
+        await WaitForRequestAsync(requested);
+
+        Assert.Equal(SyncTestData.Isbn, Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id)?.Isbn);
+        Assert.Equal(text, cut.Find(".scan-isbn").TextContent);
+        Assert.Single(cut.FindAll("button"), button => button.TextContent == "Save");
+
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        AssertProblem(cut, UnconfirmedText);
+    }
+
+    /// <summary>
     /// An ISBN that this or another volume already has is reported and cannot be saved, until another book is scanned
     /// </summary>
     /// <param name="isOwn">Whether the volume itself has the ISBN</param>

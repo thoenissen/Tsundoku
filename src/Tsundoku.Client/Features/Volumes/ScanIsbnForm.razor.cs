@@ -10,6 +10,25 @@ namespace Tsundoku.Client.Features.Volumes;
 /// </summary>
 public partial class ScanIsbnForm
 {
+    #region Fields
+
+    /// <summary>
+    /// Shown ISBN, or <see langword="null"/> if none was scanned
+    /// </summary>
+    private string? _isbn;
+
+    /// <summary>
+    /// ISBN the volume has without the change that is being saved, or <see langword="null"/> if it has none
+    /// </summary>
+    private string? _currentIsbn;
+
+    /// <summary>
+    /// Volume that has the shown ISBN without the change that is being saved, or <see langword="null"/> if there is none
+    /// </summary>
+    private VolumeDto? _owner;
+
+    #endregion // Fields
+
     #region Properties
 
     /// <summary>
@@ -31,6 +50,13 @@ public partial class ScanIsbnForm
     /// </summary>
     [Parameter]
     public bool IsLocked { get; set; }
+
+    /// <summary>
+    /// Whether a change is being saved, during which the form stays as it is: the collection already shows the change, so the form would
+    /// refuse the ISBN that has just been confirmed
+    /// </summary>
+    [Parameter]
+    public bool IsSaving { get; set; }
 
     /// <summary>
     /// Raised with the ISBN after a scan
@@ -57,16 +83,28 @@ public partial class ScanIsbnForm
     public required CollectionStore Store { get; set; }
 
     /// <summary>
-    /// Volume that already has the scanned ISBN, or <see langword="null"/> if there is none
-    /// </summary>
-    private VolumeDto? Owner => ScannedIsbn == null
-                                    ? null
-                                    : Store.FindVolumeByIsbn(ScannedIsbn);
-
-    /// <summary>
     /// Whether the ISBN can be assigned, which is not possible if this or another volume already has it
     /// </summary>
-    private bool CanConfirm => ScannedIsbn != null && Owner == null;
+    private bool CanConfirm => _isbn != null && _owner == null;
 
     #endregion // Properties
+
+    #region ComponentBase
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (IsSaving)
+        {
+            return;
+        }
+
+        _isbn = ScannedIsbn;
+        _currentIsbn = Volume.Isbn;
+        _owner = ScannedIsbn == null
+                     ? null
+                     : Store.FindVolumeByIsbn(ScannedIsbn);
+    }
+
+    #endregion // ComponentBase
 }

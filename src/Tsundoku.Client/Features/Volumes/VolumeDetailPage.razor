@@ -98,6 +98,7 @@ else
                 <ScanIsbnForm Volume="Volume"
                               ScannedIsbn="@_scannedIsbn"
                               IsLocked="IsLocked"
+                              IsSaving="IsBusy"
                               OnScanned="ShowScannedIsbn"
                               OnConfirmed="isbn => SubmitAsync([VolumeCommands.AssignIsbn(Volume, isbn)])"
                               OnCancelled="CloseEditor" />

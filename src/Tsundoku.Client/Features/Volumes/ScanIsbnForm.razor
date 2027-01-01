@@ -3,20 +3,20 @@
 <BarcodeScanner OnIsbnScanned="OnScanned" />
 
 <div class="scan-isbn" role="status">
-    @if (ScannedIsbn != null)
+    @if (_isbn != null)
     {
-        <p class="scan-outcome">@L["VolumeDetail.ScannedIsbn", ScannedIsbn]</p>
-        @if (ScannedIsbn == Volume.Isbn)
+        <p class="scan-outcome">@L["VolumeDetail.ScannedIsbn", _isbn]</p>
+        @if (_isbn == _currentIsbn)
         {
             <p>@L["VolumeDetail.SameIsbn"]</p>
         }
-        else if (Owner != null)
+        else if (_owner != null)
         {
             <p class="form__error">@L["VolumeDetail.DuplicateIsbn"]</p>
         }
-        else if (Volume.Isbn != null)
+        else if (_currentIsbn != null)
         {
-            <p>@L["VolumeDetail.ReplacesIsbn", Volume.Isbn]</p>
+            <p>@L["VolumeDetail.ReplacesIsbn", _currentIsbn]</p>
         }
     }
 </div>
@@ -24,6 +24,6 @@
     <button type="button" class="button" @onclick="OnCancelled">@L["Common.Cancel"]</button>
     @if (CanConfirm)
     {
-        <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="() => OnConfirmed.InvokeAsync(ScannedIsbn)">@L["Common.Save"]</button>
+        <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="() => OnConfirmed.InvokeAsync(_isbn)">@L["Common.Save"]</button>
     }
 </div>
