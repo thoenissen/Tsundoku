@@ -26,4 +26,4 @@ Verdict: running
 
 ## Next step
 
-Implementer implements `02-planner.md` with notes 1 to 4 of `03-plan-reviewer.md` and writes `04-implementer.md`.
+Reviewer reviews the pushed head and writes `05-reviewer.md`.
