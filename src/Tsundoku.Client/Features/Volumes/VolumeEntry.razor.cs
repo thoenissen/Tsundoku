@@ -1,16 +1,15 @@
 using Microsoft.AspNetCore.Components;
 
 using Tsundoku.Client.Features.Sync;
-using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Shared.Features.Series;
 using Tsundoku.Shared.Features.Volumes;
 
-namespace Tsundoku.Client.Features.Dashboard;
+namespace Tsundoku.Client.Features.Volumes;
 
 /// <summary>
-/// Entry of the dashboard that shows a volume and opens a page
+/// Entry of a list that shows a volume with its cover and opens a page
 /// </summary>
-public partial class DashboardVolume
+public partial class VolumeEntry
 {
     #region Properties
 
@@ -29,7 +28,7 @@ public partial class DashboardVolume
     public required string Href { get; set; }
 
     /// <summary>
-    /// Lines below the title and the edition, which say why the volume is listed
+    /// Lines below the title and the edition, for example why the volume is listed
     /// </summary>
     [Parameter]
     [EditorRequired]
