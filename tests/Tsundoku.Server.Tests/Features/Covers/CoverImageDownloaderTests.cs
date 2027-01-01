@@ -1,6 +1,7 @@
 using System.Net;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Server.Features.Covers;
 
@@ -190,14 +191,19 @@ public sealed class CoverImageDownloaderTests : IDisposable
     /// The timeout limits a download with all its redirects, not each of its requests
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    /// <remarks>
+    /// Each request takes less time than the timeout, but the first two together take more.
+    /// </remarks>
     [Fact]
     public async Task TimeoutIncludesRedirects()
     {
+        var timeProvider = new FakeTimeProvider();
+
         RespondWithRedirects(CoverTestImages.CreateJpeg());
 
-        _server.DelayResponses(TimeSpan.FromMilliseconds(600));
+        _server.TakeTime(timeProvider, TimeSpan.FromSeconds(CoverExtensions.DownloadTimeoutSeconds * 0.6));
 
-        await using (var services = CreateServices(TimeSpan.FromSeconds(1)))
+        await using (var services = CreateServices(timeProvider: timeProvider))
         {
             var downloader = services.GetRequiredService<CoverImageDownloader>();
             var exception = await Assert.ThrowsAsync<CoverImageException>(() => downloader.DownloadAsync(new Uri(OpenLibraryUrl), TestContext.Current.CancellationToken));
@@ -309,10 +315,16 @@ public sealed class CoverImageDownloaderTests : IDisposable
     /// Creates the services of the downloader
     /// </summary>
     /// <param name="timeout">Timeout of a download, or <see langword="null"/> for the default</param>
+    /// <param name="timeProvider">Clock of the downloader, or <see langword="null"/> for the one of the system</param>
     /// <returns>The services</returns>
-    private ServiceProvider CreateServices(TimeSpan? timeout = null)
+    private ServiceProvider CreateServices(TimeSpan? timeout = null, TimeProvider? timeProvider = null)
     {
         var services = new ServiceCollection();
+
+        if (timeProvider != null)
+        {
+            services.AddSingleton(timeProvider);
+        }
 
         services.AddTsundokuCovers();
         _server.ConfigureClient(services);

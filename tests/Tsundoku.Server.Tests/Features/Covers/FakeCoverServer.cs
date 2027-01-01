@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Server.Features.Covers;
 
@@ -50,9 +51,9 @@ public sealed class FakeCoverServer : HttpMessageHandler
     private bool _holdResponses;
 
     /// <summary>
-    /// Time after which a request is answered
+    /// Lets the time of a request pass, or <see langword="null"/> if requests take no time
     /// </summary>
-    private TimeSpan _responseDelay;
+    private Action? _passTime;
 
     #endregion // Fields
 
@@ -154,12 +155,13 @@ public sealed class FakeCoverServer : HttpMessageHandler
     }
 
     /// <summary>
-    /// Delays the response to every further request
+    /// Lets every further request take some time of a stubbed clock, so that no real time passes
     /// </summary>
-    /// <param name="delay">Time after which a request is answered</param>
-    public void DelayResponses(TimeSpan delay)
+    /// <param name="timeProvider">Stubbed clock</param>
+    /// <param name="duration">Time a request takes</param>
+    public void TakeTime(FakeTimeProvider timeProvider, TimeSpan duration)
     {
-        _responseDelay = delay;
+        _passTime = () => timeProvider.Advance(duration);
     }
 
     /// <summary>
@@ -208,7 +210,9 @@ public sealed class FakeCoverServer : HttpMessageHandler
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
 
-        await Task.Delay(_responseDelay, cancellationToken);
+        _passTime?.Invoke();
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         return response == null
                    ? new HttpResponseMessage(HttpStatusCode.NotFound)

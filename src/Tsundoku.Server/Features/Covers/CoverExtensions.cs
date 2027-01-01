@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 using Tsundoku.Shared.Features.Covers;
 
 namespace Tsundoku.Server.Features.Covers;
@@ -34,6 +36,7 @@ public static class CoverExtensions
     /// </remarks>
     public static IServiceCollection AddTsundokuCovers(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(_ => new CoverImageCache(CoverImageCache.DefaultSizeLimit));
         services.AddScoped<CoverImageService>();
         services.AddHttpClient<CoverImageDownloader>(client =>

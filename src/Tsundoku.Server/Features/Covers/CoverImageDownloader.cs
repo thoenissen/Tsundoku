@@ -44,6 +44,11 @@ public sealed class CoverImageDownloader
     private readonly CoverImageCache _cache;
 
     /// <summary>
+    /// Clock measuring the time of a download
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>
     /// Logger of the downloader
     /// </summary>
     private readonly ILogger<CoverImageDownloader> _logger;
@@ -57,11 +62,13 @@ public sealed class CoverImageDownloader
     /// </summary>
     /// <param name="client">HTTP client</param>
     /// <param name="cache">Cache of the downloaded images</param>
+    /// <param name="timeProvider">Clock measuring the time of a download</param>
     /// <param name="logger">Logger of the downloader</param>
-    public CoverImageDownloader(HttpClient client, CoverImageCache cache, ILogger<CoverImageDownloader> logger)
+    public CoverImageDownloader(HttpClient client, CoverImageCache cache, TimeProvider timeProvider, ILogger<CoverImageDownloader> logger)
     {
         _client = client;
         _cache = cache;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -182,7 +189,7 @@ public sealed class CoverImageDownloader
     {
         try
         {
-            using (var timeout = new CancellationTokenSource(_client.Timeout))
+            using (var timeout = new CancellationTokenSource(_client.Timeout, _timeProvider))
             {
                 var requestUrl = url;
 
