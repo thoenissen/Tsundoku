@@ -46,10 +46,10 @@ public sealed class MetadataLookupService
     /// </summary>
     /// <param name="isbn">Valid ISBN-13 without separators</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>The metadata, and whether a provider has failed</returns>
+    /// <returns>The metadata, and whether another lookup can return a better result because a provider has failed</returns>
     /// <remarks>
-    /// Only a result without a failure is cached. After a failure a better source may know the book as soon as it is available again,
-    /// and an unknown ISBN may belong to a volume the sources add later.
+    /// Only a result without a failure is cached. After a failure a better source may know the book, or the failed one its missing cover, as
+    /// soon as it is available again, and an unknown ISBN may belong to a volume the sources add later.
     /// </remarks>
     public async Task<MetadataLookupResult> FindAsync(string isbn, CancellationToken cancellationToken)
     {

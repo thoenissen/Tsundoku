@@ -248,6 +248,9 @@
   <data name="SystemSettings.GoogleBooksApiKey" xml:space="preserve">
     <value>API-Schlüssel (optional)</value>
   </data>
+  <data name="SystemSettings.GoogleBooksApiKeyHint" xml:space="preserve">
+    <value>Google Books liefert nur mit einem API-Schlüssel Ergebnisse. Ohne ihn funktioniert die Metadatensuche weiterhin über die Deutsche Nationalbibliothek und Open Library.</value>
+  </data>
   <data name="SystemSettings.RemoveGoogleBooksApiKey" xml:space="preserve">
     <value>Gespeicherten API-Schlüssel entfernen</value>
   </data>

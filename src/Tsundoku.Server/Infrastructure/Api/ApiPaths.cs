@@ -23,6 +23,11 @@ public static class ApiPaths
     public const string AniListCovers = Prefix + "/anilist/covers";
 
     /// <summary>
+    /// Path of the covers the metadata lookup finds
+    /// </summary>
+    public const string MetadataCovers = Prefix + "/metadata/covers";
+
+    /// <summary>
     /// Path to which AniList redirects after a user has granted access; it is registered at AniList and therefore must not change
     /// </summary>
     public const string AniListCallback = Prefix + "/anilist/callback";
@@ -45,12 +50,13 @@ public static class ApiPaths
     /// Checks whether a request reads a cover image, which browsers do through an <c>img</c> element
     /// </summary>
     /// <param name="request">Request</param>
-    /// <returns><see langword="true"/> if it is a <c>GET</c> request below <see cref="Covers"/> or <see cref="AniListCovers"/></returns>
+    /// <returns><see langword="true"/> if it is a <c>GET</c> request below <see cref="Covers"/>, <see cref="AniListCovers"/> or <see cref="MetadataCovers"/></returns>
     public static bool IsCoverImageRequest(HttpRequest request)
     {
         return HttpMethods.IsGet(request.Method)
                && (IsBelow(request.Path, Covers)
-                   || IsBelow(request.Path, AniListCovers));
+                   || IsBelow(request.Path, AniListCovers)
+                   || IsBelow(request.Path, MetadataCovers));
     }
 
     /// <summary>

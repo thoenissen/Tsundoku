@@ -15,8 +15,11 @@ public sealed class MetadataLookupResult
     public IsbnMetadataResponse? Metadata { get; init; }
 
     /// <summary>
-    /// Whether a provider asked during the lookup has failed, so that another lookup can return a better result
+    /// Whether a provider has failed, so that another lookup can return a better result
     /// </summary>
+    /// <remarks>
+    /// This is the case if the provider was asked before the one that returned the metadata, or for a cover that was not found.
+    /// </remarks>
     public bool HasFailures { get; init; }
 
     #endregion // Properties

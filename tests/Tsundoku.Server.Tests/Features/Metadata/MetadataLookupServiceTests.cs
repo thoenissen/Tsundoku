@@ -120,6 +120,36 @@ public sealed class MetadataLookupServiceTests : IClassFixture<PostgreSqlFixture
     }
 
     /// <summary>
+    /// A result without a cover is not cached if a source failed while the cover was searched, so the next lookup can complete it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ResultWithoutCoverAfterFailureIsNotCached()
+    {
+        _server.RespondRecording(MetadataSource.Dnb, $"dnb-{Isbn}.xml");
+        _server.Respond(MetadataSource.OpenLibrary, 503, string.Empty);
+
+        var withoutCover = (await FindAsync()).Metadata;
+
+        Assert.NotNull(withoutCover);
+        Assert.Null(withoutCover.CoverImageUrl);
+        Assert.Empty(await GetEntriesAsync());
+
+        _server.Respond(MetadataSource.OpenLibrary, 200, """{ "title": "Another title", "covers": [1] }""");
+
+        var withCover = (await FindAsync()).Metadata;
+
+        Assert.Equal(withoutCover with
+                                  {
+                                      CoverImageUrl = $"https://covers.openlibrary.org/b/isbn/{Isbn}-L.jpg"
+                                  },
+                     withCover);
+        Assert.Single(await GetEntriesAsync());
+        Assert.Equal(withCover, (await FindAsync()).Metadata);
+        Assert.Equal(2, _server.GetRequests(MetadataSource.Dnb).Count);
+    }
+
+    /// <summary>
     /// A lookup without a result is not cached, because the sources add announced volumes at any time
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

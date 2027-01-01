@@ -1,14 +1,36 @@
+using System.Net;
+
 namespace Tsundoku.Server.Features.Covers;
 
 /// <summary>
 /// Downloads cover images through the <see cref="CoverImageCache"/>
 /// </summary>
 /// <remarks>
+/// <para>
 /// The URLs must come from the providers the server itself queries, never from a client. Otherwise a client could let the
 /// server send requests to hosts only the server can reach.
+/// </para>
+/// <para>
+/// For the same reason, a redirect is only followed to the Internet Archive, which keeps the covers of Open Library. Any other
+/// redirect is a failed download.
+/// </para>
 /// </remarks>
 public sealed class CoverImageDownloader
 {
+    #region Constants
+
+    /// <summary>
+    /// Maximum number of redirects followed for one image
+    /// </summary>
+    private const int MaxRedirects = 3;
+
+    /// <summary>
+    /// Host redirects may lead to, including its subdomains
+    /// </summary>
+    private const string RedirectHost = "archive.org";
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
@@ -20,6 +42,11 @@ public sealed class CoverImageDownloader
     /// Cache of the downloaded images
     /// </summary>
     private readonly CoverImageCache _cache;
+
+    /// <summary>
+    /// Clock measuring the time of a download
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Logger of the downloader
@@ -35,11 +62,13 @@ public sealed class CoverImageDownloader
     /// </summary>
     /// <param name="client">HTTP client</param>
     /// <param name="cache">Cache of the downloaded images</param>
+    /// <param name="timeProvider">Clock measuring the time of a download</param>
     /// <param name="logger">Logger of the downloader</param>
-    public CoverImageDownloader(HttpClient client, CoverImageCache cache, ILogger<CoverImageDownloader> logger)
+    public CoverImageDownloader(HttpClient client, CoverImageCache cache, TimeProvider timeProvider, ILogger<CoverImageDownloader> logger)
     {
         _client = client;
         _cache = cache;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -64,6 +93,67 @@ public sealed class CoverImageDownloader
         }
 
         return _cache.GetOrDownloadAsync(url, () => RequestAndLogAsync(url), cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the target of a redirect
+    /// </summary>
+    /// <param name="url">URL that was requested</param>
+    /// <param name="response">Response</param>
+    /// <returns>The target, or <see langword="null"/> if the response is no redirect</returns>
+    /// <exception cref="CoverImageException">The redirect leads to an address that must not be requested</exception>
+    private static Uri? GetRedirectTarget(Uri url, HttpResponseMessage response)
+    {
+        var isRedirect = response.StatusCode is HttpStatusCode.MovedPermanently
+                                             or HttpStatusCode.Found
+                                             or HttpStatusCode.SeeOther
+                                             or HttpStatusCode.TemporaryRedirect
+                                             or HttpStatusCode.PermanentRedirect;
+
+        if (isRedirect == false
+            || response.Headers.Location is not { } location)
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(url, location, out var target) == false
+            || IsAllowedRedirectTarget(target) == false)
+        {
+            throw new CoverImageException(CoverImageError.DownloadFailed, $"The redirect to {location} is not allowed.");
+        }
+
+        return target;
+    }
+
+    /// <summary>
+    /// Checks whether a redirect to an address may be followed
+    /// </summary>
+    /// <param name="target">Target of the redirect</param>
+    /// <returns><see langword="true"/> if it is an <c>https</c> address of <see cref="RedirectHost"/> or a subdomain with the default port</returns>
+    private static bool IsAllowedRedirectTarget(Uri target)
+    {
+        return target.Scheme == Uri.UriSchemeHttps
+               && target.IsDefaultPort
+               && (string.Equals(target.Host, RedirectHost, StringComparison.Ordinal)
+                   || target.Host.EndsWith($".{RedirectHost}", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Reads and validates the image of the final response
+    /// </summary>
+    /// <param name="response">Response that is no redirect</param>
+    /// <param name="cancellationToken">Token that ends the download</param>
+    /// <returns>The image</returns>
+    /// <exception cref="CoverImageException">The response reports a failure or is no valid cover image</exception>
+    private static async Task<CoverImageContent> ReadImageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode == false)
+        {
+            throw new CoverImageException(CoverImageError.DownloadFailed, $"The server answered with status code {(int)response.StatusCode}.");
+        }
+
+        return CoverImageContent.Create(response.Content.Headers.ContentType?.MediaType,
+                                        await response.Content.ReadAsByteArrayAsync(cancellationToken));
     }
 
     /// <summary>
@@ -92,20 +182,34 @@ public sealed class CoverImageDownloader
     /// <param name="url">URL of the image</param>
     /// <returns>The image</returns>
     /// <exception cref="CoverImageException">The download failed, or the response is no valid cover image</exception>
+    /// <remarks>
+    /// The timeout of the client applies to each request, so a token limits the download with all its redirects to the same time.
+    /// </remarks>
     private async Task<CoverImageContent> RequestAsync(Uri url)
     {
         try
         {
-            using (var response = await _client.GetAsync(url))
+            using (var timeout = new CancellationTokenSource(_client.Timeout, _timeProvider))
             {
-                if (response.IsSuccessStatusCode == false)
-                {
-                    throw new CoverImageException(CoverImageError.DownloadFailed, $"The server answered with status code {(int)response.StatusCode}.");
-                }
+                var requestUrl = url;
 
-                return CoverImageContent.Create(response.Content.Headers.ContentType?.MediaType,
-                                                await response.Content.ReadAsByteArrayAsync());
+                for (var redirects = 0; redirects <= MaxRedirects; redirects++)
+                {
+                    using (var response = await _client.GetAsync(requestUrl, timeout.Token))
+                    {
+                        var target = GetRedirectTarget(requestUrl, response);
+
+                        if (target == null)
+                        {
+                            return await ReadImageAsync(response, timeout.Token);
+                        }
+
+                        requestUrl = target;
+                    }
+                }
             }
+
+            throw new CoverImageException(CoverImageError.DownloadFailed, "The server redirected too often.");
         }
         catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {

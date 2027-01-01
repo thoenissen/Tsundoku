@@ -248,6 +248,9 @@
   <data name="SystemSettings.GoogleBooksApiKey" xml:space="preserve">
     <value>API key (optional)</value>
   </data>
+  <data name="SystemSettings.GoogleBooksApiKeyHint" xml:space="preserve">
+    <value>Google Books only returns results with an API key. Without one, the metadata lookup still works through the Deutsche Nationalbibliothek and Open Library.</value>
+  </data>
   <data name="SystemSettings.RemoveGoogleBooksApiKey" xml:space="preserve">
     <value>Remove the stored API key</value>
   </data>

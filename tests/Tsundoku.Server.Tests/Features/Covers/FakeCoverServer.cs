@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Server.Features.Covers;
 
@@ -48,6 +49,11 @@ public sealed class FakeCoverServer : HttpMessageHandler
     /// Whether requests stay unanswered
     /// </summary>
     private bool _holdResponses;
+
+    /// <summary>
+    /// Lets the time of a request pass, or <see langword="null"/> if requests take no time
+    /// </summary>
+    private Action? _passTime;
 
     #endregion // Fields
 
@@ -114,7 +120,7 @@ public sealed class FakeCoverServer : HttpMessageHandler
     /// </summary>
     /// <param name="url">URL</param>
     /// <param name="statusCode">Status code</param>
-    /// <param name="location">Value of the header <c>Location</c>, or <see langword="null"/> to omit it</param>
+    /// <param name="location">Value of the header <c>Location</c>, which can be relative, or <see langword="null"/> to omit it</param>
     public void RespondStatus(string url, HttpStatusCode statusCode, string? location = null)
     {
         SetResponse(url,
@@ -124,7 +130,7 @@ public sealed class FakeCoverServer : HttpMessageHandler
 
                         if (location != null)
                         {
-                            response.Headers.Location = new Uri(location);
+                            response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
                         }
 
                         return response;
@@ -146,6 +152,16 @@ public sealed class FakeCoverServer : HttpMessageHandler
     public void HoldResponses()
     {
         _holdResponses = true;
+    }
+
+    /// <summary>
+    /// Lets every further request take some time of a stubbed clock, so that no real time passes
+    /// </summary>
+    /// <param name="timeProvider">Stubbed clock</param>
+    /// <param name="duration">Time a request takes</param>
+    public void TakeTime(FakeTimeProvider timeProvider, TimeSpan duration)
+    {
+        _passTime = () => timeProvider.Advance(duration);
     }
 
     /// <summary>
@@ -193,6 +209,10 @@ public sealed class FakeCoverServer : HttpMessageHandler
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
+
+        _passTime?.Invoke();
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         return response == null
                    ? new HttpResponseMessage(HttpStatusCode.NotFound)
