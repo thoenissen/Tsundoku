@@ -170,6 +170,16 @@ The component `BarcodeScanner` (`src/Tsundoku.Client/Features/Scan`) reads ISBNs
 3. Update `NOTICE.txt`. The commit of `zxing-cpp` is in `es/share.js`. A unit test fails if the files and the notice belong to different versions.
 4. Scan a book in the browser, because no automated test runs the decoder.
 
+### Scan modes
+
+`ScanPage` embeds the scanner and passes every ISBN to `ScanSession`, which holds the mode, the last result and the receipts made by scanning. The mode Check only reads the store.
+
+- **Why a service and not `CollectionPage`:** `CollectionPage` sends one change at a time and ignores others until it is answered, so it would drop the second book of a pile. `ScanSession` dispatches every receipt at once, and `SyncService` keeps the order of the requests. As a service it also outlives the page: the list is still there when the user comes back, and no answer is lost.
+- **New commands and repeated ones:** a scan always creates a new `MarkVolumeReceived`, also if an earlier change of the volume is unconfirmed. The server would answer a repeated command as a duplicate and change nothing, even if the volume was set back in the meantime. "Try again" sends the same instances, because it clears up the earlier change. As long as a change is unconfirmed, the status in the store is no evidence, so a scan then never ends with "Already received".
+- **Undo:** `VolumeCommands.UndoReceipt` restores the previous status. Only the change from `Received` to `Ordered` reopens the order item, so for any other previous status it sends two commands, the first of which sets `Ordered`.
+- **Feedback:** `ScanFeedback` wraps `wwwroot/js/scan-feedback.js`, which generates the tones with Web Audio and needs no audio files. Browsers only allow sound after a tap. The module therefore has to listen before the tap that starts the camera, so the page shows the scanner only after the module has started or failed to load. Each name of `ReceiveOutcome` is the name of a signal. Errors never reach the page.
+- **Unknown ISBN:** both modes only show a notice. Nothing is kept or sent.
+
 ## Styling and Content Security Policy
 
 The Content Security Policy allows styles only from the app's own files (`style-src 'self'`, no `'unsafe-inline'`). Inline `style` attributes are blocked by the browser, so components must not rely on them: use CSS classes in the stylesheets instead. Keep this in mind for Blazor components that set inline styles themselves (for example `Virtualize` spacer elements) and check them in the browser before using them.
