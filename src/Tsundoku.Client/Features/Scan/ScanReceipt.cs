@@ -24,7 +24,8 @@ public sealed class ScanReceipt
     /// Version of the volume that results from the receipt made by scanning
     /// </summary>
     /// <remarks>
-    /// This is <see langword="null"/> if the store already showed the receipt of somebody else at the scan.
+    /// This is <see langword="null"/> if the store already showed a receipt at the scan that is not known to be the scan's own: the one of
+    /// somebody else, or an own one whose answer was lost.
     /// </remarks>
     public required long? ReceivedVersion { get; init; }
 
