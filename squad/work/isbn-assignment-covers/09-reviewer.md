@@ -22,12 +22,12 @@ Repair delta `5c19460..89eb66e` and what it reaches, on top of the full review i
 
 ### Checks run
 - Tests: with the repairs 18 to 22 reverted in a copy of the tree, `SearchDoesNotSubmitForm`, `RejectedAssignmentKeepsScan`, `FailedRemovalIsReported`, `FailedResolutionKeepsScans` (both cases), `ScannedIsbnStaysWhileSaving`, `ListedScanIsDismissed` and `ScanOfReceivedVolumeIsRemoved` fail. No test was weakened; the changed expectations follow the findings.
-- The two deviations from the plan are listed and justified. Concept 9 (`/scan`) and `architecture.md` describe the new behavior.
+- The two deviations from the plan are listed and justified. Concept 10 (`/scan`) and `architecture.md` describe the new behavior.
 
 Layout: client published from a `git archive` of the head SHA, Chromium, stubbed API, German and English. No overflow, no console errors.
 - The implementer's scripts were read and run again: `repair.js` 80 of 80 rejected assignments visible and focused, 0 problems; `check.js` with the 25 earlier states at 360x740 and 1280x800, 0 problems.
 - Own states with screenshots of the visible part: rejected assignment at 320x568, 390x420, 390x740 in the dark theme, 740x360 and 800x600; Enter in the search field followed by the choice of the light novel; a rejected scan in the list and opened again; `DuplicateIsbn` with a failed pull; failed and repeated removal; a running save with another book scanned meanwhile, at 390x740 and 1280x800.
-- I looked at 29 screenshots, covering every repaired state at phone and desktop width; the rest was only checked by the scripts. Seven of the 29 are full-page ones of unrepaired states.
+- I looked at 35 screenshots, covering every repaired state at phone and desktop width; the rest was only checked by the scripts. Seven of the 35 are full-page ones of unrepaired states.
 
 Files: `/tmp/claude-0/s/605710742793/scratchpad/layout-review-2` (`own.js` with `shots`, `repair.js` with `shots-repair`, `check.js`).
 
