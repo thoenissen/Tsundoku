@@ -20,6 +20,7 @@ Verdict: running
 | Notes 1 to 4 of the plan review are part of the implementation, without a plan revision | They close small gaps in the plan and change no scope | `03-plan-reviewer.md` |
 | The pull request mentions that the camera stops in the background and restarts with a tap | Visible behavior the maintainer could overrule | `03-plan-reviewer.md`, note 5 |
 | Notes 2 and 3 of the first review are not repaired; responsiveness is named in the pull request as part of the check on real devices | Neither breaks a criterion, and real devices are needed to judge them | `05-reviewer.md` |
+| Note 4 of the second review is not repaired | Nothing has to change now; the scan modes may change the height of the area | `07-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-Fresh reviewer reviews the pushed head after repair round 1 and writes `07-reviewer.md`.
+Waiting for the maintainer's decision on the follow-up candidate; then delete `squad/work/barcode-scanner-component/` and open the pull request.
