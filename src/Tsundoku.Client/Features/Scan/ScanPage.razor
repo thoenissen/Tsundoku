@@ -4,11 +4,60 @@
 
 <h1>@L["Navigation.Scan"]</h1>
 
-<BarcodeScanner OnIsbnScanned="ShowIsbn" />
+@if (Store.IsLoaded == false && Store.HasLoadFailed)
+{
+    <section class="notice-page">
+        <p role="alert">@L["Collection.LoadFailed"]</p>
+        <button type="button" class="button" @onclick="Reload">@L["Common.TryAgain"]</button>
+    </section>
+}
+else if (Store.IsLoaded == false || _hasFeedbackStarted == false)
+{
+    <LoadingIndicator />
+}
+else
+{
+    <div class="scan-mode" role="group" aria-label="@L["Scan.Mode"]">
+        @foreach (var mode in Enum.GetValues<ScanMode>())
+        {
+            <button type="button" class="button" aria-pressed="@(Session.Mode == mode ? "true" : "false")" @onclick="() => SwitchMode(mode)">@L[$"ScanMode.{mode}"]</button>
+        }
+    </div>
 
-<p class="scan-result" role="status">
-    @if (_lastIsbn != null)
+    <BarcodeScanner OnIsbnScanned="HandleScan" />
+
+    <div class="scan-result" role="status">
+        @if (Session.LastResult is { } result)
+        {
+            <ReceiveResultCard Result="result" />
+        }
+        else if (Session.CheckedIsbn is { } isbn)
+        {
+            <CheckResultCard Isbn="@isbn" Volume="CheckedVolume" />
+        }
+        else if (_isSwitchHintShown)
+        {
+            <p>@L["Scan.SwitchHint"]</p>
+        }
+    </div>
+
+    @if (Session.Mode == ScanMode.Receive)
     {
-        @L["Scan.LastIsbn", _lastIsbn]
+        if (Session.Receipts.Count > 0)
+        {
+            <ScanReceiptList Receipts="Session.Receipts" IsLocked="IsLocked" OnUndone="Undo" OnRetried="Retry" />
+        }
     }
-</p>
+    else
+    {
+        if (HasReceiptProblem)
+        {
+            <p class="form__error scan-receipt-problem" role="alert">@L["Scan.ReceiptProblem"]</p>
+        }
+
+        if (CheckedEdition is { } edition)
+        {
+            <MissingVolumeList Editions="MissingVolumes.Create(Store, edition)" />
+        }
+    }
+}

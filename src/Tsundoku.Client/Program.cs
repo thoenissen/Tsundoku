@@ -9,6 +9,7 @@ using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Progress;
+using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Settings;
 using Tsundoku.Client.Features.Setup;
@@ -53,6 +54,8 @@ builder.Services.AddScoped<CommandDispatcher>();
 builder.Services.AddScoped<SystemSettingsClient>();
 builder.Services.AddScoped<SeriesFilter>();
 builder.Services.AddScoped<OrderFilter>();
+builder.Services.AddScoped<ScanSession>();
+builder.Services.AddScoped<ScanFeedback>();
 builder.Services.AddSingleton<CultureService>();
 builder.Services.AddSingleton<ConnectivityService>();
 

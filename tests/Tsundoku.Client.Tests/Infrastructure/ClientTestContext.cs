@@ -8,6 +8,7 @@ using Tsundoku.Client.Features.AniList;
 using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Progress;
+using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Series;
 using Tsundoku.Client.Features.Settings;
 using Tsundoku.Client.Features.Setup;
@@ -58,6 +59,8 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<SystemSettingsClient>();
         Services.AddScoped<SeriesFilter>();
         Services.AddScoped<OrderFilter>();
+        Services.AddScoped<ScanSession>();
+        Services.AddScoped<ScanFeedback>();
         Services.AddSingleton<CultureService>();
         Services.AddSingleton<ConnectivityService>();
     }
