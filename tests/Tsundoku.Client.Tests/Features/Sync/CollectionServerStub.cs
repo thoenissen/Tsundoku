@@ -77,6 +77,11 @@ public sealed class CollectionServerStub
                                                                             .Select(request => ReadCommands(request.Body))
                                                                             .ToList();
 
+    /// <summary>
+    /// Point in time at which the server applies commands, which only changes when a test changes it
+    /// </summary>
+    public DateTimeOffset Time { get; set; } = DateTimeOffset.UnixEpoch;
+
     #endregion // Properties
 
     #region Methods
@@ -250,7 +255,7 @@ public sealed class CollectionServerStub
     {
         foreach (var command in commands)
         {
-            CommandProjection.Apply(_stored, command, DateTimeOffset.UnixEpoch);
+            CommandProjection.Apply(_stored, command, Time);
 
             _appliedCommandIds.Add(command.CommandId);
         }

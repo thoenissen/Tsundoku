@@ -21,7 +21,23 @@ public sealed class ScanReceipt
     public required VolumeStatus PreviousStatus { get; init; }
 
     /// <summary>
-    /// Whether it is certain that the scan itself has received the volume
+    /// Version of the volume that results from the receipt made by scanning
+    /// </summary>
+    /// <remarks>
+    /// This is <see langword="null"/> if the store already showed the receipt of somebody else at the scan.
+    /// </remarks>
+    public required long? ReceivedVersion { get; init; }
+
+    /// <summary>
+    /// Point in time of the receipt made by scanning, or <see langword="null"/> if it is not known yet
+    /// </summary>
+    /// <remarks>
+    /// It identifies the receipt after later changes of the volume. Until a pull succeeds, this is the time of the client, which the one of the server then replaces.
+    /// </remarks>
+    public DateTimeOffset? ReceivedAt { get; set; }
+
+    /// <summary>
+    /// Whether the answer of the server has shown that the volume was received by scanning and not by somebody else
     /// </summary>
     /// <remarks>
     /// If not, somebody else may have received the volume before, or <see cref="PreviousStatus"/> may be outdated, so the receipt must not

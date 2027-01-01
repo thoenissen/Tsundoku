@@ -41,7 +41,7 @@ public partial class ScanReceiptList
     public EventCallback<ScanReceipt> OnRetried { get; set; }
 
     /// <summary>
-    /// Decides whether a receipt can be undone
+    /// Decides whether a receipt can be undone or its last change sent again
     /// </summary>
     [Inject]
     public required ScanSession Session { get; set; }
