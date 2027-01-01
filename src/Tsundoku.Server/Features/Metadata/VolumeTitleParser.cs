@@ -10,6 +10,15 @@ namespace Tsundoku.Server.Features.Metadata;
 /// </remarks>
 public static partial class VolumeTitleParser
 {
+    #region Constants
+
+    /// <summary>
+    /// Pattern of the word in front of the number of a volume, including the first digit as a condition
+    /// </summary>
+    private const string MarkerPattern = @"\b(?:band|bd\.?|vol\.?|volume)\s*(?=[0-9])";
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
@@ -38,9 +47,7 @@ public static partial class VolumeTitleParser
     /// </remarks>
     public static VolumeTitle? Parse(string title, string? subtitle)
     {
-        if (SetExpression().IsMatch(title)
-            || (subtitle != null
-                && SetExpression().IsMatch(subtitle)))
+        if (SetExpression().IsMatch($"{title}: {subtitle}"))
         {
             return null;
         }
@@ -99,14 +106,17 @@ public static partial class VolumeTitleParser
     /// Matches the words naming a set of volumes
     /// </summary>
     /// <returns>The regular expression</returns>
-    [GeneratedRegex(@"(?:schuber|sammelbox|\b(?:box|boxset|bundle))\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    /// <remarks>
+    /// The word <c>Box</c> directly in front of a marked number belongs to the name of the series, for example in <c>Blue Box, Vol. 1</c>.
+    /// </remarks>
+    [GeneratedRegex(@"(?:schuber|sammelbox|\b(?:box(?![ ,;:.\-–—/|#(\[]*" + MarkerPattern + @")|boxset|bundle))\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex SetExpression();
 
     /// <summary>
     /// Matches the word in front of the number of a volume
     /// </summary>
     /// <returns>The regular expression</returns>
-    [GeneratedRegex(@"\b(?:band|bd\.?|vol\.?|volume)\s*(?=[0-9])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(MarkerPattern, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex MarkerExpression();
 
     /// <summary>

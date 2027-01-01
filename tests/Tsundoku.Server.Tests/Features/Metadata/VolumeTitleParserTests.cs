@@ -20,6 +20,8 @@ public sealed class VolumeTitleParserTests
     [InlineData("Kaiju No. 8 – Band 15 mit Dekorama", "Kaiju No. 8", 15)]
     [InlineData("Witch Hat Atelier, Volume 1 (comic)", "Witch Hat Atelier", 1)]
     [InlineData("Ex-Arm (Bd. 04)", "Ex-Arm", 4)]
+    [InlineData("Blue Box, Vol. 1", "Blue Box", 1)]
+    [InlineData("Blue Box (Band 12)", "Blue Box", 12)]
     public void MarkedNumberIsRead(string title, string series, double number)
     {
         AssertVolume(series, number, VolumeTitleParser.Parse(title, null));
@@ -48,7 +50,15 @@ public sealed class VolumeTitleParserTests
     [Theory]
     [InlineData("Chainsaw Man Schuber mit Band 12-24")]
     [InlineData("Chainsaw Man Sammelschuber mit Band 24")]
+    [InlineData("Chainsaw Man Sammelbox, Band 24")]
+    [InlineData("Chainsaw Man Bundle, Vol. 1")]
+    [InlineData("Chainsaw Man Box mit Band 24")]
     [InlineData("One Piece Box 3")]
+    [InlineData("One Piece Box Set, Vol. 1")]
+    [InlineData("One Piece Box-Set, Vol. 1")]
+    [InlineData("One Piece Boxset, Vol. 1")]
+    [InlineData("Blue Box, Vol. 1-3")]
+    [InlineData("Blue Box, Vol. 1 Box Set")]
     [InlineData("Blood Lad, Vol. 1-3")]
     [InlineData("Blood Lad 1 - 3")]
     [InlineData("Manga Kalender 2020")]
@@ -70,6 +80,7 @@ public sealed class VolumeTitleParserTests
     [InlineData("Bungo Stray Dogs", "Beast, Vol. 4", "Bungo Stray Dogs: Beast", 4)]
     [InlineData("Blood Lad", "Vol. 4", "Blood Lad", 4)]
     [InlineData("Kaiju No. 8", "Volume 3", "Kaiju No. 8", 3)]
+    [InlineData("Blue Box", "Vol. 1", "Blue Box", 1)]
     public void NumberInSubtitleIsRead(string title, string subtitle, string series, double number)
     {
         AssertVolume(series, number, VolumeTitleParser.Parse(title, subtitle));
