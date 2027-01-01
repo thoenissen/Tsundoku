@@ -29,7 +29,7 @@ Criteria:
 
 Plan: notes 13 to 17 are implemented. The listed deviations are justified; no unlisted one was found. The removed test `UnknownIsbnShowsHintAndSendsNothing` asserted replaced behavior, and `UnknownIsbnIsRecordedAndLookedUp` covers the new one.
 
-Layout: client published from a `git archive` of the head SHA, Chromium, stubbed API. The implementer's scripts were read and run again with fresh screenshots: 23 states at 360x740 and 1280x800, in German and English, without overflow or console errors. I looked at every state at phone width in German, and at a selection in English and at desktop width.
+Layout: client published from a `git archive` of the head SHA, Chromium, stubbed API. The implementer's scripts were read and run again with fresh screenshots: 25 states at 360x740 and 1280x800, in German and English, without overflow or console errors. I looked at every state at phone width in German except `searchKeepsSelection`, whose check is scripted, and at a selection in English and at desktop width.
 Own additional states, without overflow:
 - unlocked buttons, dark theme, 320x640
 - connection lost after the lookup, invalid number, series without an edition
