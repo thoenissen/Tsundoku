@@ -155,6 +155,69 @@ public sealed class DnbMetadataProviderTests : MetadataProviderTestBase
     }
 
     /// <summary>
+    /// Records without field 264 have the publication in field 260
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OlderPublicationFieldIsUsed()
+    {
+        Server.Respond(MetadataSource.Dnb,
+                       200,
+                       CreateAnswer($"{CreateField("245", ("a", "Title"))}{CreateField("260", ' ', ("b", "Publisher"), ("c", "2003"))}"));
+
+        var metadata = await FindAsync(Isbn);
+
+        Assert.Equal("Publisher", metadata?.Publisher);
+        Assert.Equal(new MetadataReleaseDate
+                     {
+                         Year = 2003
+                     },
+                     metadata?.ReleaseDate);
+    }
+
+    /// <summary>
+    /// Only a field 264 with the second indicator for a publication is used, not for example the one of the copyright
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OtherPublicationStatementIsIgnored()
+    {
+        Server.Respond(MetadataSource.Dnb,
+                       200,
+                       CreateAnswer($"{CreateField("245", ("a", "Title"))}{CreateField("264", '4', ("b", "Owner"), ("c", "2019"))}{CreateField("264", ("b", "Publisher"), ("c", "2020"))}"));
+
+        var metadata = await FindAsync(Isbn);
+
+        Assert.Equal("Publisher", metadata?.Publisher);
+        Assert.Equal(new MetadataReleaseDate
+                     {
+                         Year = 2020
+                     },
+                     metadata?.ReleaseDate);
+    }
+
+    /// <summary>
+    /// The announced month is not used if the volume was published in another year
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task AnnouncedMonthOfOtherYearIsIgnored()
+    {
+        Server.Respond(MetadataSource.Dnb,
+                       200,
+                       CreateAnswer($"{CreateField("245", ("a", "Title"))}{CreateField("263", ("a", "201911"))}{CreateField("264", ("b", "Publisher"), ("c", "2020"))}"));
+
+        var metadata = await FindAsync(Isbn);
+
+        Assert.Equal("Publisher", metadata?.Publisher);
+        Assert.Equal(new MetadataReleaseDate
+                     {
+                         Year = 2020
+                     },
+                     metadata?.ReleaseDate);
+    }
+
+    /// <summary>
     /// The texts are composed, freed of the marks around an article, and cut before a statement of responsibility
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -228,14 +291,26 @@ public sealed class DnbMetadataProviderTests : MetadataProviderTestBase
     }
 
     /// <summary>
-    /// Creates a field of a record
+    /// Creates a field of a record with the second indicator <c>1</c>, which marks a publication in field 264
     /// </summary>
     /// <param name="tag">Tag</param>
     /// <param name="subfields">Codes and texts of the subfields</param>
     /// <returns>The XML element</returns>
     private static string CreateField(string tag, params (string Code, string Text)[] subfields)
     {
-        return $"<datafield tag=\"{tag}\" ind1=\" \" ind2=\"1\">{string.Concat(subfields.Select(subfield => $"<subfield code=\"{subfield.Code}\">{subfield.Text}</subfield>"))}</datafield>";
+        return CreateField(tag, '1', subfields);
+    }
+
+    /// <summary>
+    /// Creates a field of a record
+    /// </summary>
+    /// <param name="tag">Tag</param>
+    /// <param name="secondIndicator">Second indicator</param>
+    /// <param name="subfields">Codes and texts of the subfields</param>
+    /// <returns>The XML element</returns>
+    private static string CreateField(string tag, char secondIndicator, params (string Code, string Text)[] subfields)
+    {
+        return $"<datafield tag=\"{tag}\" ind1=\" \" ind2=\"{secondIndicator}\">{string.Concat(subfields.Select(subfield => $"<subfield code=\"{subfield.Code}\">{subfield.Text}</subfield>"))}</datafield>";
     }
 
     /// <summary>
