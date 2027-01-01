@@ -27,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-Repair round 1: implementer addresses finding #1 of `05-reviewer.md` and writes `06-implementer.md`; then a fresh reviewer writes `07-reviewer.md`.
+Fresh reviewer reviews the pushed head after repair round 1 and writes `07-reviewer.md`.
