@@ -1,0 +1,24 @@
+@using Tsundoku.Client.Features.Volumes
+@using Tsundoku.Shared.Features.Volumes
+
+@if (Volume == null)
+{
+    <div class="card">
+        <p class="scan-outcome">@L["Scan.UnknownIsbn", Isbn]</p>
+        <p>@L["Scan.UnknownCheckHint"]</p>
+        <a class="button" href="series">@L["Scan.OpenCollection"]</a>
+    </div>
+}
+else
+{
+    <VolumeEntry Volume="Volume" Href="@($"volumes/{Volume.Id}")">
+        <span class="volume-status scan-outcome">
+            <VolumeStatusIcon Status="Volume.Status" IsPreOrdered="IsPreOrdered" />
+            <span>@StatusText</span>
+        </span>
+        @if (Volume.Status == VolumeStatus.Wishlist)
+        {
+            <span class="media-summary__detail scan-outcome-detail">@L["VolumeStatus.Wishlist"]</span>
+        }
+    </VolumeEntry>
+}

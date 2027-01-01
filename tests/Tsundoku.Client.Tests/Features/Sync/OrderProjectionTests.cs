@@ -299,6 +299,34 @@ public sealed class OrderProjectionTests
     }
 
     /// <summary>
+    /// A volume that was on the wishlist despite its open item gets this status back after the status ordered has reopened the item
+    /// </summary>
+    [Fact]
+    public void UndoingReceiptOfWishlistVolumeReopensItem()
+    {
+        var itemId = GetItemId(1);
+
+        Order(_volumes[0].Id, itemId);
+        SetStatus(_volumes[0].Id, VolumeStatus.Wishlist);
+        Receive(_volumes[0].Id, false);
+
+        var version = GetVolume(_volumes[0].Id).Version;
+
+        Assert.NotNull(GetItem(itemId).DeliveredAt);
+
+        SetStatus(_volumes[0].Id, VolumeStatus.Ordered);
+
+        Assert.Equal(version + 1, GetVolume(_volumes[0].Id).Version);
+
+        SetStatus(_volumes[0].Id, VolumeStatus.Wishlist);
+
+        var volume = GetVolume(_volumes[0].Id);
+
+        Assert.Equal((version + 2, VolumeStatus.Wishlist, null), (volume.Version, volume.Status, volume.ReceivedAt));
+        Assert.Null(GetItem(itemId).DeliveredAt);
+    }
+
+    /// <summary>
     /// No other manual status change opens, delivers or cancels an item
     /// </summary>
     /// <param name="status">Status set by hand</param>

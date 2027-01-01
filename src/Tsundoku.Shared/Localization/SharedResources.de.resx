@@ -962,7 +962,55 @@
   <data name="Scanner.Error.Failed" xml:space="preserve">
     <value>Der Scanner konnte nicht geladen werden. Versuche es erneut oder lade die App neu.</value>
   </data>
-  <data name="Scan.LastIsbn" xml:space="preserve">
-    <value>Gescannte ISBN: {0}</value>
+  <data name="Scan.Mode" xml:space="preserve">
+    <value>Scanmodus</value>
+  </data>
+  <data name="ScanMode.Receive" xml:space="preserve">
+    <value>Empfangen</value>
+  </data>
+  <data name="ScanMode.Check" xml:space="preserve">
+    <value>Prüfen</value>
+  </data>
+  <data name="Scan.Received" xml:space="preserve">
+    <value>Als erhalten markiert</value>
+  </data>
+  <data name="Scan.AlreadyReceived" xml:space="preserve">
+    <value>Bereits erhalten. Es wurde nichts geändert.</value>
+  </data>
+  <data name="Scan.UnknownIsbn" xml:space="preserve">
+    <value>Kein Band hat die ISBN {0}.</value>
+  </data>
+  <data name="Scan.UnknownReceiveHint" xml:space="preserve">
+    <value>Es wurde nichts geändert. Trage die ISBN auf der Seite des Bandes ein und scanne das Buch dann erneut.</value>
+  </data>
+  <data name="Scan.SwitchHint" xml:space="preserve">
+    <value>Wenn noch ein Buch vor der Kamera ist, nimm es kurz weg und scanne es erneut.</value>
+  </data>
+  <data name="Scan.ReceiptProblem" xml:space="preserve">
+    <value>Einige Änderungen aus „Empfangen“ wurden möglicherweise nicht gespeichert. Wechsle dorthin, um sie anzusehen.</value>
+  </data>
+  <data name="Scan.Receipts" xml:space="preserve">
+    <value>Per Scan erhalten</value>
+  </data>
+  <data name="Scan.Undo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="Scan.Owned" xml:space="preserve">
+    <value>Vorhanden</value>
+  </data>
+  <data name="Scan.Missing" xml:space="preserve">
+    <value>Fehlt</value>
+  </data>
+  <data name="Scan.UnknownCheckHint" xml:space="preserve">
+    <value>Der Band kann trotzdem ohne ISBN Teil der Sammlung sein.</value>
+  </data>
+  <data name="Scan.OpenCollection" xml:space="preserve">
+    <value>Sammlung durchsuchen</value>
+  </data>
+  <data name="Scan.MissingVolumes" xml:space="preserve">
+    <value>Fehlende Bände dieser Serie</value>
+  </data>
+  <data name="Scan.NoMissingVolumes" xml:space="preserve">
+    <value>Kein erfasster Band dieser Serie fehlt.</value>
   </data>
 </root>

@@ -1,4 +1,5 @@
 @page "/"
+@using Tsundoku.Client.Features.Volumes
 
 <PageTitle>@L["Common.PageTitle", L["Navigation.Dashboard"]]</PageTitle>
 
@@ -31,9 +32,9 @@ else
                 @foreach (var volume in _releases)
                 {
                     <li @key="volume.Id">
-                        <DashboardVolume Volume="volume" Href="@($"volumes/{volume.Id}")">
+                        <VolumeEntry Volume="volume" Href="@($"volumes/{volume.Id}")">
                             <span class="media-summary__detail">@L["Dashboard.ReleaseDate", ValueText.FormatDate(volume.ReleaseDate)]</span>
-                        </DashboardVolume>
+                        </VolumeEntry>
                     </li>
                 }
             </ul>
@@ -47,10 +48,10 @@ else
                 @foreach (var (item, order, volume) in _overdueDeliveries)
                 {
                     <li @key="item.Id">
-                        <DashboardVolume Volume="volume" Href="@($"orders/{order.Id}")">
+                        <VolumeEntry Volume="volume" Href="@($"orders/{order.Id}")">
                             <span class="media-summary__detail">@order.Shop</span>
                             <span class="media-summary__detail">@L["Dashboard.ExpectedDelivery", ValueText.FormatDate(item.ExpectedDeliveryDate)]</span>
-                        </DashboardVolume>
+                        </VolumeEntry>
                     </li>
                 }
             </ul>

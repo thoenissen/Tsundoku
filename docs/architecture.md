@@ -170,6 +170,21 @@ The component `BarcodeScanner` (`src/Tsundoku.Client/Features/Scan`) reads ISBNs
 3. Update `NOTICE.txt`. The commit of `zxing-cpp` is in `es/share.js`. A unit test fails if the files and the notice belong to different versions.
 4. Scan a book in the browser, because no automated test runs the decoder.
 
+### Scan modes
+
+`ScanPage` embeds the scanner and passes every ISBN to `ScanSession`, which holds the mode, the last result and the receipts made by scanning. The mode Check only reads the store.
+
+- **Why a service and not `CollectionPage`:** `CollectionPage` sends one change at a time and ignores others until it is answered, so it would drop the second book of a pile. `ScanSession` dispatches every receipt at once, and `SyncService` keeps the order of the requests. As a service it also outlives the page: the list is still there when the user comes back, and no answer is lost.
+- **New commands and repeated ones:** a scan always creates a new `MarkVolumeReceived`, also if an earlier change of the volume is unconfirmed. The server would answer a repeated command as a duplicate and change nothing, even if the volume was set back in the meantime. "Try again" sends the same instances, because it clears up the earlier change. As long as a change is unconfirmed, the status in the store is no evidence, so a scan then never ends with "Already received".
+- **Undo:** `VolumeCommands.UndoReceipt` restores the previous status. Only the change from `Received` to `Ordered` reopens the order item, so for any other previous status it sends two commands, the first of which sets `Ordered`.
+- **When an undo is offered:** the current receipt of the volume has to be the one made by scanning.
+  - *At the answer:* the store can be outdated at the scan, so somebody else may already have received the volume. `ScanReceipt.IsOwn` is therefore only set if the server answers `Applied`, which means that the scan was based on the current version, and if the store then shows the version that results from the receipt. `Conflict` is no proof, and neither is `Duplicate`, because it hides whether the lost first answer was a conflict.
+  - *Afterwards:* the volume can be set back and received again elsewhere. `ReceivedAt` tells the receipts apart. `ScanSession` takes it over while the store shows the version of the own receipt, because the store contains the time of the client until a pull succeeds. If the store has never shown this version, or another receipt follows, the undo is not offered.
+  - *After an unconfirmed undo:* the same rule applies to the next scan. If the store still shows the own receipt and the server answers `Applied`, the undo was not stored, and the new entry continues the earlier one with its previous status. This status is also taken over if only the first of the two commands was stored. Otherwise the undo restores the status the store showed at the scan.
+  - *"Try again":* an unconfirmed undo is not repeated once the store shows another receipt, which it would revert. The entry then says that the change was not saved. An unconfirmed receipt can always be repeated, because it never changes a volume that is already received.
+- **Feedback:** `ScanFeedback` wraps `wwwroot/js/scan-feedback.js`, which generates the tones with Web Audio and needs no audio files. Browsers only allow sound after a tap. The module therefore has to listen before the tap that starts the camera, so the page shows the scanner only after the module has started or failed to load. Each name of `ReceiveOutcome` is the name of a signal. Errors never reach the page.
+- **Unknown ISBN:** both modes only show a notice. Nothing is kept or sent.
+
 ## Styling and Content Security Policy
 
 The Content Security Policy allows styles only from the app's own files (`style-src 'self'`, no `'unsafe-inline'`). Inline `style` attributes are blocked by the browser, so components must not rely on them: use CSS classes in the stylesheets instead. Keep this in mind for Blazor components that set inline styles themselves (for example `Virtualize` spacer elements) and check them in the browser before using them.

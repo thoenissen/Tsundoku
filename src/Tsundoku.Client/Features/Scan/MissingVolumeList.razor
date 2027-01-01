@@ -1,0 +1,24 @@
+@using Tsundoku.Client.Features.Volumes
+
+<section>
+    <h2>@L["Scan.MissingVolumes"]</h2>
+    @if (Editions.Count == 0)
+    {
+        <p>@L["Scan.NoMissingVolumes"]</p>
+    }
+    else
+    {
+        @foreach (var (edition, volumes) in Editions)
+        {
+            <h3 class="missing-volumes__edition">@edition.Name</h3>
+            <ul class="volume-grid">
+                @foreach (var volume in volumes)
+                {
+                    <li @key="volume.Id">
+                        <VolumeTile Volume="volume" />
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>

@@ -299,6 +299,34 @@ public sealed class OrderCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// A volume that was on the wishlist despite its open item gets this status back after the status ordered has reopened the item. Both
+    /// commands are sent in one request, so the second one is based on the version that results from the first one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UndoingReceiptOfWishlistVolumeReopensItem()
+    {
+        var volumeId = (await CreateVolumesAsync())[0];
+        var itemId = GetItemId(1);
+
+        await OrderAsync(volumeId, itemId);
+        await SetStatusAsync(volumeId, VolumeStatus.Wishlist);
+        await ReceiveAsync(volumeId, false);
+
+        var version = (await GetVolumeAsync(volumeId)).Version;
+
+        Assert.NotNull((await GetItemAsync(itemId)).DeliveredAt);
+
+        await ApplyAsync(SyncCommandFactory.SetStatus(volumeId, version, VolumeStatus.Ordered),
+                         SyncCommandFactory.SetStatus(volumeId, version + 1, VolumeStatus.Wishlist));
+
+        var volume = await GetVolumeAsync(volumeId);
+
+        Assert.Equal((version + 2, VolumeStatus.Wishlist, null), (volume.Version, volume.Status, volume.ReceivedAt));
+        Assert.Null((await GetItemAsync(itemId)).DeliveredAt);
+    }
+
+    /// <summary>
     /// No other manual status change opens, delivers or cancels an item
     /// </summary>
     /// <param name="status">Status set by hand</param>

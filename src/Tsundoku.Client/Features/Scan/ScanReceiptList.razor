@@ -1,0 +1,26 @@
+@using Tsundoku.Client.Features.Volumes
+
+<section>
+    <h2>@L["Scan.Receipts"]</h2>
+    <ul class="scan-receipts">
+        @foreach (var receipt in Receipts)
+        {
+            <li @key="receipt" class="scan-receipts__item">
+                <VolumeEntry Volume="receipt.Volume" Href="@($"volumes/{receipt.Volume.Id}")">
+                    @if (receipt.Problem != ScanReceiptProblem.None)
+                    {
+                        <span class="form__error" role="alert">@(Session.CanRetry(receipt) ? L["SeriesDetail.Unconfirmed"] : L["SeriesDetail.NotSaved"])</span>
+                    }
+                </VolumeEntry>
+                @if (Session.CanRetry(receipt))
+                {
+                    <button type="button" class="button" disabled="@(IsLocked || receipt.IsRunning)" aria-label="@GetLabel(L["Common.TryAgain"], receipt)" @onclick="() => OnRetried.InvokeAsync(receipt)">@L["Common.TryAgain"]</button>
+                }
+                else if (Session.CanUndo(receipt))
+                {
+                    <button type="button" class="button" disabled="@IsLocked" aria-label="@GetLabel(L["Scan.Undo"], receipt)" @onclick="() => OnUndone.InvokeAsync(receipt)">@L["Scan.Undo"]</button>
+                }
+            </li>
+        }
+    </ul>
+</section>

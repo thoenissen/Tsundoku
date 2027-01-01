@@ -183,6 +183,18 @@ public sealed class CollectionStore
     }
 
     /// <summary>
+    /// Finds the volume with an ISBN
+    /// </summary>
+    /// <param name="isbn">13 digits of the ISBN</param>
+    /// <returns>The volume, or <see langword="null"/> if no volume has the ISBN</returns>
+    public VolumeDto? FindVolumeByIsbn(string isbn)
+    {
+        return _view.Volumes
+                    .Values
+                    .FirstOrDefault(volume => volume.IsDeleted == false && string.Equals(volume.Isbn, isbn, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// Gets all orders
     /// </summary>
     /// <returns>The orders in no particular order</returns>

@@ -1,4 +1,5 @@
 using Tsundoku.Shared.Features.Progress;
+using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Features.Volumes;
@@ -47,6 +48,47 @@ public static class VolumeCommands
                    BaseVersion = volume.Version,
                    Status = status
                };
+    }
+
+    /// <summary>
+    /// Creates the command that marks a volume as received
+    /// </summary>
+    /// <param name="volume">Volume in the version the user has seen</param>
+    /// <returns>The command</returns>
+    public static MarkVolumeReceivedCommand MarkReceived(VolumeDto volume)
+    {
+        return new MarkVolumeReceivedCommand
+               {
+                   EntityId = volume.Id,
+                   BaseVersion = volume.Version
+               };
+    }
+
+    /// <summary>
+    /// Creates the commands that undo the receipt of a volume, including the delivery of its order item
+    /// </summary>
+    /// <param name="volume">Received volume in the version the user has seen</param>
+    /// <param name="previousStatus">Status before the receipt</param>
+    /// <param name="hasDeliveredItem">Whether the receipt has delivered an order item</param>
+    /// <returns>The commands in the order in which they are executed</returns>
+    /// <remarks>
+    /// Only the change from received to ordered reopens the order item. If the volume had another status, it therefore becomes ordered
+    /// first, and the second command is based on the version that results from the first one.
+    /// </remarks>
+    public static IReadOnlyList<SyncCommand> UndoReceipt(VolumeDto volume, VolumeStatus previousStatus, bool hasDeliveredItem)
+    {
+        if (hasDeliveredItem == false || previousStatus == VolumeStatus.Ordered)
+        {
+            return [SetStatus(volume, previousStatus)];
+        }
+
+        return [
+                   SetStatus(volume, VolumeStatus.Ordered),
+                   SetStatus(volume, previousStatus) with
+                                                     {
+                                                         BaseVersion = volume.Version + 1
+                                                     }
+               ];
     }
 
     /// <summary>

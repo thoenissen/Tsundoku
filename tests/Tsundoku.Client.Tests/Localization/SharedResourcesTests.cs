@@ -220,6 +220,20 @@ public sealed partial class SharedResourcesTests
     }
 
     /// <summary>
+    /// Every scan mode has a text, which is resolved by the name of the mode
+    /// </summary>
+    [Fact]
+    public void EveryScanModeHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<ScanMode>()
+                          .Select(mode => $"ScanMode.{mode}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
     /// Every supported culture has a name in the language selection
     /// </summary>
     [Fact]

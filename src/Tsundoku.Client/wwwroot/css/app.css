@@ -830,7 +830,8 @@ code {
 
 .volume-status-buttons .button[aria-pressed="true"],
 .read-state-buttons .button[aria-pressed="true"],
-.barcode-scanner__actions .button[aria-pressed="true"] {
+.barcode-scanner__actions .button[aria-pressed="true"],
+.scan-mode .button[aria-pressed="true"] {
     border-color: var(--color-primary);
     background: var(--color-primary);
     color: var(--color-on-primary);
@@ -899,9 +900,71 @@ code {
     gap: 0.5rem;
 }
 
+/* Scan modes: the switch, the last result and the receipts */
+.scan-mode {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    max-width: 30rem;
+    margin-bottom: 1rem;
+}
+
 .scan-result {
-    min-height: 1.5rem;
+    max-width: 40rem;
+    margin-bottom: 1rem;
+}
+
+.scan-result > :last-child,
+.scan-result .card > p:last-child {
+    margin-bottom: 0;
+}
+
+.scan-outcome {
     font-weight: 600;
+}
+
+/* Above the title, so that a long title does not move the outcome out of sight while the camera is running */
+.scan-result .media-summary__text > .scan-outcome,
+.scan-result .media-summary__text > .scan-outcome-detail,
+.scan-result .media-summary__text > .form__error {
+    order: -1;
+}
+
+.scan-receipt-problem {
+    max-width: 30rem;
+    margin-bottom: 1rem;
+}
+
+.scan-receipts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    max-width: 40rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The button is beside the volume if there is enough space, otherwise below it */
+.scan-receipts__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.scan-receipts__item > .order-list__item {
+    flex: 1 1 18rem;
+    width: auto;
+    height: auto;
+    min-width: 0;
+}
+
+.missing-volumes__edition {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
 }
 
 /* Loading */

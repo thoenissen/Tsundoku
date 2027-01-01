@@ -1,0 +1,15 @@
+@using Tsundoku.Client.Features.Volumes
+
+@if (Result.Volume == null)
+{
+    <div class="card">
+        <p class="scan-outcome">@L["Scan.UnknownIsbn", Result.Isbn]</p>
+        <p>@L["Scan.UnknownReceiveHint"]</p>
+    </div>
+}
+else
+{
+    <VolumeEntry Volume="Result.Volume" Href="@($"volumes/{Result.Volume.Id}")">
+        <span class="@(HasProblem ? "form__error" : "scan-outcome")">@OutcomeText</span>
+    </VolumeEntry>
+}
