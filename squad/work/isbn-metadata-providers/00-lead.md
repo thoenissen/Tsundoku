@@ -28,4 +28,4 @@ Verdict: running
 
 ## Next step
 
-Implementer writes `03-implementer.md`.
+Reviewer writes `04-reviewer.md`.
