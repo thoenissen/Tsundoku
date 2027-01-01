@@ -15,6 +15,8 @@ Verdict: running
 |---|---|---|
 | The implementer makes the Chromium layout check, the reviewer repeats it independently | It belongs to producing and checking the change, not to the lead | maintainer's start instruction |
 | Layout scripts and screenshots stay outside the repository | They are verification aids, not part of the change | lead |
+| Notes 1, 3, 4, 5, 6 and 8 of `03-plan-reviewer.md` are part of the implementation; no plan revision | They are small and complete the plan without changing its approach | 03-plan-reviewer.md |
+| Notes 2 and 7 go into the review notes of the pull request | The retry keeps its existing behavior and is not a regression; the endpoint behavior is proved by integration tests only | 03-plan-reviewer.md |
 
 ## Environment
 - `gh issue view` and other GraphQL-based commands are refused here; read issues with `gh api repos/thoenissen/tsundoku/issues/<N>` and `.../issues/<N>/comments`.
@@ -25,4 +27,4 @@ Verdict: running
 _None._
 
 ## Next step
-Planner folds the answer into `02-planner.md`, then the plan reviewer writes `03-plan-reviewer.md`.
+Implementer implements `02-planner.md` and writes `04-implementer.md`.
