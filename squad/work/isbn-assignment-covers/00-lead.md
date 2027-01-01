@@ -31,6 +31,7 @@ Answers to the open questions of 01-planner.md (all as recommended):
 ## Follow-up candidates
 - Offer the cover and release date of the lookup for an existing volume that has none (01-planner.md)
 - #39 should replace the in-memory queue of unsent scans by the outbox (01-planner.md)
+- Fall back to the smaller Google Books cover when the download of the Open Library image fails (04-planner.md)
 
 ## Next step
-A fresh planner writes 04-planner.md (revision 1 of 2), then a fresh plan reviewer writes 05-plan-reviewer.md
+A fresh plan reviewer reviews 04-planner.md (revision 1 of 2) and writes 05-plan-reviewer.md
