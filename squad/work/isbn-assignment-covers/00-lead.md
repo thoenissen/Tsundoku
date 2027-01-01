@@ -36,4 +36,4 @@ Answers to the open questions of 01-planner.md (all as recommended):
 - Fall back to the smaller Google Books cover when the download of the Open Library image fails (04-planner.md)
 
 ## Next step
-Repair round 1 of 3: a fresh implementer repairs 18 to 23 and writes 08-implementer.md, then a fresh reviewer writes 09-reviewer.md
+A fresh reviewer reviews repair round 1 and writes 09-reviewer.md
