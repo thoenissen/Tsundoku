@@ -932,4 +932,37 @@
   <data name="Dashboard.Empty" xml:space="preserve">
     <value>Im Moment gibt es nichts zu tun.</value>
   </data>
+  <data name="Scanner.Hint" xml:space="preserve">
+    <value>Richte die Kamera auf den Barcode auf der Rückseite des Buchs.</value>
+  </data>
+  <data name="Scanner.Start" xml:space="preserve">
+    <value>Kamera starten</value>
+  </data>
+  <data name="Scanner.Stop" xml:space="preserve">
+    <value>Kamera stoppen</value>
+  </data>
+  <data name="Scanner.Torch" xml:space="preserve">
+    <value>Licht</value>
+  </data>
+  <data name="Scanner.Video" xml:space="preserve">
+    <value>Kamerabild</value>
+  </data>
+  <data name="Scanner.Error.PermissionDenied" xml:space="preserve">
+    <value>Tsundoku darf die Kamera nicht verwenden. Erlaube die Kamera für diese App in den Einstellungen deines Geräts oder Browsers und versuche es dann erneut.</value>
+  </data>
+  <data name="Scanner.Error.CameraNotFound" xml:space="preserve">
+    <value>Es wurde keine Kamera gefunden.</value>
+  </data>
+  <data name="Scanner.Error.CameraUnavailable" xml:space="preserve">
+    <value>Die Kamera konnte nicht gestartet werden. Schließe andere Apps, die sie verwenden, und versuche es dann erneut.</value>
+  </data>
+  <data name="Scanner.Error.NotSupported" xml:space="preserve">
+    <value>Dieser Browser unterstützt die Kamera in dieser App nicht.</value>
+  </data>
+  <data name="Scanner.Error.Failed" xml:space="preserve">
+    <value>Der Scanner konnte nicht geladen werden. Versuche es erneut oder lade die App neu.</value>
+  </data>
+  <data name="Scan.LastIsbn" xml:space="preserve">
+    <value>Gescannte ISBN: {0}</value>
+  </data>
 </root>

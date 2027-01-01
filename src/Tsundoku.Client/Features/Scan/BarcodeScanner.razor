@@ -1,0 +1,41 @@
+<section class="barcode-scanner">
+    <div class="barcode-scanner__view" hidden="@(IsCameraVisible == false)">
+        <video @ref="_video" class="barcode-scanner__video" aria-label="@L["Scanner.Video"]" playsinline muted></video>
+        @if (_state == BarcodeScannerState.Starting)
+        {
+            <div class="barcode-scanner__progress">
+                <LoadingIndicator />
+            </div>
+        }
+    </div>
+
+    @switch (_state)
+    {
+        case BarcodeScannerState.Idle:
+            <p>@L["Scanner.Hint"]</p>
+            <div class="barcode-scanner__actions">
+                <button type="button" class="button button--primary" @onclick="StartAsync">@L["Scanner.Start"]</button>
+            </div>
+            break;
+
+        case BarcodeScannerState.Starting:
+            break;
+
+        case BarcodeScannerState.Running:
+            <div class="barcode-scanner__actions">
+                <button type="button" class="button" @onclick="StopAsync">@L["Scanner.Stop"]</button>
+                @if (_hasTorch)
+                {
+                    <button type="button" class="button" aria-pressed="@(_isTorchOn ? "true" : "false")" @onclick="SwitchTorchAsync">@L["Scanner.Torch"]</button>
+                }
+            </div>
+            break;
+
+        default:
+            <p class="form__error" role="alert">@L[$"Scanner.Error.{_state}"]</p>
+            <div class="barcode-scanner__actions">
+                <button type="button" class="button button--primary" @onclick="StartAsync">@L["Common.TryAgain"]</button>
+            </div>
+            break;
+    }
+</section>

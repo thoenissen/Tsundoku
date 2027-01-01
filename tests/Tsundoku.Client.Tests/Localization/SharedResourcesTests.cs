@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 
 using Tsundoku.Client.Features.Orders;
 using Tsundoku.Client.Features.Progress;
+using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.AniList;
 using Tsundoku.Shared.Features.Progress;
@@ -198,6 +199,21 @@ public sealed partial class SharedResourcesTests
         var english = LoadTexts(CultureInfo.InvariantCulture);
         var missing = Enum.GetValues<PublicationStatus>()
                           .Select(status => $"PublicationStatus.{status}")
+                          .Where(key => english.ContainsKey(key) == false);
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Every failure of the barcode scanner has a text, which the scanner resolves by the name of the state
+    /// </summary>
+    [Fact]
+    public void EveryScannerFailureHasText()
+    {
+        var english = LoadTexts(CultureInfo.InvariantCulture);
+        var missing = Enum.GetValues<BarcodeScannerState>()
+                          .Except([BarcodeScannerState.Idle, BarcodeScannerState.Starting, BarcodeScannerState.Running])
+                          .Select(state => $"Scanner.Error.{state}")
                           .Where(key => english.ContainsKey(key) == false);
 
         Assert.Empty(missing);

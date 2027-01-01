@@ -829,7 +829,8 @@ code {
 }
 
 .volume-status-buttons .button[aria-pressed="true"],
-.read-state-buttons .button[aria-pressed="true"] {
+.read-state-buttons .button[aria-pressed="true"],
+.barcode-scanner__actions .button[aria-pressed="true"] {
     border-color: var(--color-primary);
     background: var(--color-primary);
     color: var(--color-on-primary);
@@ -848,6 +849,58 @@ code {
 /* The version can contain a commit hash, which is wider than the screen of a phone */
 .app-version {
     overflow-wrap: anywhere;
+}
+
+/* Barcode scanner */
+.barcode-scanner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 30rem;
+    margin-bottom: 1rem;
+}
+
+.barcode-scanner > p {
+    margin: 0;
+}
+
+.barcode-scanner__view {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius);
+    background: #000000;
+}
+
+.barcode-scanner__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* The indicator lies on the black camera area in both themes */
+.barcode-scanner__progress {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.barcode-scanner__progress .loading-indicator {
+    color: #ffffff;
+}
+
+.barcode-scanner__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.scan-result {
+    min-height: 1.5rem;
+    font-weight: 600;
 }
 
 /* Loading */
