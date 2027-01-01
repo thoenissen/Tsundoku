@@ -24,4 +24,4 @@ Verdict: running
 _None._
 
 ## Next step
-Planner writes the plan.
+Waiting for the maintainer's answer to Q1 in `01-planner.md` (take over with the assignment, checkboxes, or a separate step) and the confirmation of the UI texts. Then the planner folds the answer into a new plan handover.
