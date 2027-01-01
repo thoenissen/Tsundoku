@@ -137,6 +137,41 @@ public sealed class CollectionStoreTests
     }
 
     /// <summary>
+    /// A volume is found by its ISBN unless it is deleted, and a pending change of the ISBN is regarded
+    /// </summary>
+    [Fact]
+    public void VolumeIsFoundByIsbn()
+    {
+        const string changedIsbn = "9783770457007";
+
+        var edition = SyncTestData.CreateEdition(SyncTestData.CreateSeries());
+        var volume = SyncTestData.CreateVolume(edition, 2, SyncTestData.Isbn);
+        var deleted = SyncTestData.CreateVolume(edition, 1, SyncTestData.Isbn) with
+                                                                               {
+                                                                                   IsDeleted = true
+                                                                               };
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, edition, deleted, SyncTestData.CreateVolume(edition, 3), volume), []);
+
+        Assert.Equal(volume, _store.FindVolumeByIsbn(SyncTestData.Isbn));
+        Assert.Null(_store.FindVolumeByIsbn(changedIsbn));
+
+        _store.AddPending([
+                              new UpdateVolumeCommand
+                              {
+                                  EntityId = volume.Id,
+                                  BaseVersion = volume.Version,
+                                  Number = volume.Number,
+                                  Isbn = changedIsbn
+                              }
+                          ],
+                          DateTimeOffset.UnixEpoch);
+
+        Assert.Null(_store.FindVolumeByIsbn(SyncTestData.Isbn));
+        Assert.Equal(volume.Id, _store.FindVolumeByIsbn(changedIsbn)?.Id);
+    }
+
+    /// <summary>
     /// The reading progress of all users is added, replaced by a later pull and hidden when it is deleted
     /// </summary>
     [Fact]
