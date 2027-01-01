@@ -44,4 +44,4 @@ None yet.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+First plan revision: a fresh planner writes `04-planner.md` on all findings of `03-plan-reviewer.md` (blocking and notes); then a fresh plan reviewer writes `05-plan-reviewer.md`.
