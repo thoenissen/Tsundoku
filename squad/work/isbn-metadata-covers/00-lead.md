@@ -24,8 +24,8 @@ Instructions given with the run:
 
 ## Follow-up candidates
 
-_None._
+- Prefer the larger cover when several sources have one (`01-planner.md`, #120)
 
 ## Next step
 
-Planner writes the plan (`01-planner.md`).
+Plan reviewer reviews `01-planner.md` (`02-plan-reviewer.md`).
