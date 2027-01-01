@@ -25,7 +25,7 @@ Verdict: running
 - Chromium and Playwright for Node are pre-installed (`require('playwright')`, `chromium.launch()`).
 
 ## Follow-up candidates
-- "Try again" of an unanswered assignment resends the stored `UpdateVolume` with every value of the volume, so it can overwrite later edits if the first request was never stored (`05-reviewer.md`, `03-plan-reviewer.md` note 2). Asked the maintainer, answer pending.
+- "Try again" of an unanswered assignment resends the stored `UpdateVolume` with every value of the volume, so it can overwrite later edits if the first request was never stored (`05-reviewer.md`, `03-plan-reviewer.md` note 2). Maintainer: create an issue. issue #128
 
 ## Next step
 `07-reviewer.md` passes both issues. Waiting for the maintainer's answer on the follow-up candidate (recommended: issue with `bug`, `client`, milestone M7). Then section 7 of `squad/lead.md`: delete this directory and open the pull request.
