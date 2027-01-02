@@ -1,9 +1,12 @@
+using System.Net.Http.Headers;
+
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 
 using Tsundoku.Client.Features.Metadata;
 using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Volumes;
+using Tsundoku.Server.Tests.Features.Covers;
 using Tsundoku.Server.Tests.Features.Sync;
 using Tsundoku.Server.Tests.Infrastructure;
 using Tsundoku.Shared.Api;
@@ -128,11 +131,66 @@ public sealed class IsbnAssignmentApiTests : IClassFixture<PostgreSqlFixture>, I
 
             Assert.NotNull(proposed);
 
-            await DispatchAsync(client, VolumeCommands.AssignIsbn(proposed, Isbn), SyncCommandFactory.ResolveUnresolvedScan(scan.EntityId, proposed.Id));
+            await DispatchAsync(client, VolumeCommands.AssignIsbn(proposed, Isbn, null), SyncCommandFactory.ResolveUnresolvedScan(scan.EntityId, proposed.Id));
 
             Assert.Equal(volume.EntityId, Assert.Single(client.Store.GetVolumes(), entry => entry.Isbn != null).Id);
             Assert.Equal((Isbn, 26m), (client.Store.FindVolume(volume.EntityId)?.Isbn, client.Store.FindVolume(volume.EntityId)?.Number));
             Assert.Empty(client.Store.GetUnresolvedScans());
+        }
+    }
+
+    /// <summary>
+    /// A volume without a cover and a release date gets both with its ISBN: the release date with the command of the ISBN, the cover with
+    /// the one after it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task GapsOfVolumeAreFilled()
+    {
+        var releaseDate = new DateOnly(2003, 4, 15);
+        var coverId = Guid.CreateVersion7();
+
+        using (var httpClient = await CreateSignedInClientAsync())
+        {
+            var client = new SyncTestClient(httpClient);
+            var series = SyncCommandFactory.CreateSeries();
+            var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+            var volume = SyncCommandFactory.CreateVolume(edition.EntityId, 26);
+            var scan = SyncCommandFactory.CreateUnresolvedScan(Isbn);
+
+            await DispatchAsync(client, series, edition, volume, scan);
+
+            using (var content = new ByteArrayContent(CoverTestImages.CreateJpeg()))
+            {
+                content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+
+                using (var response = await httpClient.PutAsync($"/api/covers/{coverId}", content, TestContext.Current.CancellationToken))
+                {
+                    response.EnsureSuccessStatusCode();
+                }
+            }
+
+            var created = client.Store.FindVolume(volume.EntityId);
+
+            Assert.NotNull(created);
+            Assert.Equal((null, null), (created.ReleaseDate, created.CoverImageId));
+
+            await DispatchAsync(client, VolumeCommands.AssignIsbn(created, Isbn, releaseDate), SyncCommandFactory.ResolveUnresolvedScan(scan.EntityId, created.Id));
+
+            var assigned = client.Store.FindVolume(volume.EntityId);
+
+            Assert.NotNull(assigned);
+
+            await DispatchAsync(client, VolumeCommands.SetCover(assigned, coverId));
+
+            // A device that has not seen the commands gets both values as well.
+            var otherClient = new SyncTestClient(httpClient);
+
+            await otherClient.SyncService.PullAsync();
+
+            var synchronized = otherClient.Store.FindVolume(volume.EntityId);
+
+            Assert.Equal((Isbn, releaseDate, coverId), (synchronized?.Isbn, synchronized?.ReleaseDate, synchronized?.CoverImageId));
         }
     }
 

@@ -1118,6 +1118,15 @@
   <data name="IsbnAssignment.NumberHasOtherIsbn" xml:space="preserve">
     <value>Band {0} hat bereits eine andere ISBN.</value>
   </data>
+  <data name="IsbnAssignment.AddsCover" xml:space="preserve">
+    <value>Der Band erhält auch dieses Cover.</value>
+  </data>
+  <data name="IsbnAssignment.AddsReleaseDate" xml:space="preserve">
+    <value>Der Band erhält auch dieses Erscheinungsdatum.</value>
+  </data>
+  <data name="IsbnAssignment.AddsCoverAndReleaseDate" xml:space="preserve">
+    <value>Der Band erhält auch dieses Cover und dieses Erscheinungsdatum.</value>
+  </data>
   <data name="IsbnAssignment.AssignAndReceive" xml:space="preserve">
     <value>Zuordnen und empfangen</value>
   </data>
@@ -1134,6 +1143,6 @@
     <value>Aus der Liste entfernen</value>
   </data>
   <data name="IsbnAssignment.CoverMissing" xml:space="preserve">
-    <value>Der Band wurde ohne Cover angelegt. Du kannst es auf der Seite des Bandes hinzufügen.</value>
+    <value>Das Cover konnte nicht hinzugefügt werden. Du kannst es auf der Seite des Bandes hinzufügen.</value>
   </data>
 </root>

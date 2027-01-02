@@ -100,7 +100,7 @@ else
                               IsLocked="IsLocked"
                               IsSaving="IsBusy"
                               OnScanned="ShowScannedIsbn"
-                              OnConfirmed="isbn => SubmitAsync([VolumeCommands.AssignIsbn(Volume, isbn)])"
+                              OnConfirmed="isbn => SubmitAsync([VolumeCommands.AssignIsbn(Volume, isbn, null)])"
                               OnCancelled="CloseEditor" />
             </section>
         }

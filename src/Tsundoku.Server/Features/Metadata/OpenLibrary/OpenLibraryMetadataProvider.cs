@@ -78,7 +78,8 @@ public sealed class OpenLibraryMetadataProvider : IMetadataProvider
                    ReleaseDate = MetadataReleaseDateParser.Parse(edition.PublishDate),
                    CoverImageUrl = hasCover
                                        ? $"{CoverBaseAddress}/b/isbn/{isbn}-L.jpg"
-                                       : null
+                                       : null,
+                   FallbackCoverImageUrl = null
                };
     }
 

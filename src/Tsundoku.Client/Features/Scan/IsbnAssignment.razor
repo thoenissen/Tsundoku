@@ -117,6 +117,10 @@
                     {
                         <p class="form__error" role="alert">@L["VolumeFields.NumberInvalid"]</p>
                     }
+                    @if (OfferText is { } offerText)
+                    {
+                        <p class="isbn-assignment__hint">@offerText</p>
+                    }
                     @if (HasOtherIsbn)
                     {
                         <p class="isbn-assignment__hint">@L["IsbnAssignment.NumberHasOtherIsbn", FormatNumber(lookup.Metadata?.VolumeNumber)]</p>

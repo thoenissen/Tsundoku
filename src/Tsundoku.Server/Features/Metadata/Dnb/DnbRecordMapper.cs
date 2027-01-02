@@ -63,7 +63,8 @@ internal static class DnbRecordMapper
                    SeriesTitle = series,
                    Publisher = volumes.All(volume => volume.Publisher == first.Publisher)
                                    ? first.Publisher
-                                   : null
+                                   : null,
+                   FallbackCoverImageUrl = null
                };
     }
 
@@ -109,7 +110,8 @@ internal static class DnbRecordMapper
                    SeriesTitle = volume?.SeriesTitle,
                    VolumeNumber = volume?.VolumeNumber,
                    Publisher = publication?.GetSubfield("b"),
-                   ReleaseDate = FindReleaseDate(record, publication)
+                   ReleaseDate = FindReleaseDate(record, publication),
+                   FallbackCoverImageUrl = null
                };
     }
 

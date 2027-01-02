@@ -53,7 +53,7 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
     #region Methods
 
     /// <summary>
-    /// If Google Books and Open Library both have a cover, the larger one of Open Library is used, and all other values stay those of the first result
+    /// If Google Books and Open Library both have a cover, the larger one of Open Library is used, the smaller one is kept as its fallback, and all other values stay those of the first result
     /// </summary>
     /// <param name="firstSource">Source of the first result</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -74,7 +74,8 @@ public sealed class MetadataProviderChainTests : MetadataProviderTestBase
         Assert.Equal(firstSource, firstResult.Source);
         Assert.Equal(firstResult with
                                  {
-                                     CoverImageUrl = OpenLibraryCoverUrl
+                                     CoverImageUrl = OpenLibraryCoverUrl,
+                                     FallbackCoverImageUrl = GoogleBooksCoverUrl
                                  },
                      result.Metadata);
         Assert.False(result.HasFailures);

@@ -35,12 +35,13 @@ public static class VolumeCommands
     }
 
     /// <summary>
-    /// Creates the command that assigns an ISBN to a volume, which keeps all its other values
+    /// Creates the command that assigns an ISBN to a volume, which keeps all its other values and only gets a release date if it has none
     /// </summary>
     /// <param name="volume">Volume in the version the user has seen</param>
     /// <param name="isbn">ISBN-13 without separators</param>
+    /// <param name="releaseDate">Release date for a volume without one, or <see langword="null"/> if there is none</param>
     /// <returns>The command</returns>
-    public static UpdateVolumeCommand AssignIsbn(VolumeDto volume, string isbn)
+    public static UpdateVolumeCommand AssignIsbn(VolumeDto volume, string isbn, DateOnly? releaseDate)
     {
         return new UpdateVolumeCommand
                {
@@ -49,7 +50,7 @@ public static class VolumeCommands
                    Number = volume.Number,
                    Label = volume.Label,
                    Isbn = isbn,
-                   ReleaseDate = volume.ReleaseDate,
+                   ReleaseDate = volume.ReleaseDate ?? releaseDate,
                    ListPrice = volume.ListPrice
                };
     }

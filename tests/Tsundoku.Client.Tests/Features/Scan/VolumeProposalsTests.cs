@@ -294,7 +294,8 @@ public sealed class VolumeProposalsTests
                    Source = MetadataSource.Dnb,
                    Title = "Title of the volume",
                    SeriesTitle = seriesTitle,
-                   Publisher = publisher
+                   Publisher = publisher,
+                   FallbackCoverImageUrl = null
                };
     }
 

@@ -28,7 +28,7 @@ public sealed class MetadataCoverApiTests : IClassFixture<PostgreSqlFixture>, IA
     #region Constants
 
     /// <summary>
-    /// ISBN only Open Library knows
+    /// ISBN Open Library knows, and Google Books only if a test says so
     /// </summary>
     private const string Isbn = "9781974700523";
 
@@ -41,6 +41,11 @@ public sealed class MetadataCoverApiTests : IClassFixture<PostgreSqlFixture>, IA
     /// Address of the cover at Open Library
     /// </summary>
     private const string CoverUrl = $"https://covers.openlibrary.org/b/isbn/{Isbn}-L.jpg";
+
+    /// <summary>
+    /// Address of the smaller cover at Google Books
+    /// </summary>
+    private const string SmallerCoverUrl = "https://books.google.com/books/content?id=abc&zoom=1";
 
     /// <summary>
     /// Address in the archive Open Library redirects to
@@ -293,6 +298,126 @@ public sealed class MetadataCoverApiTests : IClassFixture<PostgreSqlFixture>, IA
     }
 
     /// <summary>
+    /// If the larger cover cannot be downloaded or is no valid image, the smaller one of Google Books is shown and stored with its own address
+    /// </summary>
+    /// <param name="statusCode">Status code of the larger cover, where 200 comes without a valid image, or <see langword="null"/> if the connection fails</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(404)]
+    [InlineData(503)]
+    [InlineData(200)]
+    [InlineData(null)]
+    public async Task SmallerCoverReplacesUnavailableOne(int? statusCode)
+    {
+        var data = RespondWithSmallerCover();
+        var coverId = Guid.CreateVersion7();
+
+        switch (statusCode)
+        {
+            case null:
+                {
+                    _coverServer.FailConnection(CoverUrl);
+                }
+                break;
+
+            case 200:
+                {
+                    _coverServer.Respond(CoverUrl, "image/jpeg", "no image"u8.ToArray());
+                }
+                break;
+
+            default:
+                {
+                    _coverServer.RespondStatus(CoverUrl, (HttpStatusCode)statusCode);
+                }
+                break;
+        }
+
+        using (var client = await CreateSignedInClientAsync())
+        {
+            using (var response = await client.GetAsync(CoverPath, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal(data, await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+                Assert.True(response.Headers.CacheControl?.Private);
+                Assert.Equal(TimeSpan.FromDays(1), response.Headers.CacheControl?.MaxAge);
+            }
+
+            using (var response = await client.PutAsync($"{CoverPath}/{coverId}", null, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+        }
+
+        var cover = Assert.Single(await GetStoredCoversAsync());
+
+        Assert.Equal((coverId, SmallerCoverUrl), (cover.Id, cover.Source));
+        Assert.Equal(data, cover.Data);
+
+        // Only the image that was downloaded is kept in memory, so the larger one gets another chance.
+        Assert.Equal([CoverUrl, SmallerCoverUrl, CoverUrl], _coverServer.Requests);
+    }
+
+    /// <summary>
+    /// As long as the larger cover can be downloaded, the smaller one is never requested
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task SmallerCoverIsNotLoadedNeedlessly()
+    {
+        RespondWithSmallerCover();
+
+        var data = RespondWithCover();
+
+        using (var client = await CreateSignedInClientAsync())
+        {
+            Assert.Equal(data, await client.GetByteArrayAsync(CoverPath, TestContext.Current.CancellationToken));
+
+            using (var response = await client.PutAsync($"{CoverPath}/{Guid.CreateVersion7()}", null, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+        }
+
+        var cover = Assert.Single(await GetStoredCoversAsync());
+
+        Assert.Equal(CoverUrl, cover.Source);
+        Assert.Equal(data, cover.Data);
+        Assert.Equal([CoverUrl, ArchiveUrl], _coverServer.Requests);
+    }
+
+    /// <summary>
+    /// If neither cover can be downloaded, the failure is reported, no browser keeps the answer, and nothing is stored
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnavailableCoversAreReported()
+    {
+        RespondWithSmallerCover();
+
+        _coverServer.RespondStatus(CoverUrl, HttpStatusCode.NotFound);
+        _coverServer.RespondStatus(SmallerCoverUrl, HttpStatusCode.ServiceUnavailable);
+
+        using (var client = await CreateSignedInClientAsync())
+        {
+            using (var response = await client.GetAsync(CoverPath, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+                Assert.Null(response.Headers.CacheControl);
+            }
+
+            using (var response = await client.PutAsync($"{CoverPath}/{Guid.CreateVersion7()}", null, TestContext.Current.CancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+                Assert.Null(response.Headers.CacheControl);
+            }
+        }
+
+        Assert.Equal([CoverUrl, SmallerCoverUrl, CoverUrl, SmallerCoverUrl], _coverServer.Requests);
+        Assert.Empty(await GetStoredCoversAsync());
+    }
+
+    /// <summary>
     /// Loading and storing a cover require a signed-in user, and storing it also the anti-CSRF header
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -340,6 +465,21 @@ public sealed class MetadataCoverApiTests : IClassFixture<PostgreSqlFixture>, IA
         _server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{Isbn}.json");
         _coverServer.RespondStatus(CoverUrl, HttpStatusCode.Redirect, ArchiveUrl);
         _coverServer.Respond(ArchiveUrl, "image/jpeg", data);
+
+        return data;
+    }
+
+    /// <summary>
+    /// Lets Google Books and Open Library know the ISBN, and Google Books deliver its smaller cover
+    /// </summary>
+    /// <returns>The smaller image</returns>
+    private byte[] RespondWithSmallerCover()
+    {
+        var data = CoverTestImages.CreateJpeg(filler: 2);
+
+        _server.Respond(MetadataSource.GoogleBooks, 200, FakeMetadataServer.GoogleBooksHandwrittenAnswer);
+        _server.RespondRecording(MetadataSource.OpenLibrary, $"open-library-{Isbn}.json");
+        _coverServer.Respond(SmallerCoverUrl, "image/jpeg", data);
 
         return data;
     }

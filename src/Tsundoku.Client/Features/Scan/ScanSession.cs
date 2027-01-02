@@ -180,7 +180,7 @@ public sealed class ScanSession
     /// Marks a volume as received after an ISBN was assigned to it, unless it was already received
     /// </summary>
     /// <param name="isbn">ISBN</param>
-    /// <param name="isCoverMissing">Whether the volume was created without the cover found by the lookup</param>
+    /// <param name="isCoverMissing">Whether the volume was created or has got its ISBN without the cover of the lookup it should get</param>
     /// <remarks>
     /// The result is only shown if the user has not scanned another book or switched the mode in the meantime.
     /// </remarks>
@@ -400,7 +400,7 @@ public sealed class ScanSession
     /// <param name="isbn">ISBN</param>
     /// <param name="volume">Volume with the ISBN as the store shows it</param>
     /// <param name="isAssigned">Whether the ISBN was assigned to the volume right before</param>
-    /// <param name="isCoverMissing">Whether the volume was created without the cover found by the lookup</param>
+    /// <param name="isCoverMissing">Whether the volume was created or has got its ISBN without the cover of the lookup it should get</param>
     /// <returns>The result; the receipt is not sent yet</returns>
     private ReceiveResult CreateResult(string isbn, VolumeDto volume, bool isAssigned, bool isCoverMissing)
     {
