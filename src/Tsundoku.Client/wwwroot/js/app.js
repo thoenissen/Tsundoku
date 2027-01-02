@@ -88,6 +88,18 @@
         }
     };
 
+    // Posts a form and thereby leaves the page. With the back button, the browser can restore the page as it was left, with its data in
+    // memory, so it is loaded again in this case.
+    tsundoku.submitForm = function (form) {
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+
+        form.submit();
+    };
+
     tsundoku.covers = {
         // Scales an image down until both edges have at most the given length and returns it as JPEG, or null if the data cannot be read as an image.
         async scaleDown(data, contentType, maxLength) {

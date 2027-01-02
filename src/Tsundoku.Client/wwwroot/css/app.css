@@ -195,6 +195,12 @@ code {
     background: var(--color-surface-muted);
 }
 
+.icon-button:disabled {
+    background: transparent;
+    opacity: 0.6;
+    cursor: default;
+}
+
 /* Label of a hidden file input, which looks like a button */
 .file-button {
     position: relative;

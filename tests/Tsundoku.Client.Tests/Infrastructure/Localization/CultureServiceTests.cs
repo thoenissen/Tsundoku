@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 
 using Tsundoku.Client.Infrastructure.Localization;
 using Tsundoku.Client.Tests.Infrastructure;
@@ -90,6 +91,26 @@ public sealed class CultureServiceTests : ClientTestContext
 
                                             Assert.Equal(expected, service.CurrentCulture);
                                         });
+    }
+
+    /// <summary>
+    /// The stored culture is removed, and a browser without storage raises no error
+    /// </summary>
+    /// <param name="isStorageFailing">Whether the browser refuses the access to its storage</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoredCultureIsForgotten(bool isStorageFailing)
+    {
+        if (isStorageFailing)
+        {
+            JSInterop.SetupVoid("localStorage.removeItem", _ => true).SetException(new JSException("The storage is not available."));
+        }
+
+        await Services.GetRequiredService<CultureService>().ForgetAsync();
+
+        Assert.Equal([CultureService.StorageKey], JSInterop.VerifyInvoke("localStorage.removeItem").Arguments);
     }
 
     /// <summary>
