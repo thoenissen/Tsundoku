@@ -10,7 +10,7 @@ namespace Tsundoku.Shared.Features.Sync;
 /// <summary>
 /// Entities changed since a cursor, including deleted ones, and the configured time zone
 /// </summary>
-public sealed class SyncChangesResponse
+public sealed record SyncChangesResponse
 {
     #region Properties
 
@@ -63,6 +63,19 @@ public sealed class SyncChangesResponse
     /// Cursor of the next request, which then returns only later changes
     /// </summary>
     public required long Cursor { get; init; }
+
+    /// <summary>
+    /// Identifier of the database the cursor belongs to, which the next request returns to the server
+    /// </summary>
+    /// <remarks>
+    /// It differs after a backup was restored, so that the server notices a cursor of the time before.
+    /// </remarks>
+    public required string DatabaseId { get; init; }
+
+    /// <summary>
+    /// Whether the response contains the whole collection, which then replaces the one of the client
+    /// </summary>
+    public required bool IsComplete { get; init; }
 
     /// <summary>
     /// IANA identifier of the configured time zone, which decides about the current date of the collection

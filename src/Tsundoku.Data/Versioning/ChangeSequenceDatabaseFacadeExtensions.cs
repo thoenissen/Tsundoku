@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 namespace Tsundoku.Data.Versioning;
 
 /// <summary>
-/// Extension methods of <see cref="DatabaseFacade"/> to serialize the writers of synchronized entities
+/// Extension methods of <see cref="DatabaseFacade"/> to serialize the writers of synchronized entities and to read the position of the change sequence
 /// </summary>
 public static class ChangeSequenceDatabaseFacadeExtensions
 {
@@ -28,6 +28,29 @@ public static class ChangeSequenceDatabaseFacadeExtensions
         }
 
         await database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ChangeSequenceTrigger.LockKey})", cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads which database the changes belong to and how far the change sequence has counted
+    /// </summary>
+    /// <param name="database">Database of the context</param>
+    /// <param name="cancellationToken">Token to cancel the operation</param>
+    /// <returns>The position</returns>
+    /// <remarks>
+    /// The identifier consists of the one of the database cluster and the OID of the database. The OID differs after a restore into a
+    /// database created in the same cluster, and the identifier of the cluster after a restore into a new one, in which the OID could be the
+    /// same. It is not stored in a table, because a backup would contain it.
+    /// </remarks>
+    public static Task<ChangeHistoryPosition> GetChangeHistoryPositionAsync(this DatabaseFacade database, CancellationToken cancellationToken = default)
+    {
+        return database.SqlQuery<ChangeHistoryPosition>($"""
+                                                         SELECT (SELECT system_identifier FROM pg_control_system())::text
+                                                                || '-'
+                                                                || (SELECT oid FROM pg_database WHERE datname = current_database())::text AS database_id,
+                                                                last_value AS last_sequence
+                                                         FROM change_sequence
+                                                         """)
+                       .SingleAsync(cancellationToken);
     }
 
     #endregion // Methods

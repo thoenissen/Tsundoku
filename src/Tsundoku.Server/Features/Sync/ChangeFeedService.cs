@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 using Tsundoku.Data;
 using Tsundoku.Data.Entities;
+using Tsundoku.Data.Versioning;
 using Tsundoku.Server.Infrastructure.Settings;
 using Tsundoku.Shared.Features.Sync;
 
@@ -55,16 +56,32 @@ public sealed class ChangeFeedService
     /// Gets the entities changed since a cursor, including deleted ones
     /// </summary>
     /// <param name="since">Cursor returned by the last call, or <c>0</c> to get the whole collection</param>
+    /// <param name="databaseId">Identifier of the database returned by the last call, or <see langword="null"/> if it is not known</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>The changed entities, the new cursor and the configured time zone</returns>
+    /// <returns>The changed entities, the new cursor, the database it belongs to and the configured time zone</returns>
     /// <remarks>
+    /// <para>
+    /// After a backup was restored, the cursor of a client belongs to changes the database does not know. The whole collection is then
+    /// returned instead. This is the case if the cursor comes from another database, or if the change sequence has not reached it yet, which
+    /// also covers a database whose files were set back.
+    /// </para>
+    /// <para>
     /// All queries read the same snapshot. Otherwise a series and its volume committed between two queries could return only the
     /// volume, and the new cursor would skip the series.
+    /// </para>
     /// </remarks>
-    public async Task<SyncChangesResponse> GetChangesAsync(long since, CancellationToken cancellationToken = default)
+    public async Task<SyncChangesResponse> GetChangesAsync(long since, string? databaseId, CancellationToken cancellationToken = default)
     {
         await using (await _context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken))
         {
+            var position = await _context.Database.GetChangeHistoryPositionAsync(cancellationToken);
+
+            if (since > position.LastSequence
+                || (databaseId != null && databaseId != position.DatabaseId))
+            {
+                since = 0;
+            }
+
             var series = await GetChangedAsync(_context.Series, since, cancellationToken);
             var editions = await GetChangedAsync(_context.Editions, since, cancellationToken);
             var volumes = await GetChangedAsync(_context.Volumes, since, cancellationToken);
@@ -99,6 +116,8 @@ public sealed class ChangeFeedService
                        UnresolvedScans = unresolvedScans.ConvertAll(SyncDtoMapper.ToDto),
                        Users = users.ConvertAll(SyncDtoMapper.ToDto),
                        Cursor = cursor,
+                       DatabaseId = position.DatabaseId,
+                       IsComplete = since == 0,
                        TimeZone = _generalOptions.CurrentValue.TimeZone
                    };
         }

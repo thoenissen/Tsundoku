@@ -150,12 +150,17 @@ public abstract class SyncApiTestBase : IClassFixture<PostgreSqlFixture>, IAsync
     /// Gets the changes since a cursor
     /// </summary>
     /// <param name="since">Cursor, or <see langword="null"/> to omit it</param>
+    /// <param name="databaseId">Identifier of the database the cursor belongs to, or <see langword="null"/> to omit it</param>
     /// <returns>The changes</returns>
-    protected async Task<SyncChangesResponse> GetChangesAsync(long? since = null)
+    protected async Task<SyncChangesResponse> GetChangesAsync(long? since = null, string? databaseId = null)
     {
+        var database = databaseId == null
+                           ? string.Empty
+                           : $"&database={Uri.EscapeDataString(databaseId)}";
+
         var changes = await Client.GetFromJsonAsync<SyncChangesResponse>(since == null
                                                                              ? ChangesPath
-                                                                             : FormattableString.Invariant($"{ChangesPath}?since={since}"),
+                                                                             : FormattableString.Invariant($"{ChangesPath}?since={since}{database}"),
                                                                          TestContext.Current.CancellationToken);
 
         Assert.NotNull(changes);
