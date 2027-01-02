@@ -29,4 +29,4 @@ From the task that started this run:
 - Covers and avatars stay in the HTTP cache of the browser after the sign-out (`01-planner.md`): undecided.
 
 ## Next step
-`08-implementer.md` is done (repair round 1). A fresh reviewer reviews the head of the branch and writes `09-reviewer.md`.
+`09-reviewer.md` passed the change. Waiting for the maintainer to decide on the follow-up candidate, asked in the chat; then publish (section 7 of `squad/lead.md`).
