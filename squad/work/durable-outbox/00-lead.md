@@ -39,7 +39,8 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 - Let the user discard a single waiting change that the server can never process (`01-planner.md`): open.
 - Check whether #128 is obsolete after this run (`01-planner.md`): open.
 - Waiting changes are sent in the name of whoever signs in next after an expired session (`03-plan-reviewer.md`, finding 7): open.
+- A volume or series without a cover has no button to withdraw a chosen cover that still waits for its upload (`08-implementer.md`): open.
 
 ## Next step
 
-The implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+`08-implementer.md` is done. A fresh reviewer writes `09-reviewer.md`.
