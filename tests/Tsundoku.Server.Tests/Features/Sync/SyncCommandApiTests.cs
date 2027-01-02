@@ -873,6 +873,66 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// A receipt gets the time of the action, which the delivered order item shares. The time is stored in UTC and is never in the future
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReceiptUsesTimeOfAction()
+    {
+        var editionId = await CreateEditionAsync();
+        var scanned = SyncCommandFactory.CreateVolume(editionId);
+        var changed = SyncCommandFactory.CreateVolume(editionId, 2);
+        var future = SyncCommandFactory.CreateVolume(editionId, 3);
+        var order = SyncCommandFactory.CreateOrder(SyncCommandFactory.OrderItem(scanned.EntityId),
+                                                   SyncCommandFactory.OrderItem(changed.EntityId),
+                                                   SyncCommandFactory.OrderItem(future.EntityId));
+        var receivedAt = new DateTimeOffset(2026, 11, 2, 10, 15, 30, TimeSpan.FromHours(2));
+        var before = DateTimeOffset.UtcNow;
+
+        await ApplyAsync(scanned, changed, future, order);
+        await ApplyAsync(SyncCommandFactory.MarkVolumeReceived(scanned.EntityId, 2) with
+                         {
+                             ReceivedAt = receivedAt
+                         },
+                         SyncCommandFactory.SetStatus(changed.EntityId, 2, VolumeStatus.Received) with
+                         {
+                             ReceivedAt = receivedAt
+                         },
+                         SyncCommandFactory.MarkVolumeReceived(future.EntityId, 2) with
+                         {
+                             ReceivedAt = before.AddDays(1)
+                         });
+
+        foreach (var volumeId in new[] { scanned.EntityId, changed.EntityId })
+        {
+            var volume = await GetVolumeAsync(volumeId);
+
+            Assert.Equal(receivedAt, volume.ReceivedAt);
+            Assert.Equal(TimeSpan.Zero, volume.ReceivedAt?.Offset);
+        }
+
+        var limited = (await GetVolumeAsync(future.EntityId)).ReceivedAt;
+
+        Assert.NotNull(limited);
+        Assert.InRange(limited.Value, before.AddSeconds(-1), DateTimeOffset.UtcNow.AddSeconds(1));
+
+        var items = (await GetChangesAsync()).OrderItems;
+
+        Assert.Equal([receivedAt, receivedAt, limited], new[] { scanned, changed, future }.Select(volume => items.Single(item => item.VolumeId == volume.EntityId).DeliveredAt));
+    }
+
+    /// <summary>
+    /// A request without commands is answered without results. The client uses it to find out whether the server refuses a command or something
+    /// else refuses every request
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EmptyRequestIsAnswered()
+    {
+        Assert.Empty(await SendAsync());
+    }
+
+    /// <summary>
     /// The synchronization API requires a signed-in user
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

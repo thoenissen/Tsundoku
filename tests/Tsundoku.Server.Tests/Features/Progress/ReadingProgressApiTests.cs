@@ -121,11 +121,11 @@ public sealed class ReadingProgressApiTests : IClassFixture<PostgreSqlFixture>, 
 
                 foreach (var client in new[] { first, second })
                 {
-                    var store = new CollectionStore();
+                    var dataLayer = new SyncTestClient(client);
 
-                    await new SyncService(new SyncClient(client), store, new LocalStore(new NoStorageJSRuntime())).PullAsync();
+                    await dataLayer.SyncService.PullAsync();
 
-                    var progress = Assert.Single(store.GetReadingProgress());
+                    var progress = Assert.Single(dataLayer.Store.GetReadingProgress());
 
                     Assert.Equal((userId, 1, 2, 14, ReadingListStatus.Current), (progress.UserId, progress.AniListMediaId, progress.ProgressVolumes, progress.ProgressChapters, progress.ListStatus));
 
@@ -162,10 +162,11 @@ public sealed class ReadingProgressApiTests : IClassFixture<PostgreSqlFixture>, 
                 Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(first)).StatusCode);
                 Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(second)).StatusCode);
 
-                var store = new CollectionStore();
+                var dataLayer = new SyncTestClient(first);
 
-                await new SyncService(new SyncClient(first), store, new LocalStore(new NoStorageJSRuntime())).PullAsync();
+                await dataLayer.SyncService.PullAsync();
 
+                var store = dataLayer.Store;
                 var states = new VolumeReadStates(store, Assert.Single(store.GetSeries())).GetStates(Assert.Single(store.GetVolumes()));
 
                 Assert.Equal([(firstUserId, ReadState.Read), (secondUserId, ReadState.CurrentlyReading)], states.Select(state => (state.User.Id, state.State)));

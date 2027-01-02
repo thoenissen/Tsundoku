@@ -27,7 +27,7 @@ public sealed class CoverClientTests : ClientTestContext
     #region Methods
 
     /// <summary>
-    /// The status code tells whether the cover is stored, cannot be stored, or whether this is unknown
+    /// The status code tells whether the cover is stored, why it will never be, or whether the upload can be repeated
     /// </summary>
     /// <param name="statusCode">Status code of the answer</param>
     /// <param name="expected">Expected outcome</param>
@@ -35,9 +35,9 @@ public sealed class CoverClientTests : ClientTestContext
     [Theory]
     [InlineData(HttpStatusCode.Created, CoverUploadStatus.Stored)]
     [InlineData(HttpStatusCode.NoContent, CoverUploadStatus.Stored)]
-    [InlineData(HttpStatusCode.Conflict, CoverUploadStatus.Refused)]
-    [InlineData(HttpStatusCode.RequestEntityTooLarge, CoverUploadStatus.Refused)]
-    [InlineData(HttpStatusCode.UnsupportedMediaType, CoverUploadStatus.Refused)]
+    [InlineData(HttpStatusCode.Conflict, CoverUploadStatus.Conflict)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, CoverUploadStatus.TooLarge)]
+    [InlineData(HttpStatusCode.UnsupportedMediaType, CoverUploadStatus.Unsupported)]
     [InlineData(HttpStatusCode.BadRequest, CoverUploadStatus.Failed)]
     [InlineData(HttpStatusCode.InternalServerError, CoverUploadStatus.Failed)]
     public async Task AnswersAreDistinguished(HttpStatusCode statusCode, CoverUploadStatus expected)
@@ -145,7 +145,7 @@ public sealed class CoverClientTests : ClientTestContext
             scaling.SetResult(null);
         }
 
-        Assert.Equal(CoverUploadStatus.Refused, await UploadAsync(Guid.CreateVersion7(), CreateContent(CoverLimits.MaxImageSize + 1), "image/jpeg"));
+        Assert.Null(await PrepareAsync(Guid.CreateVersion7(), CreateContent(CoverLimits.MaxImageSize + 1), "image/jpeg"));
 
         JSInterop.VerifyInvoke(CoverClient.ScaleDownFunction);
         Assert.Empty(Server.Requests);
@@ -163,7 +163,7 @@ public sealed class CoverClientTests : ClientTestContext
     [InlineData("")]
     public async Task UnsupportedLargeFileIsRefused(string contentType)
     {
-        Assert.Equal(CoverUploadStatus.Refused, await UploadAsync(Guid.CreateVersion7(), CreateContent(CoverLimits.MaxImageSize + 1), contentType));
+        Assert.Null(await PrepareAsync(Guid.CreateVersion7(), CreateContent(CoverLimits.MaxImageSize + 1), contentType));
 
         JSInterop.VerifyNotInvoke(CoverClient.ScaleDownFunction);
         Assert.Empty(Server.Requests);
@@ -176,7 +176,7 @@ public sealed class CoverClientTests : ClientTestContext
     [Fact]
     public async Task TooLargeSourceIsRefused()
     {
-        Assert.Equal(CoverUploadStatus.Refused, await UploadAsync(Guid.CreateVersion7(), CreateContent(CoverClient.MaxSourceSize + 1), "image/jpeg"));
+        Assert.Null(await PrepareAsync(Guid.CreateVersion7(), CreateContent(CoverClient.MaxSourceSize + 1), "image/jpeg"));
 
         JSInterop.VerifyNotInvoke(CoverClient.ScaleDownFunction);
         Assert.Empty(Server.Requests);
@@ -207,7 +207,7 @@ public sealed class CoverClientTests : ClientTestContext
     }
 
     /// <summary>
-    /// Uploads a file
+    /// Prepares and uploads a file
     /// </summary>
     /// <param name="id">Identifier of the cover</param>
     /// <param name="content">Content of the file</param>
@@ -215,13 +215,31 @@ public sealed class CoverClientTests : ClientTestContext
     /// <returns>The outcome</returns>
     private async Task<CoverUploadStatus> UploadAsync(Guid id, byte[] content, string contentType)
     {
+        var cover = await PrepareAsync(id, content, contentType);
+
+        Assert.NotNull(cover);
+        Assert.Equal(id, cover.Id);
+        Assert.Empty(Server.Requests);
+
+        return await Services.GetRequiredService<CoverClient>().UploadAsync(cover);
+    }
+
+    /// <summary>
+    /// Prepares a file
+    /// </summary>
+    /// <param name="id">Identifier of the cover</param>
+    /// <param name="content">Content of the file</param>
+    /// <param name="contentType">Content type reported by the browser</param>
+    /// <returns>The image, or <see langword="null"/> if the file cannot be used</returns>
+    private async Task<CoverUpload?> PrepareAsync(Guid id, byte[] content, string contentType)
+    {
         IBrowserFile? file = null;
 
         Render<InputFile>(parameters => parameters.Add(input => input.OnChange, arguments => file = arguments.File)).UploadFiles(InputFileContent.CreateFromBinary(content, "cover", contentType: contentType));
 
         Assert.NotNull(file);
 
-        return await Services.GetRequiredService<CoverClient>().UploadAsync(id, file);
+        return await Services.GetRequiredService<CoverClient>().PrepareAsync(id, file);
     }
 
     #endregion // Methods

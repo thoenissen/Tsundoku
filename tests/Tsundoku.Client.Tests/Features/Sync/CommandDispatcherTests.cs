@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Sync;
 using Tsundoku.Shared.Features.Volumes;
@@ -102,7 +103,7 @@ public sealed class CommandDispatcherTests : ClientTestContext
         StubChanges(2, confirmed);
         answer.SetResult(CreateResponse(command, SyncCommandStatus.Applied));
 
-        var results = await dispatch;
+        var results = (await dispatch).Results;
 
         Assert.Equal(SyncCommandStatus.Applied, Assert.Single(results!).Status);
         Assert.Equal(confirmed, Store.FindVolume(_volume.Id));
@@ -150,7 +151,7 @@ public sealed class CommandDispatcherTests : ClientTestContext
                        });
         Server.Fail(HttpMethod.Get, ChangesPath);
 
-        var results = await Dispatcher.DispatchAsync(commands);
+        var results = (await Dispatcher.DispatchAsync(commands)).Results;
 
         Assert.Equal([SyncCommandError.Deleted, null], results!.Select(result => result.Error));
         Assert.Equal(_volume, Store.FindVolume(_volume.Id));
@@ -217,25 +218,24 @@ public sealed class CommandDispatcherTests : ClientTestContext
         await firstDispatch;
         await secondDispatch;
 
-        Assert.Equal([first, second], GetSentCommands());
+        Assert.Equal([first.CommandId, second.CommandId], GetSentCommands().Select(command => command.CommandId));
         Assert.Equal(VolumeStatus.Received, GetStatus());
         Assert.Equal(3, Store.FindVolume(_volume.Id)?.Version);
     }
 
     /// <summary>
-    /// When neither the commands nor the pull reach the server, the change is undone
+    /// When neither the commands nor the pull reach the server, the change stays visible and is sent again
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnreachableServerRollsBack()
+    public async Task UnreachableServerKeepsChange()
     {
         await LoadAsync();
 
         Server.Fail(HttpMethod.Post, CommandsPath);
         Server.Fail(HttpMethod.Get, ChangesPath);
 
-        Assert.Null(await Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]));
-        Assert.Equal(_volume, Store.FindVolume(_volume.Id));
+        await AssertChangeIsSentAgainAsync();
     }
 
     /// <summary>
@@ -251,7 +251,7 @@ public sealed class CommandDispatcherTests : ClientTestContext
     [InlineData(HttpStatusCode.OK, "{\"results\":null}")]
     [InlineData(HttpStatusCode.OK, "{\"results\":[null]}")]
     [InlineData(HttpStatusCode.OK, "{\"results\":[]}")]
-    public async Task UnusableAnswerRollsBack(HttpStatusCode statusCode, string body)
+    public async Task UnusableAnswerKeepsChange(HttpStatusCode statusCode, string body)
     {
         await LoadAsync();
 
@@ -262,8 +262,7 @@ public sealed class CommandDispatcherTests : ClientTestContext
                                 Content = new StringContent(body, null, "application/json")
                             });
 
-        Assert.Null(await Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]));
-        Assert.Equal(_volume, Store.FindVolume(_volume.Id));
+        await AssertChangeIsSentAgainAsync();
     }
 
     /// <summary>
@@ -271,18 +270,18 @@ public sealed class CommandDispatcherTests : ClientTestContext
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task TimeoutRollsBack()
+    public async Task TimeoutKeepsChange()
     {
         await LoadAsync();
 
         Server.Respond(HttpMethod.Post, CommandsPath, _ => throw new TaskCanceledException());
 
-        Assert.Null(await Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]));
-        Assert.Equal(_volume, Store.FindVolume(_volume.Id));
+        await AssertChangeIsSentAgainAsync();
     }
 
     /// <summary>
-    /// When the server applies a command but its answer is lost, the following pull keeps the change visible without interruption
+    /// When the server applies a command but its answer is lost, the change stays visible without interruption until the repetition is
+    /// answered, also if a pull returns its effect in between
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -303,36 +302,91 @@ public sealed class CommandDispatcherTests : ClientTestContext
 
         Store.Changed += () => observed.Add(GetStatus());
 
-        Assert.Null(await Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]));
+        var submission = await Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]);
 
+        Assert.Null(submission.Results);
+        Assert.True(await Services.GetRequiredService<SyncService>().PullAsync());
+
+        StubCommands(SyncCommandStatus.Duplicate);
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+        Assert.Equal(SyncCommandStatus.Duplicate, Assert.Single(await submission.Completion).Status);
         Assert.NotEmpty(observed);
         Assert.All(observed, status => Assert.Equal(VolumeStatus.Ordered, status));
         Assert.Equal(stored, Store.FindVolume(_volume.Id));
     }
 
     /// <summary>
-    /// Dispatching a failed command again sends the same identifier, and a duplicate counts as success
+    /// The automatic repetition sends the same identifier, and a duplicate counts as success
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task RepeatedFailedCommandKeepsCommandId()
+    public async Task RepeatedCommandKeepsCommandId()
     {
         await LoadAsync();
 
         var command = SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered);
 
         Server.Fail(HttpMethod.Post, CommandsPath);
-        Server.Fail(HttpMethod.Get, ChangesPath);
 
-        await Dispatcher.DispatchAsync([command]);
+        var submission = await Dispatcher.DispatchAsync([command]);
 
         StubCommands(SyncCommandStatus.Duplicate);
+        StubChanges(2,
+                    _volume with
+                            {
+                                Version = 2,
+                                Status = VolumeStatus.Ordered
+                            });
 
-        var results = await Dispatcher.DispatchAsync([command]);
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
 
-        Assert.Equal(SyncCommandStatus.Duplicate, Assert.Single(results!).Status);
+        Assert.Equal(SyncCommandStatus.Duplicate, Assert.Single(await submission.Completion).Status);
         Assert.Equal([command, command], GetSentCommands());
         Assert.Equal(VolumeStatus.Ordered, GetStatus());
+        Assert.Empty(Store.Refusals);
+    }
+
+    /// <summary>
+    /// Both commands that receive a volume carry the time of the dispatch, also if they are sent later. A time that is already set is kept, and
+    /// another status gets none
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReceiptCarriesTimeOfAction()
+    {
+        await LoadAsync();
+
+        Server.Fail(HttpMethod.Post, CommandsPath);
+
+        var scannedAt = _timeProvider.GetUtcNow();
+        var confirmedAt = scannedAt.AddDays(-1);
+
+        await Dispatcher.DispatchAsync([
+                                           VolumeCommands.MarkReceived(_volume),
+                                           SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Received),
+                                           SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered),
+                                           VolumeCommands.MarkReceived(_volume) with
+                                           {
+                                               ReceivedAt = confirmedAt
+                                           }
+                                       ]);
+
+        StubCommands(SyncCommandStatus.Applied);
+
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+
+        await Polling.UntilAsync(() => Store.WaitingCount == 0);
+
+        Assert.Equal([scannedAt, scannedAt, null, confirmedAt],
+                     GetSentCommands().TakeLast(4)
+                                      .Select(command => command switch
+                                                         {
+                                                             MarkVolumeReceivedCommand received => received.ReceivedAt,
+                                                             SetVolumeStatusCommand status => status.ReceivedAt,
+                                                             _ => throw new InvalidOperationException()
+                                                         }));
     }
 
     /// <summary>
@@ -372,7 +426,7 @@ public sealed class CommandDispatcherTests : ClientTestContext
     [Fact]
     public async Task EmptyDispatchSendsNothing()
     {
-        Assert.Equal([], await Dispatcher.DispatchAsync([]));
+        Assert.Equal([], (await Dispatcher.DispatchAsync([])).Results);
         Assert.Empty(Server.Requests);
     }
 
@@ -417,6 +471,28 @@ public sealed class CommandDispatcherTests : ClientTestContext
     private static IReadOnlyList<SyncCommand> ReadCommands(string? body)
     {
         return JsonSerializer.Deserialize<SyncCommandsRequest>(body ?? string.Empty, JsonSerializerOptions.Web)?.Commands ?? [];
+    }
+
+    /// <summary>
+    /// Changes the volume while the server does not answer, and checks that the change stays visible and is sent again as soon as it answers
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AssertChangeIsSentAgainAsync()
+    {
+        var submission = await Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]);
+
+        Assert.Null(submission.Results);
+        Assert.False(submission.Completion.IsCompleted);
+        Assert.Equal(VolumeStatus.Ordered, GetStatus());
+        Assert.Equal(1, Store.WaitingCount);
+
+        StubCommands(SyncCommandStatus.Applied);
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+        Assert.Equal(SyncCommandStatus.Applied, Assert.Single(await submission.Completion).Status);
+        Assert.Equal(0, Store.WaitingCount);
+        Assert.Single(GetSentCommands().Select(command => command.CommandId).Distinct());
     }
 
     /// <summary>

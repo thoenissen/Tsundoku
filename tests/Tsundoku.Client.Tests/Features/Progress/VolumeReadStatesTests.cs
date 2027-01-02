@@ -132,7 +132,7 @@ public sealed class VolumeReadStatesTests
     {
         var store = new CollectionStore();
 
-        store.ApplyChanges(SyncTestData.CreateChanges(1, entities), []);
+        store.ApplyChanges(SyncTestData.CreateChanges(1, entities));
 
         return new VolumeReadStates(store, _series);
     }

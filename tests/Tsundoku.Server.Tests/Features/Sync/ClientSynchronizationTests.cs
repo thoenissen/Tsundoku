@@ -96,7 +96,7 @@ public sealed class ClientSynchronizationTests : SyncApiTestBase
 
             Assert.NotNull(second.Store.FindVolume(volume.EntityId));
 
-            var results = await second.Dispatcher.DispatchAsync([SyncCommandFactory.SetStatus(volume.EntityId, 1, VolumeStatus.Received)]);
+            var results = (await second.Dispatcher.DispatchAsync([SyncCommandFactory.SetStatus(volume.EntityId, 1, VolumeStatus.Received)])).Results;
 
             Assert.NotNull(results);
 
@@ -105,6 +105,63 @@ public sealed class ClientSynchronizationTests : SyncApiTestBase
             Assert.Equal((SyncCommandStatus.Rejected, SyncCommandError.Deleted), (result.Status, result.Error));
             Assert.Null(second.Store.FindVolume(volume.EntityId));
             Assert.NotNull(second.Store.FindEdition(edition.EntityId));
+        }
+    }
+
+    /// <summary>
+    /// Five volumes received without a connection are applied in one request after it has returned, with the times of the receipts and not
+    /// the one of the upload
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OfflineReceiptsAreAppliedAfterReconnecting()
+    {
+        using (var connection = new InterruptibleHandler(Client))
+        {
+            using (var httpClient = connection.CreateClient())
+            {
+                var client = new SyncTestClient(httpClient);
+                var series = SyncCommandFactory.CreateSeries();
+                var edition = SyncCommandFactory.CreateEdition(series.EntityId);
+                var volumes = Enumerable.Range(1, 5)
+                                        .Select(number => SyncCommandFactory.CreateVolume(edition.EntityId, number))
+                                        .ToList();
+
+                await DispatchAsync(client, [series, edition, .. volumes]);
+
+                connection.IsInterrupted = true;
+                client.Connectivity.OnConnectivityChanged(false);
+
+                foreach (var volume in volumes)
+                {
+                    var submission = await client.Dispatcher.DispatchAsync([SyncCommandFactory.MarkVolumeReceived(volume.EntityId, 1)]);
+
+                    Assert.Null(submission.Results);
+                }
+
+                var receivedAt = volumes.Select(volume => client.Store.FindVolume(volume.EntityId)?.ReceivedAt).ToList();
+
+                Assert.Equal(5, client.Store.WaitingCount);
+                Assert.All((await GetChangesAsync()).Volumes, volume => Assert.Equal(VolumeStatus.NotOwned, volume.Status));
+
+                // The server would use a later time if it ignored the one of the commands.
+                await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+
+                var reconnectedAt = DateTimeOffset.UtcNow;
+
+                connection.IsInterrupted = false;
+                client.Connectivity.OnConnectivityChanged(true);
+
+                // The pull waits for the commands that the returning connection sends.
+                Assert.True(await client.SyncService.PullAsync());
+                Assert.Equal(0, client.Store.WaitingCount);
+
+                var stored = (await GetChangesAsync()).Volumes.OrderBy(volume => volume.Number).ToList();
+
+                Assert.All(stored, volume => Assert.Equal((VolumeStatus.Received, 2L), (volume.Status, volume.Version)));
+                Assert.All(stored, volume => Assert.True(volume.ReceivedAt < reconnectedAt));
+                Assert.All(stored.Zip(receivedAt), entry => Assert.Equal(entry.Second!.Value, entry.First.ReceivedAt!.Value, TimeSpan.FromMilliseconds(1)));
+            }
         }
     }
 
@@ -369,7 +426,7 @@ public sealed class ClientSynchronizationTests : SyncApiTestBase
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private static async Task DispatchAsync(SyncTestClient client, params SyncCommand[] commands)
     {
-        var results = await client.Dispatcher.DispatchAsync(commands);
+        var results = (await client.Dispatcher.DispatchAsync(commands)).Results;
 
         Assert.NotNull(results);
         Assert.All(results, result => Assert.Equal(SyncCommandStatus.Applied, result.Status));

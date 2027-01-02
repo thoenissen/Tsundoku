@@ -361,7 +361,7 @@ public sealed class DashboardOverviewTests
     /// <param name="entities">Further entities</param>
     private void Load(params SyncEntityDto[] entities)
     {
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, [_series, _edition, _order, .. entities]), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, [_series, _edition, _order, .. entities]));
     }
 
     #endregion // Methods

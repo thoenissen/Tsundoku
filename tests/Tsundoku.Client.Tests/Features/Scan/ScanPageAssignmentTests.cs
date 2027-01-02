@@ -276,7 +276,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     /// <summary>
     /// Local state of the scans
     /// </summary>
-    private UnresolvedScanQueue Queue => Services.GetRequiredService<UnresolvedScanQueue>();
+    private UnresolvedScanTracker Tracker => Services.GetRequiredService<UnresolvedScanTracker>();
 
     /// <summary>
     /// Names of the types of the commands of every request
@@ -393,7 +393,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         Assert.Empty(GetResult(cut));
         Assert.Empty(cut.FindAll(AssignmentSelector));
         Assert.Empty(cut.FindAll(ListSelector));
-        Assert.Empty(UnresolvedScanOverview.Create(Store, Queue));
+        Assert.Empty(UnresolvedScanOverview.Create(Store, Tracker));
     }
 
     /// <summary>
@@ -479,7 +479,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         // That a scan is stored is not mentioned in the list, which only contains a hint if something is wrong.
         Assert.Empty(Assert.Single(cut.FindAll(ListSelector)).QuerySelectorAll(".form__error"));
-        Assert.All(UnresolvedScanOverview.Create(Store, Queue), entry => Assert.Equal(UnresolvedScanState.Stored, entry.State));
+        Assert.All(UnresolvedScanOverview.Create(Store, Tracker), entry => Assert.Equal(UnresolvedScanState.Stored, entry.State));
 
         await ClickAsync(cut, ListSelector, "Assign");
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
@@ -487,7 +487,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         Assert.Equal((Isbn, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
         Assert.DoesNotContain(Isbn, string.Concat(cut.FindAll(ListSelector).Select(entry => entry.TextContent)), StringComparison.Ordinal);
-        Assert.Equal([OtherIsbn], UnresolvedScanOverview.Create(Store, Queue).Select(entry => entry.Isbn));
+        Assert.Equal([OtherIsbn], UnresolvedScanOverview.Create(Store, Tracker).Select(entry => entry.Isbn));
         Assert.DoesNotContain(Isbn, Render<DashboardPage>().Markup, StringComparison.Ordinal);
     }
 
@@ -1319,7 +1319,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         Assert.Equal("MarkVolumeReceived", SentTypes.Last());
         Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.Empty(UnresolvedScanOverview.Create(Store, Queue));
+        Assert.Empty(UnresolvedScanOverview.Create(Store, Tracker));
     }
 
     /// <summary>
@@ -1764,8 +1764,9 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     private Task WaitForAnswersAsync(IRenderedComponent<ScanPage> cut)
     {
         return WaitUntilAsync(cut,
-                              () => Session.Receipts.All(receipt => receipt.IsRunning == false)
-                                    && Queue.Entries.All(entry => entry.IsSending == false && entry.Assignment?.IsRunning != true)
+                              () => Session.Receipts.All(receipt => receipt.IsRunning == false || receipt.IsWaiting)
+                                    && Tracker.Entries.All(entry => entry.Assignment?.IsWaiting != false)
+                                    && UnresolvedScanOverview.Create(Store, Tracker).All(entry => entry.State != UnresolvedScanState.Sending)
                                     && cut.FindAll(".isbn-assignment__loading").Count == 0);
     }
 

@@ -136,7 +136,7 @@ public sealed class SeriesFilterTests
                                                             Status = status
                                                         };
 
-        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume), []);
+        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume));
 
         _filter.HasMissingVolumes = true;
 
@@ -200,7 +200,7 @@ public sealed class SeriesFilterTests
                                                                          DeliveredAt = isDelivered ? DateTimeOffset.UnixEpoch : null
                                                                      };
 
-        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume, order, item), []);
+        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume, order, item));
 
         _filter.HasOpenOrders = true;
 
@@ -226,13 +226,13 @@ public sealed class SeriesFilterTests
                                                             Status = status
                                                         };
 
-        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume), []);
+        store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume));
 
         if (hasOpenItem)
         {
             var order = SyncTestData.CreateOrder();
 
-            store.ApplyChanges(SyncTestData.CreateChanges(2, order, SyncTestData.CreateOrderItem(order.Id, volume.Id)), []);
+            store.ApplyChanges(SyncTestData.CreateChanges(2, order, SyncTestData.CreateOrderItem(order.Id, volume.Id)));
         }
 
         _filter.HasOpenOrders = true;

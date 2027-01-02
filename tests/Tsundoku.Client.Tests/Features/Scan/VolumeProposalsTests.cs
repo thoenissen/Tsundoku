@@ -363,7 +363,7 @@ public sealed class VolumeProposalsTests
     /// </summary>
     private void Load()
     {
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, [.. _entities]), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, [.. _entities]));
     }
 
     /// <summary>

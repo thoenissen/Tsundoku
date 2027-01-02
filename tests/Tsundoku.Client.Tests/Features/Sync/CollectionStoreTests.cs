@@ -29,7 +29,7 @@ public sealed class CollectionStoreTests
         Assert.False(_store.IsLoaded);
         Assert.Empty(_store.GetSeries());
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(0));
 
         Assert.True(_store.IsLoaded);
         Assert.Empty(_store.GetSeries());
@@ -51,7 +51,7 @@ public sealed class CollectionStoreTests
 
         Assert.True(_store.HasLoadFailed);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(0));
 
         Assert.False(_store.HasLoadFailed);
 
@@ -73,8 +73,8 @@ public sealed class CollectionStoreTests
 
         Assert.Null(_store.TimeZone);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, SyncTestData.CreateSeries()), []);
-        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("Asia/Tokyo", 1), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, SyncTestData.CreateSeries()));
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("Asia/Tokyo", 1));
 
         Assert.Equal([SyncTestData.TimeZone, "Asia/Tokyo"], observed);
     }
@@ -93,7 +93,7 @@ public sealed class CollectionStoreTests
         var otherOrder = SyncTestData.CreateOrder();
         var item = SyncTestData.CreateOrderItem(order.Id, volume.Id);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(4, series, otherSeries, edition, volume, order, otherOrder, item), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(4, series, otherSeries, edition, volume, order, otherOrder, item));
 
         Assert.Equal(4, _store.Cursor);
         Assert.Equal([series, otherSeries], _store.GetSeries().OrderBy(entry => entry.AniListMediaId));
@@ -125,7 +125,7 @@ public sealed class CollectionStoreTests
                                    Price = 9.99m
                                };
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(5, changedSeries, changedOrder, changedItem), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, changedSeries, changedOrder, changedItem));
 
         Assert.Equal(5, _store.Cursor);
         Assert.Equal(changedSeries, _store.FindSeries(series.Id));
@@ -151,7 +151,7 @@ public sealed class CollectionStoreTests
                                                                                    IsDeleted = true
                                                                                };
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, edition, deleted, SyncTestData.CreateVolume(edition, 3), volume), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, edition, deleted, SyncTestData.CreateVolume(edition, 3), volume));
 
         Assert.Equal(volume, _store.FindVolumeByIsbn(SyncTestData.Isbn));
         Assert.Null(_store.FindVolumeByIsbn(changedIsbn));
@@ -165,7 +165,9 @@ public sealed class CollectionStoreTests
                                   Isbn = changedIsbn
                               }
                           ],
-                          DateTimeOffset.UnixEpoch);
+                          DateTimeOffset.UnixEpoch,
+                          null,
+                          out _);
 
         Assert.Null(_store.FindVolumeByIsbn(SyncTestData.Isbn));
         Assert.Equal(volume.Id, _store.FindVolumeByIsbn(changedIsbn)?.Id);
@@ -180,7 +182,7 @@ public sealed class CollectionStoreTests
         var own = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
         var other = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, own, other), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, own, other));
 
         Assert.Equal(new[] { own, other }.OrderBy(entry => entry.Id), _store.GetReadingProgress().OrderBy(entry => entry.Id));
 
@@ -196,7 +198,7 @@ public sealed class CollectionStoreTests
                                 IsDeleted = true
                             };
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(2, changed, deleted), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(2, changed, deleted));
 
         Assert.Equal([changed], _store.GetReadingProgress());
     }
@@ -210,7 +212,7 @@ public sealed class CollectionStoreTests
         var first = SyncTestData.CreateReadOverride(Guid.CreateVersion7(), Guid.CreateVersion7());
         var second = SyncTestData.CreateReadOverride(Guid.CreateVersion7(), Guid.CreateVersion7());
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, first, second), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, first, second));
 
         Assert.Equal(new[] { first, second }.OrderBy(entry => entry.Id), _store.GetVolumeReadOverrides().OrderBy(entry => entry.Id));
 
@@ -225,8 +227,7 @@ public sealed class CollectionStoreTests
                                                        second with
                                                               {
                                                                   IsDeleted = true
-                                                              }),
-                            []);
+                                                              }));
 
         Assert.Equal([changed], _store.GetVolumeReadOverrides());
     }
@@ -241,7 +242,7 @@ public sealed class CollectionStoreTests
         var resolved = SyncTestData.CreateUnresolvedScan();
         var dismissed = SyncTestData.CreateUnresolvedScan();
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, open, resolved, dismissed), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, open, resolved, dismissed));
 
         Assert.Equal(3, _store.GetUnresolvedScans().Count);
 
@@ -255,8 +256,7 @@ public sealed class CollectionStoreTests
                                                                  {
                                                                      Version = 2,
                                                                      IsDeleted = true
-                                                                 }),
-                            []);
+                                                                 }));
 
         Assert.Equal([open], _store.GetUnresolvedScans());
     }
@@ -271,7 +271,7 @@ public sealed class CollectionStoreTests
         var second = SyncTestData.CreateUser("Alice", 2);
         var third = SyncTestData.CreateUser("Bob", 3);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, third, second, first), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, third, second, first));
 
         Assert.Equal([first, second, third], _store.GetUsers());
 
@@ -286,8 +286,7 @@ public sealed class CollectionStoreTests
                                                        third with
                                                              {
                                                                  IsDeleted = true
-                                                             }),
-                            []);
+                                                             }));
 
         Assert.Equal([first, changed], _store.GetUsers());
     }
@@ -304,7 +303,7 @@ public sealed class CollectionStoreTests
         var order = SyncTestData.CreateOrder();
         var item = SyncTestData.CreateOrderItem(order.Id, volume.Id);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(3, series, edition, volume, order, item), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(3, series, edition, volume, order, item));
         _store.ApplyChanges(SyncTestData.CreateChanges(6,
                                                        series with
                                                               {
@@ -325,8 +324,7 @@ public sealed class CollectionStoreTests
                                                        item with
                                                             {
                                                                 IsDeleted = true
-                                                            }),
-                            []);
+                                                            }));
 
         Assert.Empty(_store.GetSeries());
         Assert.Empty(_store.GetEditions(series.Id));
@@ -354,7 +352,7 @@ public sealed class CollectionStoreTests
                                                        IsDeleted = true
                                                    };
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(2, series, deleted), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(2, series, deleted));
 
         Assert.Equal(series, _store.FindSeriesByAniListMediaId(1));
         Assert.Null(_store.FindSeriesByAniListMediaId(2));
@@ -375,7 +373,7 @@ public sealed class CollectionStoreTests
                                                                                    })
                                  .ToList();
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. editions.AsEnumerable().Reverse()]), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. editions.AsEnumerable().Reverse()]));
 
         Assert.Equal(editions, _store.GetEditions(series.Id));
     }
@@ -391,7 +389,7 @@ public sealed class CollectionStoreTests
                               .Select(day => SyncTestData.CreateOrderItem(order.Id, Guid.CreateVersion7(), Guid.CreateVersion7(DateTimeOffset.UnixEpoch.AddDays(day))))
                               .ToList();
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. items.AsEnumerable().Reverse()]), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [.. items.AsEnumerable().Reverse()]));
 
         Assert.Equal(items, _store.GetOrderItems(order.Id));
     }
@@ -412,7 +410,7 @@ public sealed class CollectionStoreTests
                                                                                };
         var other = SyncTestData.CreateOrderItem(items[0].OrderId, Guid.CreateVersion7());
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(5, [deleted, other, .. items.AsEnumerable().Reverse()]), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(5, [deleted, other, .. items.AsEnumerable().Reverse()]));
 
         Assert.Equal(items, _store.GetOrderItemsOfVolume(volumeId));
     }
@@ -429,8 +427,7 @@ public sealed class CollectionStoreTests
                                                        SyncTestData.CreateVolume(edition, 10),
                                                        SyncTestData.CreateVolume(edition, 2.5m),
                                                        SyncTestData.CreateVolume(edition),
-                                                       SyncTestData.CreateVolume(edition, 2)),
-                            []);
+                                                       SyncTestData.CreateVolume(edition, 2)));
 
         Assert.Equal([1m, 2m, 2.5m, 10m], _store.GetVolumes(edition.Id).Select(volume => volume.Number));
     }
@@ -446,11 +443,20 @@ public sealed class CollectionStoreTests
 
         _store.Changed += () => observed.Add(_store.FindVolume(volume.Id)?.Status);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, volume), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, volume));
 
-        var pending = _store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch);
+        var command = SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered);
+        var pending = _store.AddPending([command], DateTimeOffset.UnixEpoch, null, out _);
 
-        _store.Discard(pending);
+        _store.Complete(pending,
+                        [
+                            new SyncCommandResult
+                            {
+                                CommandId = command.CommandId,
+                                Status = SyncCommandStatus.Rejected,
+                                Error = SyncCommandError.Deleted
+                            }
+                        ]);
 
         Assert.Equal([VolumeStatus.NotOwned, VolumeStatus.Ordered, VolumeStatus.NotOwned], observed);
     }
@@ -465,12 +471,12 @@ public sealed class CollectionStoreTests
         var acknowledged = SyncTestData.CreateVolume(edition);
         var unanswered = SyncTestData.CreateVolume(edition, 2);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(2, acknowledged, unanswered), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(2, acknowledged, unanswered));
 
         var command = SyncTestData.CreateStatusCommand(acknowledged, VolumeStatus.Ordered);
-        var pending = _store.AddPending([command], DateTimeOffset.UnixEpoch);
+        var pending = _store.AddPending([command], DateTimeOffset.UnixEpoch, null, out _);
 
-        _store.AddPending([SyncTestData.CreateStatusCommand(unanswered, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch);
+        _store.AddPending([SyncTestData.CreateStatusCommand(unanswered, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch, null, out _);
         _store.Complete(pending,
                         [
                             new SyncCommandResult
@@ -487,8 +493,7 @@ public sealed class CollectionStoreTests
                                                                     {
                                                                         Version = 3,
                                                                         Status = VolumeStatus.Wishlist
-                                                                    }),
-                            []);
+                                                                    }));
 
         Assert.Equal(VolumeStatus.Wishlist, _store.FindVolume(acknowledged.Id)?.Status);
         Assert.Equal(VolumeStatus.Ordered, _store.FindVolume(unanswered.Id)?.Status);
@@ -504,8 +509,8 @@ public sealed class CollectionStoreTests
         var removed = SyncTestData.CreateSeries(2);
         var edition = SyncTestData.CreateEdition(series);
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(8, series, edition), []);
-        _store.ApplyChanges(SyncTestData.CreateChanges(9, removed), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(8, series, edition));
+        _store.ApplyChanges(SyncTestData.CreateChanges(9, removed));
 
         Assert.Equal(2, _store.GetSeries().Count);
         Assert.Equal((9, SyncTestData.DatabaseId), (_store.Cursor, _store.DatabaseId));
@@ -515,7 +520,7 @@ public sealed class CollectionStoreTests
                                                                          DatabaseId = "restored"
                                                                      };
 
-        _store.ApplyChanges(restored, []);
+        _store.ApplyChanges(restored);
 
         Assert.Equal([series], _store.GetSeries());
         Assert.Empty(_store.GetEditions());
@@ -530,9 +535,9 @@ public sealed class CollectionStoreTests
     {
         var volume = SyncTestData.CreateVolume(SyncTestData.CreateEdition(SyncTestData.CreateSeries()));
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(8, volume), []);
-        _store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch);
-        _store.ApplyChanges(SyncTestData.CreateCompleteChanges(3, volume), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(8, volume));
+        _store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch, null, out _);
+        _store.ApplyChanges(SyncTestData.CreateCompleteChanges(3, volume));
 
         Assert.Equal(VolumeStatus.Ordered, _store.FindVolume(volume.Id)?.Status);
     }

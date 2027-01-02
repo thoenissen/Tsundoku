@@ -11,6 +11,7 @@ using Microsoft.JSInterop;
 using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Features.Volumes;
+using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Orders;
@@ -58,9 +59,9 @@ public sealed class ScanPageTests : ClientTestContext
     private const string NotSavedText = "The change could not be saved.";
 
     /// <summary>
-    /// Start of the text of an unanswered change
+    /// Start of the text of a change that is waiting to be sent
     /// </summary>
-    private const string UnconfirmedText = "It is not certain that everything was saved.";
+    private const string WaitingText = "Not sent yet.";
 
     /// <summary>
     /// Start of the hint after a switch of the mode
@@ -76,11 +77,6 @@ public sealed class ScanPageTests : ClientTestContext
     /// Text of the button that undoes a receipt
     /// </summary>
     private const string UndoText = "Undo";
-
-    /// <summary>
-    /// Text of the button that sends a change again
-    /// </summary>
-    private const string TryAgainText = "Try again";
 
     /// <summary>
     /// Selector of the region with the last result
@@ -317,14 +313,14 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// An unanswered receipt is never shown as received, whether the server has stored it or not
+    /// An unanswered receipt is shown as received with the hint that it is waiting, without a button and without a signal of a failure
     /// </summary>
     /// <param name="isStored">Whether the server has stored the receipt</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task UnansweredReceiptIsReported(bool isStored)
+    public async Task UnansweredReceiptIsWaiting(bool isStored)
     {
         var cut = await RenderPageAsync();
 
@@ -332,51 +328,123 @@ public sealed class ScanPageTests : ClientTestContext
 
         await ScanAsync(cut, Isbn);
 
-        Assert.Contains(UnconfirmedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.DoesNotContain(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.Contains(UnconfirmedText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
-        Assert.NotNull(FindButton(cut, TryAgainText));
-        Assert.Null(FindButton(cut, UndoText));
-        Assert.Equal([nameof(ReceiveOutcome.Received), nameof(ReceiveOutcome.Failed)], Signals);
+        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains(WaitingText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains(WaitingText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll($"{EntrySelector} button"));
+        Assert.Equal(VolumeStatus.Received, Store.FindVolume(_volume.Id)?.Status);
+        Assert.Equal([nameof(ReceiveOutcome.Received)], Signals);
     }
 
     /// <summary>
-    /// "Try again" repeats the same command, so that the server recognizes it, and a confirmation brings the outcome back. If the command
-    /// was not stored before, the receipt can be undone. Otherwise nothing tells whether the volume was already received.
+    /// A waiting receipt is sent again with the same command and without an action of the user. It can be undone if the late answer proves that
+    /// it is the scan's own. This is not the case if the server had stored it before the answer was lost, because nothing tells whether the volume
+    /// was already received then, or if the volume was changed elsewhere, because the undo would restore an outdated status.
     /// </summary>
     /// <param name="isStored">Whether the server has stored the receipt before its answer was lost</param>
+    /// <param name="isChangedElsewhere">Whether somebody else has ordered the volume before the scan</param>
+    /// <param name="isUndoOffered">Whether the undo is offered</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task UnansweredReceiptIsRepeatedWithSameCommand(bool isStored)
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task WaitingReceiptIsSentAgain(bool isStored, bool isChangedElsewhere, bool isUndoOffered)
     {
+        StoreStatus(VolumeStatus.NotOwned);
+
         var cut = await RenderPageAsync();
+
+        if (isChangedElsewhere)
+        {
+            _collection.Apply([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]);
+        }
 
         LoseAnswer(isStored ? 1 : 0);
 
         await ScanAsync(cut, Isbn);
 
-        var answer = HoldAnswers();
+        RestoreServer();
 
-        await ClickAsync(cut, TryAgainText);
+        await RetryAsync(cut);
 
-        Assert.Contains(UnconfirmedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Equal(2, _collection.SentCommands.Count);
+        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.DoesNotContain(WaitingText, cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(isUndoOffered, FindButton(cut, UndoText) != null);
+        AssertReceived();
+        Assert.Equal([nameof(ReceiveOutcome.Received)], Signals);
+    }
 
-        await UnlockAsync(cut);
+    /// <summary>
+    /// Five volumes scanned without a connection are sent in one request as soon as it returns, in the order of the scans and with their times
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FiveOfflineScansAreSentWhenConnectionReturns()
+    {
+        string[] isbns = [Isbn, OtherIsbn, "9783551756367", "9783753945811", "9783551790026"];
+        VolumeDto[] volumes = [_volume, _otherVolume, .. isbns.Skip(2).Select((isbn, index) => SyncTestData.CreateVolume(_edition, index + 3, isbn))];
 
-        Assert.True(FindButton(cut, TryAgainText)?.HasAttribute("disabled"));
+        _collection.Store(volumes);
+        _collection.Time = DateTimeOffset.MaxValue;
+
+        var cut = await RenderPageAsync();
+        var connectivity = Services.GetRequiredService<ConnectivityService>();
+        var scannedAt = new List<DateTimeOffset?>();
+
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+        FailPulls();
+        connectivity.OnConnectivityChanged(false);
+
+        foreach (var isbn in isbns)
+        {
+            _timeProvider.Advance(TimeSpan.FromMinutes(1));
+            scannedAt.Add(_timeProvider.GetUtcNow());
+
+            await ScanAsync(cut, isbn);
+        }
+
+        Assert.Equal(5, Store.WaitingCount);
+
+        _timeProvider.Advance(TimeSpan.FromHours(3));
+
+        RestoreServer();
+
+        var requestCount = _collection.SentCommands.Count;
+
+        connectivity.OnConnectivityChanged(true);
+
+        await WaitUntilSentAsync(cut);
+
+        Assert.Equal(requestCount + 1, _collection.SentCommands.Count);
+        Assert.Equal(volumes.Select(volume => volume.Id), _collection.SentCommands[^1].Select(command => command.EntityId));
+        Assert.Equal(scannedAt, volumes.Select(volume => Store.FindVolume(volume.Id)?.ReceivedAt));
+        Assert.Equal(5, cut.FindAll($"{EntrySelector} button").Count);
+    }
+
+    /// <summary>
+    /// A receipt rejected after the user has left the page is reported by the notice of the layout
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectionAfterLeavingPageIsReported()
+    {
+        var cut = await RenderPageAsync();
+        var answer = HoldAnswers(_ => SyncCommandError.NotFound);
+
+        await RaiseScanAsync(cut, Isbn);
+        await DisposeComponentsAsync();
 
         answer.SetResult();
 
-        await WaitForAnswersAsync(cut);
+        await Polling.UntilAsync(() => Store.Refusals.Count == 1);
 
-        Assert.Equal(2, _collection.SentCommands.Count);
-        Assert.Equal(_collection.SentCommands[0].Select(command => command.CommandId), _collection.SentCommands[1].Select(command => command.CommandId));
-        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.Equal(isStored, FindButton(cut, UndoText) == null);
-        Assert.Null(FindButton(cut, TryAgainText));
-        AssertReceived();
+        var notice = Render<OutboxNotice>();
+
+        Assert.Equal(Title, notice.Find("li a").TextContent);
+        Assert.Contains(NotSavedText, notice.Find("li").TextContent, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -406,22 +474,19 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Scanning a book again whose undo was not confirmed receives it with a new command, whatever the server has stored.
-    /// The new receipt can only be undone if the server confirms that the page knew the current status.
+    /// Scanning a book again whose undo is waiting receives it with a new command after the undo, whatever the server has stored of it. The new
+    /// receipt can be undone, because the page knows the status it has replaced.
     /// </summary>
     /// <param name="previousStatus">Status before the first scan</param>
     /// <param name="storedCommands">Number of commands of the undo the server has stored</param>
-    /// <param name="isPullFailing">Whether the client does not learn what the server has stored</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(VolumeStatus.Ordered, 1, true)]
-    [InlineData(VolumeStatus.Ordered, 1, false)]
-    [InlineData(VolumeStatus.Ordered, 0, false)]
-    [InlineData(VolumeStatus.Ordered, 0, true)]
-    [InlineData(VolumeStatus.Wishlist, 2, true)]
-    [InlineData(VolumeStatus.Wishlist, 1, true)]
-    [InlineData(VolumeStatus.Wishlist, 1, false)]
-    public async Task RescanAfterUnconfirmedUndoReceivesVolume(VolumeStatus previousStatus, int storedCommands, bool isPullFailing)
+    [InlineData(VolumeStatus.Ordered, 1)]
+    [InlineData(VolumeStatus.Ordered, 0)]
+    [InlineData(VolumeStatus.Wishlist, 2)]
+    [InlineData(VolumeStatus.Wishlist, 1)]
+    [InlineData(VolumeStatus.Wishlist, 0)]
+    public async Task RescanAfterWaitingUndoReceivesVolume(VolumeStatus previousStatus, int storedCommands)
     {
         StoreStatus(previousStatus);
 
@@ -430,28 +495,23 @@ public sealed class ScanPageTests : ClientTestContext
 
         await ScanAsync(cut, Isbn);
 
-        LoseAnswer(storedCommands, isPullFailing);
+        LoseAnswer(storedCommands);
 
         await ClickAsync(cut, UndoText);
 
         await WaitForAnswersAsync(cut);
 
-        Assert.NotNull(FindButton(cut, TryAgainText));
+        Assert.Contains(WaitingText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
+        Assert.Equal(previousStatus, Store.FindVolume(_volume.Id)?.Status);
 
         RestoreServer();
 
         await ScanAsync(cut, Isbn);
 
+        Assert.Equal(_collection.SentCommands[1].Select(command => command.CommandId), _collection.SentCommands[2].SkipLast(1).Select(command => command.CommandId));
         AssertNewReceipt();
         AssertReceived();
         Assert.Null(Store.GetOrderItemsOfVolume(_volume.Id).Single(item => item.Id == laterItem.Id).DeliveredAt);
-
-        if (storedCommands > 0 && isPullFailing)
-        {
-            AssertReceivedWithoutUndo(cut);
-
-            return;
-        }
 
         await ClickAsync(cut, UndoText);
 
@@ -461,27 +521,21 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// After an unconfirmed undo, the book was received elsewhere and is then scanned here again. This must not offer to undo the receipt of
-    /// somebody else.
+    /// While an undo was waiting, the book was received elsewhere and is then scanned here again, before the page knows about it. This must not
+    /// offer to undo the receipt of somebody else.
     /// </summary>
     /// <param name="storedCommands">Number of commands of the undo the server has stored</param>
-    /// <param name="isPullFailing">Whether the client does not learn what the server has stored of the undo</param>
-    /// <param name="isReceiptKnown">Whether the client learns about the other receipt before the scan</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(1, false, false)]
-    [InlineData(1, true, false)]
-    [InlineData(1, true, true)]
-    [InlineData(0, false, false)]
-    [InlineData(0, true, false)]
-    [InlineData(0, true, true)]
-    public async Task UndoIsNotOfferedIfVolumeWasReceivedElsewhereAfterUnconfirmedUndo(int storedCommands, bool isPullFailing, bool isReceiptKnown)
+    [InlineData(1)]
+    [InlineData(0)]
+    public async Task UndoIsNotOfferedIfVolumeWasReceivedElsewhereDuringWaitingUndo(int storedCommands)
     {
         var cut = await RenderPageAsync();
 
         await ScanAsync(cut, Isbn);
 
-        LoseAnswer(storedCommands, isPullFailing);
+        LoseAnswer(storedCommands);
 
         await ClickAsync(cut, UndoText);
 
@@ -491,11 +545,6 @@ public sealed class ScanPageTests : ClientTestContext
 
         ReceiveElsewhere();
 
-        if (isReceiptKnown)
-        {
-            await PullAsync(cut);
-        }
-
         await ScanAsync(cut, Isbn);
 
         AssertNewReceipt();
@@ -503,11 +552,11 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If the status was changed elsewhere after an unconfirmed undo, the undo of a further scan restores this status and not an older one
+    /// If the status was changed elsewhere after the server had stored a waiting undo, the undo of a further scan restores this status and not an older one
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UndoRestoresStatusChangedElsewhereAfterUnconfirmedUndo()
+    public async Task UndoRestoresStatusChangedElsewhereAfterWaitingUndo()
     {
         var cut = await RenderPageAsync();
 
@@ -537,67 +586,48 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Scanning a book again whose receipt was not confirmed receives it with a new command, also if the volume was set back in the meantime
+    /// Scanning a book again whose receipt is waiting sends nothing: the book is already received. This also applies while the receipt is being
+    /// sent again.
     /// </summary>
-    /// <param name="isStored">Whether the server has stored the receipt and the volume was then set back to ordered</param>
+    /// <param name="isRepeating">Whether the book is scanned during the repetition</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RescanAfterUnconfirmedReceiptReceivesVolume(bool isStored)
+    public async Task RescanOfWaitingReceiptSendsNothing(bool isRepeating)
     {
         var cut = await RenderPageAsync();
 
-        LoseAnswer(isStored ? 1 : 0, isStored);
+        LoseAnswer(0);
 
         await ScanAsync(cut, Isbn);
-
-        RestoreServer();
-
-        if (isStored)
-        {
-            _collection.Apply([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]);
-        }
-
-        await ScanAsync(cut, Isbn);
-
-        AssertNewReceipt();
-        AssertReceived();
-        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Also while an unconfirmed receipt is repeated, a scan receives the volume with a new command, because the repeated one has no
-    /// effect if the volume was set back in the meantime
-    /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task RescanDuringRepetitionReceivesVolume()
-    {
-        var cut = await RenderPageAsync();
-
-        LoseAnswer(1, true);
-
-        await ScanAsync(cut, Isbn);
-
-        RestoreServer();
-
-        _collection.Apply([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]);
 
         var answer = HoldAnswers();
 
-        await ClickAsync(cut, TryAgainText);
+        if (isRepeating)
+        {
+            _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+            await WaitUntilAsync(cut, () => _collection.SentCommands.Count == 2);
+        }
+
         await RaiseScanAsync(cut, Isbn);
 
-        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains(AlreadyReceivedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Equal(1, Store.WaitingCount);
 
         answer.SetResult();
 
-        await WaitForAnswersAsync(cut);
+        if (isRepeating == false)
+        {
+            _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+        }
 
-        AssertNewReceipt();
-        AssertReceived();
+        await WaitUntilSentAsync(cut);
+
+        Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Single(cut.FindAll(EntrySelector));
+        AssertReceived();
     }
 
     /// <summary>
@@ -766,15 +796,15 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// An unconfirmed undo cannot be sent again once the page knows that the volume was received elsewhere, because the repetition would
-    /// revert this receipt. Scanning the book again settles the entry.
+    /// A waiting undo is sent like every other waiting change, also if somebody else has received the volume again in the meantime: the last
+    /// write wins. If the server had stored it before, the later receipt stays.
     /// </summary>
     /// <param name="storedCommands">Number of commands of the undo the server has stored</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public async Task UnansweredUndoIsNotRepeatedAfterVolumeWasReceivedElsewhere(int storedCommands)
+    public async Task WaitingUndoIsSentAfterVolumeWasReceivedElsewhere(int storedCommands)
     {
         var cut = await RenderPageAsync();
 
@@ -786,27 +816,23 @@ public sealed class ScanPageTests : ClientTestContext
 
         await WaitForAnswersAsync(cut);
 
-        Assert.NotNull(FindButton(cut, TryAgainText));
-
         RestoreServer();
 
         ReceiveElsewhere();
 
-        await PullAsync(cut);
+        await RetryAsync(cut);
 
-        var entry = Assert.Single(cut.FindAll(EntrySelector));
+        Assert.Equal(_collection.SentCommands[1], _collection.SentCommands[2]);
+        Assert.Empty(cut.FindAll(EntrySelector));
 
-        Assert.Contains(NotSavedText, entry.TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain(TryAgainText, entry.TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll($"{EntrySelector} button"));
-
-        await cut.InvokeAsync(() => Session.Retry(Session.Receipts[0]));
-
-        Assert.Equal(2, _collection.SentCommands.Count);
-
-        await ScanAsync(cut, Isbn);
-
-        AssertReceivedWithoutUndo(cut, _otherReceivedAt);
+        if (storedCommands == 0)
+        {
+            AssertOpen(VolumeStatus.Ordered);
+        }
+        else
+        {
+            AssertReceived(_otherReceivedAt);
+        }
     }
 
     /// <summary>
@@ -834,20 +860,18 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A receipt cannot be undone if its first answer was lost, because this answer would have told whether the volume was already received
+    /// A receipt cannot be undone if its first answer was lost and the volume was already received elsewhere, whatever the page learns in
+    /// the meantime
     /// </summary>
-    /// <param name="isScannedAgain">Whether the book is scanned again; otherwise the receipt is repeated with "Try again"</param>
-    /// <param name="isPullFailing">Whether the page does not learn about the receipt of somebody else after the lost answer</param>
+    /// <param name="isPullFailing">Whether the page does not learn about the receipt of somebody else before the repetition</param>
     /// <param name="storedCommands">Number of commands the server has stored before the answer was lost</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(false, false, 1)]
-    [InlineData(false, true, 1)]
-    [InlineData(false, false, 0)]
-    [InlineData(true, false, 1)]
-    [InlineData(true, true, 1)]
-    [InlineData(true, false, 0)]
-    public async Task UndoIsNotOfferedIfUnconfirmedReceiptMayBeFromElsewhere(bool isScannedAgain, bool isPullFailing, int storedCommands)
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    public async Task UndoIsNotOfferedIfWaitingReceiptMayBeFromElsewhere(bool isPullFailing, int storedCommands)
     {
         var cut = await RenderPageAsync();
 
@@ -856,56 +880,21 @@ public sealed class ScanPageTests : ClientTestContext
         LoseAnswer(storedCommands, isPullFailing);
 
         await ScanAsync(cut, Isbn);
+        await PullAsync(cut);
 
         RestoreServer();
 
-        if (isScannedAgain)
-        {
-            await ScanAsync(cut, Isbn);
-        }
-        else
-        {
-            await ClickAsync(cut, TryAgainText);
-
-            await WaitForAnswersAsync(cut);
-        }
+        await RetryAsync(cut);
 
         AssertReceivedWithoutUndo(cut);
     }
 
     /// <summary>
-    /// After an unconfirmed receipt, the undo restores the status the page has learned since, not the outdated one of the first scan
+    /// A waiting undo is sent again with the same commands and without an action of the user
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UndoRestoresStatusLearnedAfterUnconfirmedReceipt()
-    {
-        StoreStatus(VolumeStatus.NotOwned);
-
-        var cut = await RenderPageAsync();
-
-        _collection.Apply([SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered)]);
-
-        LoseAnswer(0);
-
-        await ScanAsync(cut, Isbn);
-
-        RestoreServer();
-
-        await ScanAsync(cut, Isbn);
-        await ClickAsync(cut, UndoText);
-
-        await WaitForAnswersAsync(cut);
-
-        AssertOpen(VolumeStatus.Ordered);
-    }
-
-    /// <summary>
-    /// "Try again" repeats the same commands of an unanswered undo
-    /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task UnansweredUndoIsRepeatedWithSameCommands()
+    public async Task WaitingUndoIsSentAgainWithSameCommands()
     {
         StoreStatus(VolumeStatus.Wishlist);
 
@@ -919,13 +908,11 @@ public sealed class ScanPageTests : ClientTestContext
 
         await WaitForAnswersAsync(cut);
 
-        Assert.Contains(UnconfirmedText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
+        Assert.Contains(WaitingText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
 
         RestoreServer();
 
-        await ClickAsync(cut, TryAgainText);
-
-        await WaitForAnswersAsync(cut);
+        await RetryAsync(cut);
 
         Assert.Equal(2, _collection.SentCommands[1].Count);
         Assert.Equal(_collection.SentCommands[1].Select(command => command.CommandId), _collection.SentCommands[2].Select(command => command.CommandId));
@@ -1065,11 +1052,9 @@ public sealed class ScanPageTests : ClientTestContext
 
         await ScanAsync(cut, Isbn);
 
-        LoseAnswer(0);
-
         await ScanAsync(cut, OtherIsbn);
 
-        Assert.Equal([$"{TryAgainText}: Series – Volume 2", $"{UndoText}: {Title}"],
+        Assert.Equal([$"{UndoText}: Series – Volume 2", $"{UndoText}: {Title}"],
                      cut.FindAll($"{EntrySelector} button").Select(button => button.GetAttribute("aria-label")));
     }
 
@@ -1157,23 +1142,14 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A receipt that fails after a switch to the mode Check is reported there with a text instead of a signal
+    /// A receipt that is rejected after a switch to the mode Check is reported there with a text instead of a signal, and not by the notice as well
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
     public async Task FailureDuringCheckIsShownWithoutSignal()
     {
         var cut = await RenderPageAsync();
-        var answer = new TaskCompletionSource();
-
-        Server.RespondAsync(HttpMethod.Post,
-                            CollectionServerStub.CommandsPath,
-                            async _ =>
-                            {
-                                await answer.Task;
-
-                                throw new HttpRequestException("The answer is lost.");
-                            });
+        var answer = HoldAnswers(_ => SyncCommandError.NotFound);
 
         await RaiseScanAsync(cut, Isbn);
         await SwitchModeAsync(cut, "Check");
@@ -1187,11 +1163,12 @@ public sealed class ScanPageTests : ClientTestContext
         Assert.Contains(cut.FindAll("[role='alert']"), alert => alert.TextContent.StartsWith(ReceiptProblemText, StringComparison.Ordinal));
         Assert.Empty(cut.FindAll(EntrySelector));
         Assert.Equal([nameof(ReceiveOutcome.Received)], Signals);
+        Assert.Empty(Store.Refusals);
 
         await SwitchModeAsync(cut, "Receive");
 
         Assert.DoesNotContain(ReceiptProblemText, cut.Markup, StringComparison.Ordinal);
-        Assert.Contains(UnconfirmedText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
+        Assert.Contains(NotSavedText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1662,13 +1639,35 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Waits until every change of the session is answered and the page has processed the answers
+    /// Waits until the first attempt of every change of the session has ended and the page has processed the answers
     /// </summary>
     /// <param name="cut">Rendered page</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private Task WaitForAnswersAsync(IRenderedComponent<ScanPage> cut)
     {
-        return WaitUntilAsync(cut, () => Session.Receipts.All(receipt => receipt.IsRunning == false));
+        return WaitUntilAsync(cut, () => Session.Receipts.All(receipt => receipt.IsRunning == false || receipt.IsWaiting));
+    }
+
+    /// <summary>
+    /// Waits until the server has answered every change and the page has processed the answers
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task WaitUntilSentAsync(IRenderedComponent<ScanPage> cut)
+    {
+        return WaitUntilAsync(cut, () => Store.WaitingCount == 0 && Session.Receipts.All(receipt => receipt.IsRunning == false));
+    }
+
+    /// <summary>
+    /// Lets the time pass after which waiting changes are sent again, and waits for the answers
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task RetryAsync(IRenderedComponent<ScanPage> cut)
+    {
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+        await WaitUntilSentAsync(cut);
     }
 
     /// <summary>
@@ -1842,11 +1841,11 @@ public sealed class ScanPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Asserts that the last request contains only a new receipt and repeats no earlier command
+    /// Asserts that the last command is a new receipt
     /// </summary>
     private void AssertNewReceipt()
     {
-        var command = Assert.IsType<MarkVolumeReceivedCommand>(Assert.Single(_collection.SentCommands[^1]));
+        var command = Assert.IsType<MarkVolumeReceivedCommand>(_collection.SentCommands[^1][^1]);
         var earlierIds = _collection.SentCommands.SkipLast(1).SelectMany(commands => commands).Select(earlier => earlier.CommandId);
 
         Assert.DoesNotContain(command.CommandId, earlierIds);
@@ -1875,7 +1874,7 @@ public sealed class ScanPageTests : ClientTestContext
         AssertReceived(receivedAt);
 
         Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.DoesNotContain(UnconfirmedText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(WaitingText, Assert.Single(cut.FindAll(EntrySelector)).TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll($"{EntrySelector} button"));
     }
 

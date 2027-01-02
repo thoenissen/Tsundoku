@@ -51,11 +51,11 @@ public sealed class CollectionCalendarTests
     [Fact]
     public void TodayFollowsConfiguredTimeZone()
     {
-        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("Europe/Berlin", 1), []);
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("Europe/Berlin", 1));
 
         Assert.Equal(new DateOnly(2026, 12, 25), _calendar.Today);
 
-        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("America/New_York", 1), []);
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone("America/New_York", 1));
 
         Assert.Equal(new DateOnly(2026, 12, 24), _calendar.Today);
     }
@@ -73,7 +73,7 @@ public sealed class CollectionCalendarTests
     [InlineData("America/New_York", 5, "2026-12-31")]
     public void DateFollowsConfiguredTimeZone(string timeZone, int hour, string expected)
     {
-        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1), []);
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1));
 
         Assert.Equal(DateOnly.Parse(expected, CultureInfo.InvariantCulture), _calendar.GetDate(new DateTimeOffset(2026, 12, 31, hour, 0, 0, TimeSpan.Zero)));
     }
@@ -92,7 +92,7 @@ public sealed class CollectionCalendarTests
 
         if (timeZone != null)
         {
-            _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1), []);
+            _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1));
         }
 
         Assert.Equal(new DateOnly(2026, 12, 25), _calendar.Today);
@@ -118,7 +118,7 @@ public sealed class CollectionCalendarTests
                                                                                                             ReleaseDate = new DateOnly(2026, 12, 25)
                                                                                                         };
 
-        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1), []);
+        _store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1));
 
         Assert.Equal(expected, _calendar.IsPreOrdered(volume));
     }

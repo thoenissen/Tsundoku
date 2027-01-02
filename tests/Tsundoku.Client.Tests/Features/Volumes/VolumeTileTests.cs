@@ -290,7 +290,7 @@ public sealed class VolumeTileTests : ClientTestContext
         var timeProvider = new FakeTimeProvider(now);
 
         Services.AddSingleton<TimeProvider>(timeProvider);
-        Services.GetRequiredService<CollectionStore>().ApplyChanges(SyncTestData.CreateChanges(1), []);
+        Services.GetRequiredService<CollectionStore>().ApplyChanges(SyncTestData.CreateChanges(1));
 
         return timeProvider;
     }

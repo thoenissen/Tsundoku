@@ -109,7 +109,7 @@ public sealed class VolumeReadOverrideApiTests : SyncApiTestBase
 
             await ApplyAsync(SyncCommandFactory.SetReadOverride(userId, volumeId, true));
 
-            var results = await other.Dispatcher.DispatchAsync([SyncCommandFactory.SetReadOverride(otherUserId, volumeId, false)]);
+            var results = (await other.Dispatcher.DispatchAsync([SyncCommandFactory.SetReadOverride(otherUserId, volumeId, false)])).Results;
 
             Assert.NotNull(results);
             Assert.Equal(SyncCommandStatus.Applied, Assert.Single(results).Status);

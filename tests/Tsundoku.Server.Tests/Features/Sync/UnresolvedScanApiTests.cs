@@ -144,7 +144,7 @@ public sealed class UnresolvedScanApiTests : SyncApiTestBase
             Assert.True(await other.SyncService.PullAsync());
             Assert.Equal(2, other.Store.GetUnresolvedScans().Count);
 
-            var results = await other.Dispatcher.DispatchAsync([SyncCommandFactory.ResolveUnresolvedScan(resolved.EntityId, volumeId), SyncCommandFactory.DismissUnresolvedScan(dismissed.EntityId)]);
+            var results = (await other.Dispatcher.DispatchAsync([SyncCommandFactory.ResolveUnresolvedScan(resolved.EntityId, volumeId), SyncCommandFactory.DismissUnresolvedScan(dismissed.EntityId)])).Results;
 
             Assert.NotNull(results);
             Assert.All(results, result => Assert.Equal(SyncCommandStatus.Applied, result.Status));

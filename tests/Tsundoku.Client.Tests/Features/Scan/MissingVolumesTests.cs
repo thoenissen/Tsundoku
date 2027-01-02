@@ -135,7 +135,7 @@ public sealed class MissingVolumesTests
     /// <param name="entities">Further entities</param>
     private void Load(params SyncEntityDto[] entities)
     {
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, [_series, _firstEdition, _secondEdition, .. entities]), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, [_series, _firstEdition, _secondEdition, .. entities]));
     }
 
     #endregion // Methods

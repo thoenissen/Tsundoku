@@ -1,4 +1,6 @@
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Features.Sync;
@@ -16,8 +18,11 @@ public sealed class SyncTestClient
     /// <param name="client">Client of the signed-in user</param>
     public SyncTestClient(HttpClient client)
     {
+        var runtime = new NoStorageJSRuntime();
+
         Store = new CollectionStore();
-        SyncService = new SyncService(new SyncClient(client), Store, new LocalStore(new NoStorageJSRuntime()));
+        Connectivity = new ConnectivityService(runtime);
+        SyncService = new SyncService(new SyncClient(client), Store, new LocalStore(runtime), new CoverClient(client, runtime), Connectivity, TimeProvider.System);
         Dispatcher = new CommandDispatcher(Store, SyncService, TimeProvider.System);
     }
 
@@ -29,6 +34,11 @@ public sealed class SyncTestClient
     /// Store of the client
     /// </summary>
     public CollectionStore Store { get; }
+
+    /// <summary>
+    /// Connection of the device, which a test can lose and restore
+    /// </summary>
+    public ConnectivityService Connectivity { get; }
 
     /// <summary>
     /// Pulls the changes of the server

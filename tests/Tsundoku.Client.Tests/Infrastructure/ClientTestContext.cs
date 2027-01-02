@@ -28,10 +28,20 @@ public abstract class ClientTestContext : BunitContext
     #region Constructor
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ClientTestContext"/> class
+    /// Initializes a new instance of the <see cref="ClientTestContext"/> class with a server of its own
     /// </summary>
     protected ClientTestContext()
+        : this(new StubHttpMessageHandler())
     {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ClientTestContext"/> class
+    /// </summary>
+    /// <param name="server">Stubbed server answering the requests of the client</param>
+    protected ClientTestContext(StubHttpMessageHandler server)
+    {
+        Server = server;
         JSInterop.Mode = JSRuntimeMode.Loose;
 
         Services.AddLocalization();
@@ -62,7 +72,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<SeriesFilter>();
         Services.AddScoped<OrderFilter>();
         Services.AddScoped<MetadataClient>();
-        Services.AddScoped<UnresolvedScanQueue>();
+        Services.AddScoped<UnresolvedScanTracker>();
         Services.AddScoped<ScanSession>();
         Services.AddScoped<VolumeAssigner>();
         Services.AddScoped<ScanFeedback>();
@@ -77,7 +87,7 @@ public abstract class ClientTestContext : BunitContext
     /// <summary>
     /// Stubbed server answering the requests of the client
     /// </summary>
-    protected StubHttpMessageHandler Server { get; } = new();
+    protected StubHttpMessageHandler Server { get; }
 
     /// <summary>
     /// Navigation manager recording the navigations

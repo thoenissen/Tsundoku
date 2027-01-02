@@ -48,8 +48,7 @@ public sealed class SeriesOverviewTests
                                                        CreateVolume(german, VolumeStatus.Wishlist),
                                                        CreateVolume(germanSpecial, VolumeStatus.Ordered),
                                                        CreateVolume(germanSpecial, VolumeStatus.Received),
-                                                       CreateVolume(english, VolumeStatus.Received)),
-                            []);
+                                                       CreateVolume(english, VolumeStatus.Received)));
 
         var entry = Assert.Single(SeriesOverview.Create(_store));
 
@@ -118,8 +117,7 @@ public sealed class SeriesOverviewTests
                                                                                                                {
                                                                                                                    IsCancelled = true
                                                                                                                },
-                                                       SyncTestData.CreateOrderItem(otherOrder.Id, orderedAgain.Id)),
-                            []);
+                                                       SyncTestData.CreateOrderItem(otherOrder.Id, orderedAgain.Id)));
 
         var entry = Assert.Single(SeriesOverview.Create(_store));
 
@@ -134,7 +132,7 @@ public sealed class SeriesOverviewTests
     {
         var series = SyncTestData.CreateSeries();
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, series, SyncTestData.CreateEdition(series)), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, series, SyncTestData.CreateEdition(series)));
 
         var entry = Assert.Single(SeriesOverview.Create(_store));
 
@@ -159,7 +157,7 @@ public sealed class SeriesOverviewTests
     {
         var series = SyncTestData.CreateSeries();
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, series), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, series));
 
         var entry = Assert.Single(SeriesOverview.Create(_store));
 
@@ -204,8 +202,7 @@ public sealed class SeriesOverviewTests
                                                        deletedVolume,
                                                        order,
                                                        deletedItem,
-                                                       SyncTestData.CreateOrderItem(order.Id, deletedVolume.Id)),
-                            []);
+                                                       SyncTestData.CreateOrderItem(order.Id, deletedVolume.Id)));
 
         var entry = Assert.Single(SeriesOverview.Create(_store));
         var volumes = Assert.Single(entry.Languages);
@@ -230,7 +227,7 @@ public sealed class SeriesOverviewTests
                                                                                           })
                            .ToArray();
 
-        _store.ApplyChanges(SyncTestData.CreateChanges(1, series), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(1, series));
 
         Assert.Equal(["a", "B", "c"], SeriesOverview.Create(_store).Select(entry => entry.Series.TitleRomaji));
     }

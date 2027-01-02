@@ -159,13 +159,13 @@ public sealed class SyncServiceTests : ClientTestContext
         runtime.Results[LocalStore.LoadCollectionFunction] = stored.ToJsonString();
         Server.Respond(HttpMethod.Get, ChangesPath, HttpStatusCode.OK, SyncTestData.CreateCompleteChanges(6, series));
 
-        var service = new SyncService(Services.GetRequiredService<SyncClient>(), Store, new LocalStore(runtime));
+        Services.AddScoped(_ => new LocalStore(runtime));
 
-        Assert.True(await service.PullAsync());
+        Assert.True(await Service.PullAsync());
 
         Assert.Equal("?since=0", Assert.Single(Server.Requests).Query);
         Assert.Equal([series], Store.GetSeries());
-        Assert.Equal(["import", LocalStore.LoadCollectionFunction, LocalStore.SaveChangesFunction], runtime.Calls);
+        Assert.Equal(["import", LocalStore.LoadCollectionFunction, LocalStore.LoadOutboxFunction, LocalStore.SaveChangesFunction], runtime.Calls);
     }
 
     /// <summary>

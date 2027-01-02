@@ -100,7 +100,7 @@ public sealed class OrderOverviewTests
                                                                                                                                            })
                                                                                                .ToList();
 
-        store.ApplyChanges(SyncTestData.CreateChanges(1, [.. orders, SyncTestData.CreateOrderItem(orders[1].Id, Guid.CreateVersion7())]), []);
+        store.ApplyChanges(SyncTestData.CreateChanges(1, [.. orders, SyncTestData.CreateOrderItem(orders[1].Id, Guid.CreateVersion7())]));
 
         var entries = OrderOverview.Create(store);
 

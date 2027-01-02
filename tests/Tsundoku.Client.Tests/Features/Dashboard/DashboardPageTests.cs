@@ -248,23 +248,23 @@ public sealed class DashboardPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A scan that is only kept in the app is listed with the hint that it can be lost, and disappears when it is dismissed
+    /// A scan that is not sent yet is listed with a hint, and disappears when it is dismissed
     /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnsentScanShowsHint()
+    public void UnsentScanShowsHint()
     {
         Load();
 
-        var queue = Services.GetRequiredService<UnresolvedScanQueue>();
+        var tracker = Services.GetRequiredService<UnresolvedScanTracker>();
         var cut = Render<DashboardPage>();
 
         // The stubbed server answers requests it does not know with an error.
-        queue.Record(SyncTestData.Isbn);
+        tracker.Record(SyncTestData.Isbn);
 
-        cut.WaitForAssertion(() => Assert.StartsWith("The scan has not been sent yet.", Assert.Single(FindEntries(cut, UnresolvedScansTitle)).QuerySelector(".form__error")?.TextContent, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("The scan is stored on this device and is sent as soon as the server can be reached.", GetDetails(Assert.Single(FindEntries(cut, UnresolvedScansTitle)))));
 
-        await queue.DismissAsync(SyncTestData.Isbn);
+        // The dismissal is waiting to be sent as well.
+        _ = tracker.DismissAsync(SyncTestData.Isbn);
 
         cut.WaitForAssertion(() => Assert.Equal(EmptyText, cut.Find("p").TextContent));
     }
@@ -302,7 +302,7 @@ public sealed class DashboardPageTests : ClientTestContext
                                                                                                                                  });
 
         _timeProvider.SetUtcNow(new DateTimeOffset(2026, 12, 20, 23, 30, 0, TimeSpan.Zero));
-        Store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1, [_series, _edition, _order, _volume, CreateItem(sunday), .. volumes]), []);
+        Store.ApplyChanges(SyncTestData.CreateChangesInTimeZone(timeZone, 1, [_series, _edition, _order, _volume, CreateItem(sunday), .. volumes]));
 
         var cut = Render<DashboardPage>();
         var release = Assert.Single(FindEntries(cut, ReleasesTitle));
@@ -328,7 +328,7 @@ public sealed class DashboardPageTests : ClientTestContext
 
         Assert.Equal([ReleasesTitle, OverdueDeliveriesTitle], GetSectionTitles(cut));
 
-        Store.AddPending([VolumeCommands.SetStatus(volume, VolumeStatus.Received)], _timeProvider.GetUtcNow());
+        Store.AddPending([VolumeCommands.SetStatus(volume, VolumeStatus.Received)], _timeProvider.GetUtcNow(), null, out _);
 
         cut.WaitForAssertion(() => Assert.Equal(EmptyText, cut.Find("p").TextContent));
         Assert.Empty(GetSectionTitles(cut));
@@ -435,7 +435,7 @@ public sealed class DashboardPageTests : ClientTestContext
     /// <param name="entities">Further entities</param>
     private void Load(params SyncEntityDto[] entities)
     {
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, [_series, _edition, _order, .. entities]), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, [_series, _edition, _order, .. entities]));
     }
 
     #endregion // Methods

@@ -94,7 +94,7 @@ public sealed class AniListLinkClientTests : ClientTestContext
         var store = Services.GetRequiredService<CollectionStore>();
         var progress = SyncTestData.CreateReadingProgress(Guid.CreateVersion7());
 
-        store.ApplyChanges(SyncTestData.CreateChanges(1, progress), []);
+        store.ApplyChanges(SyncTestData.CreateChanges(1, progress));
 
         Server.Respond(HttpMethod.Delete, LinkPath, HttpStatusCode.NoContent);
         Server.Respond(HttpMethod.Get,

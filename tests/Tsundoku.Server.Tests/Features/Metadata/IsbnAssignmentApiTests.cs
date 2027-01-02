@@ -202,7 +202,7 @@ public sealed class IsbnAssignmentApiTests : IClassFixture<PostgreSqlFixture>, I
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private static async Task DispatchAsync(SyncTestClient client, params SyncCommand[] commands)
     {
-        var results = await client.Dispatcher.DispatchAsync(commands);
+        var results = (await client.Dispatcher.DispatchAsync(commands)).Results;
 
         Assert.NotNull(results);
         Assert.All(results, result => Assert.Equal(SyncCommandStatus.Applied, result.Status));

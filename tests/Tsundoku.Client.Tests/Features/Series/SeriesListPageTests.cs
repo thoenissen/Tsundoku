@@ -59,7 +59,7 @@ public sealed class SeriesListPageTests : ClientTestContext
                                                               Status = VolumeStatus.Received
                                                           };
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, seriesWithoutCover, edition, received, SyncTestData.CreateVolume(edition, 2)), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, seriesWithoutCover, edition, received, SyncTestData.CreateVolume(edition, 2)));
 
         var cut = Render<SeriesListPage>();
         var item = cut.Find($"a[href='series/{series.Id}']");
@@ -140,7 +140,7 @@ public sealed class SeriesListPageTests : ClientTestContext
     [Fact]
     public void EmptyCollectionIsReported()
     {
-        Store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(0));
 
         var cut = Render<SeriesListPage>();
 
@@ -195,13 +195,13 @@ public sealed class SeriesListPageTests : ClientTestContext
         var edition = SyncTestData.CreateEdition(series);
         var volume = SyncTestData.CreateVolume(edition);
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume));
 
         var cut = Render<SeriesListPage>();
 
         Assert.Equal("German: 0 of 1 received", cut.Find(".series-list .media-summary__detail").TextContent);
 
-        Store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Received)], DateTimeOffset.UnixEpoch);
+        Store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Received)], DateTimeOffset.UnixEpoch, null, out _);
 
         cut.WaitForAssertion(() => Assert.Equal("German: 1 of 1 received", cut.Find(".series-list .media-summary__detail").TextContent));
     }
@@ -220,7 +220,7 @@ public sealed class SeriesListPageTests : ClientTestContext
                                                         };
         var order = SyncTestData.CreateOrder();
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume, order, SyncTestData.CreateOrderItem(order.Id, volume.Id)), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, series, edition, volume, order, SyncTestData.CreateOrderItem(order.Id, volume.Id)));
 
         var cut = Render<SeriesListPage>();
 
@@ -228,7 +228,7 @@ public sealed class SeriesListPageTests : ClientTestContext
 
         Assert.Equal(["Series"], GetTitles(cut));
 
-        Store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Received)], DateTimeOffset.UnixEpoch);
+        Store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Received)], DateTimeOffset.UnixEpoch, null, out _);
 
         cut.WaitForAssertion(() => Assert.Equal("No series matches the search and the filters.", cut.Find("[role='status']").TextContent));
     }
@@ -329,8 +329,7 @@ public sealed class SeriesListPageTests : ClientTestContext
                                                       betaOrderedVolume,
                                                       order,
                                                       SyncTestData.CreateOrderItem(order.Id, alphaOrderedVolume.Id),
-                                                      SyncTestData.CreateOrderItem(order.Id, betaOrderedVolume.Id)),
-                           []);
+                                                      SyncTestData.CreateOrderItem(order.Id, betaOrderedVolume.Id)));
     }
 
     #endregion // Methods

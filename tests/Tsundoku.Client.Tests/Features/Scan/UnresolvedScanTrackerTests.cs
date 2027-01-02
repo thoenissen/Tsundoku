@@ -17,7 +17,7 @@ namespace Tsundoku.Client.Tests.Features.Scan;
 /// <summary>
 /// Tests the local state of unresolved scans
 /// </summary>
-public sealed class UnresolvedScanQueueTests : ClientTestContext
+public sealed class UnresolvedScanTrackerTests : ClientTestContext
 {
     #region Constants
 
@@ -50,9 +50,9 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     #region Constructor
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="UnresolvedScanQueueTests"/> class
+    /// Initializes a new instance of the <see cref="UnresolvedScanTrackerTests"/> class
     /// </summary>
-    public UnresolvedScanQueueTests()
+    public UnresolvedScanTrackerTests()
     {
         Services.AddSingleton<TimeProvider>(_timeProvider);
 
@@ -64,19 +64,19 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     #region Properties
 
     /// <summary>
-    /// Queue under test
+    /// Tracker under test
     /// </summary>
-    private UnresolvedScanQueue Queue => Services.GetRequiredService<UnresolvedScanQueue>();
+    private UnresolvedScanTracker Tracker => Services.GetRequiredService<UnresolvedScanTracker>();
 
     /// <summary>
-    /// Store the queue reads from
+    /// Store the tracker reads from
     /// </summary>
     private CollectionStore Store => Services.GetRequiredService<CollectionStore>();
 
     /// <summary>
     /// States of all entries, starting with the newest
     /// </summary>
-    private IEnumerable<(string Isbn, UnresolvedScanState State)> States => UnresolvedScanOverview.Create(Store, Queue).Select(entry => (entry.Isbn, entry.State));
+    private IEnumerable<(string Isbn, UnresolvedScanState State)> States => UnresolvedScanOverview.Create(Store, Tracker).Select(entry => (entry.Isbn, entry.State));
 
     #endregion // Properties
 
@@ -91,113 +91,106 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     {
         var answer = HoldAnswers();
 
-        Queue.Record(Isbn);
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
+        Tracker.Record(Isbn);
 
         Assert.Equal([(Isbn, UnresolvedScanState.Sending)], States);
 
         answer.SetResult();
 
-        await Queue.WaitUntilSentAsync(Isbn);
+        await Polling.UntilAsync(() => Store.WaitingCount == 0);
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
 
         var command = Assert.IsType<CreateUnresolvedScanCommand>(Assert.Single(Assert.Single(_collection.SentCommands)));
 
         Assert.Equal((Isbn, _timeProvider.GetUtcNow(), 0L), (command.Isbn, command.ScannedAt, command.BaseVersion));
         Assert.Equal([(Isbn, UnresolvedScanState.Stored)], States);
-        Assert.Empty(Queue.Entries);
+        Assert.Empty(Tracker.Entries);
     }
 
     /// <summary>
     /// Scans the server did not answer are kept and sent again with the same commands in one request when the connection returns
     /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public void UnansweredScansAreSentAgainWhenConnectionReturns()
+    public async Task UnansweredScansAreSentAgainWhenConnectionReturns()
     {
         FailServer();
         Connectivity(false);
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
 
         _timeProvider.Advance(TimeSpan.FromMinutes(1));
 
-        Queue.Record(OtherIsbn);
+        Tracker.Record(OtherIsbn);
+
+        await Polling.UntilAsync(() => _collection.SentCommands.Count == 2);
 
         Assert.Equal([(OtherIsbn, UnresolvedScanState.NotSent), (Isbn, UnresolvedScanState.NotSent)], States);
-
-        var sent = _collection.SentCommands.SelectMany(commands => commands).ToList();
 
         RestoreServer();
         Connectivity(true);
 
-        Assert.Equal(sent, _collection.SentCommands[^1]);
+        await Polling.UntilAsync(() => Store.WaitingCount == 0);
+
         Assert.Equal(3, _collection.SentCommands.Count);
+        Assert.Equal(_collection.SentCommands[1], _collection.SentCommands[2]);
+        Assert.Equal([Isbn, OtherIsbn], _collection.SentCommands[2].Cast<CreateUnresolvedScanCommand>().Select(command => command.Isbn));
         Assert.Equal([(OtherIsbn, UnresolvedScanState.Stored), (Isbn, UnresolvedScanState.Stored)], States);
+        Assert.Empty(Tracker.Entries);
     }
 
     /// <summary>
-    /// "Try again" repeats the same command, and not while the last request is unanswered
+    /// A scan that is waiting to be sent counts as recorded: scanning the book again or "Try again" adds nothing
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredScanIsRepeatedWithSameCommand()
+    public async Task WaitingScanIsNotRecordedAgain()
     {
         FailServer();
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
 
-        _collection.StubChanges();
+        await Polling.UntilAsync(() => States.Single().State == UnresolvedScanState.NotSent);
 
-        var answer = HoldAnswers();
+        Tracker.Record(Isbn);
+        Tracker.Retry(Isbn);
 
-        Queue.Retry(Isbn);
-        Queue.Retry(Isbn);
-        Connectivity(false);
-        Connectivity(true);
+        Assert.Equal(1, Store.WaitingCount);
+        Assert.Single(_collection.SentCommands);
 
-        Assert.Equal(2, _collection.SentCommands.Count);
+        RestoreServer();
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(5));
+
+        await Polling.UntilAsync(() => Store.WaitingCount == 0);
+
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
-
-        answer.SetResult();
-
-        await Queue.WaitUntilSentAsync(Isbn);
-
         Assert.Equal([(Isbn, UnresolvedScanState.Stored)], States);
-        Assert.Equal(2, _collection.SentCommands.Count);
     }
 
     /// <summary>
-    /// A scan whose answer is lost is not kept once a pull shows that it is stored, also if only a later one succeeds
+    /// A scan whose answer is lost is sent again and answered as a duplicate, so that it is stored once
     /// </summary>
-    /// <param name="isPullFailing">Whether the pull after the request fails</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StoredScanWithLostAnswerIsNotKept(bool isPullFailing)
+    [Fact]
+    public async Task ScanWithLostAnswerIsStoredOnce()
     {
         _collection.LoseAnswers();
 
-        if (isPullFailing)
-        {
-            FailPulls();
-        }
+        Tracker.Record(Isbn);
 
-        Queue.Record(Isbn);
-
-        Assert.Equal([(Isbn, isPullFailing ? UnresolvedScanState.NotSent : UnresolvedScanState.Stored)], States);
+        await Polling.UntilAsync(() => States.Single().State == UnresolvedScanState.NotSent);
 
         RestoreServer();
 
         await Services.GetRequiredService<SyncService>().PullAsync();
 
-        Connectivity(false);
-        Connectivity(true);
-
         Assert.Equal([(Isbn, UnresolvedScanState.Stored)], States);
-        Assert.Empty(Queue.Entries);
-        Assert.Single(_collection.SentCommands);
+        Assert.Single(Store.GetUnresolvedScans());
+        Assert.Empty(Tracker.Entries);
+        Assert.Equal(2, _collection.SentCommands.Count);
     }
 
     /// <summary>
@@ -208,7 +201,7 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     {
         _collection.StubCommands(_ => SyncCommandError.NotFound);
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
         Connectivity(false);
         Connectivity(true);
 
@@ -219,7 +212,7 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
 
         _timeProvider.Advance(TimeSpan.FromHours(1));
 
-        Queue.Retry(Isbn);
+        Tracker.Retry(Isbn);
 
         var commands = _collection.SentCommands.Select(request => Assert.IsType<CreateUnresolvedScanCommand>(Assert.Single(request))).ToList();
 
@@ -244,108 +237,118 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
 
         Assert.Equal([Isbn, OtherIsbn], States.Select(entry => entry.Isbn));
 
-        await Queue.DismissAsync(Isbn);
+        await Tracker.DismissAsync(Isbn);
 
         Assert.Equal(new[] { first.Id, second.Id }.Order(), Assert.Single(_collection.SentCommands).Select(command => Assert.IsType<DismissUnresolvedScanCommand>(command).EntityId).Order());
         Assert.Equal([(OtherIsbn, UnresolvedScanState.Stored)], States);
     }
 
     /// <summary>
-    /// A scan that is not stored is dismissed without a request
+    /// A rejected scan is dismissed without a request
     /// </summary>
-    /// <param name="isRejected">Whether the server has rejected the scan instead of not answering</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ScanThatIsNotStoredIsOnlyRemoved(bool isRejected)
+    [Fact]
+    public async Task RejectedScanIsOnlyRemoved()
     {
-        if (isRejected)
-        {
-            _collection.StubCommands(_ => SyncCommandError.NotFound);
-        }
-        else
-        {
-            FailServer();
-        }
+        _collection.StubCommands(_ => SyncCommandError.NotFound);
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
 
-        await Queue.DismissAsync(Isbn);
+        await Polling.UntilAsync(() => Tracker.Entries.Count == 1);
+        await Tracker.DismissAsync(Isbn);
 
         Assert.Single(_collection.SentCommands);
         Assert.Empty(States);
-
-        Connectivity(false);
-        Connectivity(true);
-
-        Assert.Single(_collection.SentCommands);
     }
 
     /// <summary>
-    /// A failed dismissal is reported, and the next attempt sends a new command
+    /// A scan that is waiting to be sent is dismissed at once. Both commands are sent in their order when the connection returns
     /// </summary>
-    /// <param name="isRejected">Whether the server rejects the command instead of not answering</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedDismissalIsReported(bool isRejected)
+    [Fact]
+    public async Task WaitingScanIsDismissed()
+    {
+        FailServer();
+
+        Tracker.Record(Isbn);
+
+        await Polling.UntilAsync(() => States.Single().State == UnresolvedScanState.NotSent);
+
+        var dismissal = Tracker.DismissAsync(Isbn);
+
+        Assert.Empty(States);
+
+        RestoreServer();
+        Connectivity(false);
+        Connectivity(true);
+
+        await dismissal;
+
+        Assert.Equal([typeof(CreateUnresolvedScanCommand), typeof(DismissUnresolvedScanCommand)], _collection.SentCommands[^1].Select(command => command.GetType()));
+        Assert.Empty(Store.GetUnresolvedScans());
+        Assert.Empty(Tracker.Entries);
+    }
+
+    /// <summary>
+    /// A rejected dismissal is reported, and the next attempt sends a new command
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedDismissalIsReported()
     {
         await LoadAsync(SyncTestData.CreateUnresolvedScan(Isbn));
 
-        if (isRejected)
-        {
-            _collection.StubCommands(_ => SyncCommandError.NotFound);
-        }
-        else
-        {
-            FailServer();
-        }
+        _collection.StubCommands(_ => SyncCommandError.NotFound);
 
-        await Queue.DismissAsync(Isbn);
+        await Tracker.DismissAsync(Isbn);
 
         Assert.Equal((UnresolvedScanState.Stored, UnresolvedScanProblem.DismissFailed), (FindEntry(Isbn)?.State, FindEntry(Isbn)?.Problem));
 
         RestoreServer();
 
-        await Queue.DismissAsync(Isbn);
+        await Tracker.DismissAsync(Isbn);
 
         Assert.Empty(States);
-        Assert.Empty(Queue.Entries);
+        Assert.Empty(Tracker.Entries);
         Assert.NotEqual(_collection.SentCommands[0][0].CommandId, _collection.SentCommands[1][0].CommandId);
     }
 
     /// <summary>
-    /// The commands that resolve an ISBN include the scan that is not stored yet, which is given up after the answer
+    /// The scan that is waiting to be sent is resolved together with the stored ones
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredScanIsResolvedWithOtherScans()
+    public async Task WaitingScanIsResolvedWithOtherScans()
     {
         var volume = CreateVolume();
         var stored = SyncTestData.CreateUnresolvedScan(Isbn);
 
-        FailServer();
+        _collection.Store(volume, stored);
+        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
+
+        await Services.GetRequiredService<SyncService>().PullAsync();
+
+        var create = Assert.Single(_collection.SentCommands[0]);
+        var resolution = Tracker.ResolveAsync(Isbn, volume.Id);
+
+        Assert.Empty(States);
 
         RestoreServer();
+        Connectivity(false);
+        Connectivity(true);
 
-        await LoadAsync(volume, stored);
-
-        var create = Assert.Single(Assert.Single(_collection.SentCommands));
-
-        await Queue.ResolveAsync(Isbn, volume.Id);
+        await resolution;
 
         var commands = _collection.SentCommands[^1];
 
         Assert.Equal(3, commands.Count);
         Assert.Equal(create, commands[0]);
-        Assert.Equal([(create.EntityId, volume.Id), (stored.Id, volume.Id)],
-                     commands.Skip(1).Cast<ResolveUnresolvedScanCommand>().Select(command => (command.EntityId, command.VolumeId)));
+        Assert.Equal(new[] { (create.EntityId, volume.Id), (stored.Id, volume.Id) }.Order(),
+                     commands.Skip(1).Cast<ResolveUnresolvedScanCommand>().Select(command => (command.EntityId, command.VolumeId)).Order());
         Assert.Empty(States);
-        Assert.Empty(Queue.Entries);
+        Assert.Empty(Tracker.Entries);
     }
 
     /// <summary>
@@ -359,51 +362,39 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
 
         _collection.StubCommands(_ => SyncCommandError.NotFound);
 
-        Queue.Record(Isbn);
+        Tracker.Record(Isbn);
 
         await LoadAsync(volume);
 
-        Assert.Empty(Queue.CreateResolveCommands(Isbn, volume.Id));
-
-        await Queue.ResolveAsync(Isbn, volume.Id);
+        await Tracker.ResolveAsync(Isbn, volume.Id);
 
         Assert.Single(_collection.SentCommands);
         Assert.Empty(States);
     }
 
     /// <summary>
-    /// If the server does not answer or rejects the commands, the scans stay open and say so
+    /// If the server rejects the commands, the scans stay open and say so
     /// </summary>
-    /// <param name="isRejected">Whether the server rejects the command instead of not answering</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedResolutionKeepsScans(bool isRejected)
+    [Fact]
+    public async Task RejectedResolutionKeepsScans()
     {
         var volume = CreateVolume();
 
         await LoadAsync(volume, SyncTestData.CreateUnresolvedScan(Isbn));
 
-        if (isRejected)
-        {
-            _collection.StubCommands(_ => SyncCommandError.IsbnMismatch);
-        }
-        else
-        {
-            FailServer();
-        }
+        _collection.StubCommands(_ => SyncCommandError.IsbnMismatch);
 
-        await Queue.ResolveAsync(Isbn, volume.Id);
+        await Tracker.ResolveAsync(Isbn, volume.Id);
 
         Assert.Equal((UnresolvedScanState.Stored, UnresolvedScanProblem.ResolveFailed), (FindEntry(Isbn)?.State, FindEntry(Isbn)?.Problem));
 
         RestoreServer();
 
-        await Queue.ResolveAsync(Isbn, volume.Id);
+        await Tracker.ResolveAsync(Isbn, volume.Id);
 
         Assert.Empty(States);
-        Assert.Empty(Queue.Entries);
+        Assert.Empty(Tracker.Entries);
     }
 
     /// <summary>
@@ -422,7 +413,7 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     /// <returns>The entry, or <see langword="null"/> if there is none</returns>
     private UnresolvedScanOverviewEntry? FindEntry(string isbn)
     {
-        return UnresolvedScanOverview.Find(Store, Queue, isbn);
+        return UnresolvedScanOverview.Find(Store, Tracker, isbn);
     }
 
     /// <summary>
@@ -443,9 +434,6 @@ public sealed class UnresolvedScanQueueTests : ClientTestContext
     /// <param name="isOnline">Whether the device is online</param>
     private void Connectivity(bool isOnline)
     {
-        // The queue observes the connection from its creation on.
-        Assert.NotNull(Queue);
-
         Services.GetRequiredService<ConnectivityService>().OnConnectivityChanged(isOnline);
     }
 

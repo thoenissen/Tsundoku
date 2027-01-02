@@ -79,7 +79,7 @@ public sealed class CollectionServerStub
                                                                             .ToList();
 
     /// <summary>
-    /// Point in time at which the server applies commands, which only changes when a test changes it
+    /// Point in time at which the server applies commands, which only changes when a test changes it and limits the one of a receipt
     /// </summary>
     public DateTimeOffset Time { get; set; } = DateTimeOffset.UnixEpoch;
 
@@ -263,7 +263,7 @@ public sealed class CollectionServerStub
     {
         foreach (var command in commands)
         {
-            CommandProjection.Apply(_stored, command, Time);
+            CommandProjection.Apply(_stored, LimitTime(command), Time);
 
             _appliedCommandIds.Add(command.CommandId);
         }
@@ -277,6 +277,27 @@ public sealed class CollectionServerStub
     private static IReadOnlyList<SyncCommand> ReadCommands(string? body)
     {
         return JsonSerializer.Deserialize<SyncCommandsRequest>(body ?? string.Empty, JsonSerializerOptions.Web)?.Commands ?? [];
+    }
+
+    /// <summary>
+    /// Limits the time of a receipt like the server to its own
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <returns>The command with a time that is not in the future</returns>
+    private SyncCommand LimitTime(SyncCommand command)
+    {
+        return command switch
+               {
+                   MarkVolumeReceivedCommand received when received.ReceivedAt > Time => received with
+                                                                                         {
+                                                                                             ReceivedAt = Time
+                                                                                         },
+                   SetVolumeStatusCommand status when status.ReceivedAt > Time => status with
+                                                                                  {
+                                                                                      ReceivedAt = Time
+                                                                                  },
+                   _ => command
+               };
     }
 
     /// <summary>

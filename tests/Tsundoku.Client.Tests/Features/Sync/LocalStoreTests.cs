@@ -63,9 +63,11 @@ public sealed class LocalStoreTests : ClientTestContext
         var module = JSInterop.SetupModule(LocalStore.ModulePath);
         var changes = SyncTestData.CreateChanges(5, SyncTestData.CreateSeries());
 
-        await Store.SaveChangesAsync(changes, 3);
+        Guid[] acknowledged = [Guid.CreateVersion7()];
 
-        Assert.Equal([changes, 3L, LocalStore.Format], module.VerifyInvoke(LocalStore.SaveChangesFunction).Arguments);
+        await Store.SaveChangesAsync(changes, 3, acknowledged);
+
+        Assert.Equal([changes, 3L, LocalStore.Format, acknowledged], module.VerifyInvoke(LocalStore.SaveChangesFunction).Arguments);
     }
 
     /// <summary>
@@ -172,8 +174,27 @@ public sealed class LocalStoreTests : ClientTestContext
         var module = JSInterop.SetupModule(LocalStore.ModulePath);
 
         await Store.ClearAsync();
-        await Store.SaveChangesAsync(SyncTestData.CreateChanges(1), 0);
+        await Store.SaveChangesAsync(SyncTestData.CreateChanges(1), 0, []);
         await Store.SaveUserAsync(_user);
+
+        var pending = new PendingCommand
+                      {
+                          Command = SyncTestData.CreateCommandsOfEveryType()[0],
+                          DispatchedAt = DateTimeOffset.UnixEpoch
+                      };
+        var refusal = new OutboxRefusal
+                      {
+                          CommandId = pending.Command.CommandId,
+                          Command = pending.Command,
+                          Reason = OutboxRefusalReason.Deleted
+                      };
+
+        Assert.True(await Store.SaveCommandsAsync([pending], []));
+
+        await Store.SaveRefusalAsync(refusal, DateTimeOffset.UnixEpoch);
+        await Store.RefuseCommandsAsync([refusal]);
+        await Store.DropCoverImageAsync(refusal.CommandId);
+        await Store.RemoveCommandsAsync([refusal.CommandId]);
 
         Assert.Equal([LocalStore.ClearFunction], GetCalls(module));
     }
@@ -191,7 +212,7 @@ public sealed class LocalStoreTests : ClientTestContext
         var module = JSInterop.SetupModule(LocalStore.ModulePath);
         var save = module.SetupVoid(LocalStore.SaveChangesFunction, _ => true);
 
-        var running = Store.SaveChangesAsync(SyncTestData.CreateChanges(1), 0);
+        var running = Store.SaveChangesAsync(SyncTestData.CreateChanges(1), 0, []);
         var waiting = Store.SaveUserAsync(_user);
         var clearing = Store.ClearAsync();
 
@@ -213,7 +234,7 @@ public sealed class LocalStoreTests : ClientTestContext
     }
 
     /// <summary>
-    /// The module has an object store for every list of the change feed and the functions the service calls
+    /// The module has an object store for every list of the change feed and for the outbox, and the functions the service calls
     /// </summary>
     [Fact]
     public void ModuleMatchesService()
@@ -228,12 +249,22 @@ public sealed class LocalStoreTests : ClientTestContext
                                  LocalStore.SaveChangesFunction,
                                  LocalStore.LoadUserFunction,
                                  LocalStore.SaveUserFunction,
+                                 LocalStore.LoadOutboxFunction,
+                                 LocalStore.SaveCommandsFunction,
+                                 LocalStore.DropCoverImageFunction,
+                                 LocalStore.RefuseCommandsFunction,
+                                 LocalStore.RemoveCommandsFunction,
                                  LocalStore.ClearFunction
                              ];
 
         Assert.NotEmpty(lists);
         Assert.All(lists, name => Assert.Contains($"    '{name}'", module, StringComparison.Ordinal));
         Assert.All(functions, name => Assert.Contains($"export function {name}(", module, StringComparison.Ordinal));
+
+        // The module reads these properties of a record by their names.
+        Assert.Contains($"createIndex(outboxIndex, '{JsonNamingPolicy.CamelCase.ConvertName(nameof(StoredCommand.CommandId))}', {{ unique: true }})", module, StringComparison.Ordinal);
+        Assert.Contains($"{JsonNamingPolicy.CamelCase.ConvertName(nameof(StoredCommand.Cover))}: null", module, StringComparison.Ordinal);
+        Assert.Contains($", {JsonNamingPolicy.CamelCase.ConvertName(nameof(StoredCommand.Refusal))} }}", module, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -269,7 +300,7 @@ public sealed class LocalStoreTests : ClientTestContext
     private async Task AssertNothingIsStoredAsync()
     {
         await Store.SaveUserAsync(_user);
-        await Store.SaveChangesAsync(SyncTestData.CreateChanges(1), 0);
+        await Store.SaveChangesAsync(SyncTestData.CreateChanges(1), 0, []);
 
         Assert.Null(await Store.LoadCollectionAsync());
         Assert.Null(await Store.LoadUserAsync());

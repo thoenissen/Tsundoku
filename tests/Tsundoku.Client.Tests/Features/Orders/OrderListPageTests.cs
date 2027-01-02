@@ -35,7 +35,7 @@ public sealed class OrderListPageTests : ClientTestContext
     {
         var order = SyncTestData.CreateOrder();
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, order, CreateItem(order, 7.5m), CreateDeliveredItem(order, 5)), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, order, CreateItem(order, 7.5m), CreateDeliveredItem(order, 5)));
 
         var cut = Render<OrderListPage>();
         var item = cut.Find(".order-list a");
@@ -62,7 +62,7 @@ public sealed class OrderListPageTests : ClientTestContext
                                                    IsCancelled = true
                                                };
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, order, CreateItem(order, 7.5m), CreateItem(order, null), cancelled), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, order, CreateItem(order, 7.5m), CreateItem(order, null), cancelled));
 
         var cut = Render<OrderListPage>();
 
@@ -117,7 +117,7 @@ public sealed class OrderListPageTests : ClientTestContext
     [Fact]
     public void MissingOrdersAreReported()
     {
-        Store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(0));
 
         var cut = Render<OrderListPage>();
 
@@ -131,7 +131,7 @@ public sealed class OrderListPageTests : ClientTestContext
     [Fact]
     public void NoMatchesAreReported()
     {
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, SyncTestData.CreateOrder()), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, SyncTestData.CreateOrder()));
 
         var cut = Render<OrderListPage>();
 
@@ -182,13 +182,13 @@ public sealed class OrderListPageTests : ClientTestContext
         var order = SyncTestData.CreateOrder();
         var item = CreateItem(order, 7.5m);
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(1, order, item), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(1, order, item));
 
         var cut = Render<OrderListPage>();
 
         Assert.Equal(["Shop"], GetShops(cut));
 
-        Store.AddPending([OrderCommands.CancelItem(item)], DateTimeOffset.UnixEpoch);
+        Store.AddPending([OrderCommands.CancelItem(item)], DateTimeOffset.UnixEpoch, null, out _);
 
         cut.WaitForAssertion(() => Assert.Equal("No order matches the filter.", cut.Find("[role='status']").TextContent));
     }
@@ -203,7 +203,7 @@ public sealed class OrderListPageTests : ClientTestContext
 
         AssertCreateLink(cut);
 
-        Store.ApplyChanges(SyncTestData.CreateChanges(0), []);
+        Store.ApplyChanges(SyncTestData.CreateChanges(0));
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".loading-indicator")));
         AssertCreateLink(cut);
@@ -314,8 +314,7 @@ public sealed class OrderListPageTests : ClientTestContext
                                                       CreateItem(cancelled, 5) with
                                                                                {
                                                                                    IsCancelled = true
-                                                                               }),
-                           []);
+                                                                               }));
     }
 
     #endregion // Methods

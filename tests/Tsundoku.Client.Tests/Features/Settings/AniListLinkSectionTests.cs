@@ -607,7 +607,7 @@ public sealed class AniListLinkSectionTests : ClientTestContext
         Assert.Contains("Valid until 12/30/2027", cut.Markup, StringComparison.Ordinal);
 
         Services.GetRequiredService<CollectionStore>()
-                .ApplyChanges(SyncTestData.CreateChangesInTimeZone("Europe/Berlin", 1), []);
+                .ApplyChanges(SyncTestData.CreateChangesInTimeZone("Europe/Berlin", 1));
 
         cut.WaitForAssertion(() => Assert.Contains("Valid until 12/31/2027", cut.Markup, StringComparison.Ordinal));
     }
