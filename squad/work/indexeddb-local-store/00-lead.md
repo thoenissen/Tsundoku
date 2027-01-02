@@ -22,9 +22,10 @@ From the task that started this run:
 |---|---|---|
 | The Chromium check is part of the implementer's work and is repeated independently by the reviewer | The lead performs no role | Run instructions |
 | The notes 4 to 7 of `03-plan-reviewer.md` are routed with the blocking findings | They concern the sign-out criterion, conventions and outdated documentation, and a revision is due anyway | `03-plan-reviewer.md` |
+| Note 8 of `05-plan-reviewer.md` (Back after the sign-out restores the running page) is implemented together with the plan, including the addition to step 5 of the Chromium check | A page restored this way would show the collection after the sign-out and have a dead sign-out button | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 - Covers and avatars stay in the HTTP cache of the browser after the sign-out (`01-planner.md`): undecided.
 
 ## Next step
-Plan revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The plan is approved. The implementer implements `04-planner.md` and writes `06-implementer.md`; then a fresh reviewer writes `07-reviewer.md`.
