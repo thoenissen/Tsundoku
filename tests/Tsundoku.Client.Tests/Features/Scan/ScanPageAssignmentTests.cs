@@ -8,9 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 using Tsundoku.Client.Components;
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Features.Dashboard;
 using Tsundoku.Client.Features.Scan;
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Client.Features.Volumes;
 using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
@@ -62,12 +64,12 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     /// <summary>
     /// Start of the text of a scan that is only kept in the app
     /// </summary>
-    private const string NotSentText = "The scan has not been sent yet. It is lost";
+    private const string NotSentText = "The scan is stored on this device and is sent as soon as the server can be reached.";
 
     /// <summary>
     /// Start of the text of an unanswered change
     /// </summary>
-    private const string UnconfirmedText = "It is not certain that everything was saved.";
+    private const string AssignmentWaitingText = "The assignment has not been confirmed yet.";
 
     /// <summary>
     /// Text of a rejected assignment
@@ -332,51 +334,112 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// After a single scan without a connection, the page says that the scan can be lost and not that it was added. The same applies to a
-    /// rejected scan
+    /// After a single scan without a connection, the page says that the scan is kept and not that it was added, and offers no button to send it:
+    /// this happens when the connection returns
     /// </summary>
-    /// <param name="isRejected">Whether the server rejects the scan instead of not answering</param>
-    /// <param name="expected">Start of the expected text</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData(false, NotSentText)]
-    [InlineData(true, "The scan could not be saved. It is lost")]
-    public async Task OfflineScanSaysThatItCanBeLost(bool isRejected, string expected)
+    [Fact]
+    public async Task OfflineScanSaysThatItIsKept()
     {
         var cut = await RenderPageAsync();
 
-        if (isRejected)
-        {
-            _collection.StubCommands(_ => SyncCommandError.NotFound);
-        }
-        else
-        {
-            await GoOfflineAsync(cut);
-        }
+        await GoOfflineAsync(cut);
+        await ScanAsync(cut, Isbn);
+
+        Assert.Contains(NotSentText, GetResult(cut), StringComparison.Ordinal);
+        Assert.DoesNotContain(StoredText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll($"{ResultSelector} .form__error"));
+        Assert.Equal([DismissText, "Later"], FindButtons(cut, AssignmentSelector).Select(button => button.TextContent));
+
+        RestoreServer();
+
+        await SetConnectionAsync(cut, true);
+        await WaitUntilSentAsync(cut);
+
+        Assert.Contains(StoredText, GetResult(cut), StringComparison.Ordinal);
+        Assert.DoesNotContain(NotSentText, GetResult(cut), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The page says that a rejected scan can be lost, and "Try again" sends it with a new command
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedScanSaysThatItCanBeLost()
+    {
+        var cut = await RenderPageAsync();
+
+        _collection.StubCommands(_ => SyncCommandError.NotFound);
 
         await ScanAsync(cut, Isbn);
 
-        Assert.Contains(expected, GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains("The scan could not be saved. It is lost", GetResult(cut), StringComparison.Ordinal);
         Assert.DoesNotContain(StoredText, GetResult(cut), StringComparison.Ordinal);
 
         RestoreServer();
 
         await ClickAsync(cut, AssignmentSelector, TryAgainText);
+        await WaitForAnswersAsync(cut);
 
         Assert.Contains(StoredText, GetResult(cut), StringComparison.Ordinal);
         Assert.DoesNotContain(FindButtons(cut, AssignmentSelector), button => button.TextContent == TryAgainText);
+        Assert.Empty(Store.Refusals);
     }
 
     /// <summary>
-    /// The open scan is dismissed right after the scan, whether it is stored or not
+    /// The scan of an unknown ISBN made offline is still listed after the app was closed, on the page and on the dashboard. It can be dismissed
+    /// without a connection, and both commands are sent when the connection returns
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OfflineScanSurvivesRestart()
+    {
+        using (var closed = CreateDevice())
+        {
+            Assert.True(await closed.SyncService.PullAsync());
+
+            Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+            Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
+
+            closed.Session.Receive(Isbn);
+
+            await Polling.UntilAsync(() => closed.Store.GetUnresolvedScans().Any(scan => closed.Store.IsWaiting(scan.Id)));
+
+            using (var device = closed.Restart())
+            {
+                Assert.False(await device.SyncService.PullAsync());
+
+                var entry = Assert.Single(device.Render<ScanPage>().FindAll(ListSelector));
+
+                Assert.Contains(Isbn, entry.TextContent, StringComparison.Ordinal);
+                Assert.Contains(NotSentText, entry.TextContent, StringComparison.Ordinal);
+                Assert.Contains(Isbn, device.Render<DashboardPage>().Markup, StringComparison.Ordinal);
+
+                var dismissal = device.Tracker.DismissAsync(Isbn);
+
+                Assert.Empty(device.Store.GetUnresolvedScans());
+
+                RestoreServer();
+                device.Connectivity.OnConnectivityChanged(false);
+                device.Connectivity.OnConnectivityChanged(true);
+
+                await dismissal;
+
+                Assert.Equal("CreateUnresolvedScan DismissUnresolvedScan", SentTypes.Last());
+                Assert.Empty(device.Storage.Records);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The open scan is dismissed right after the scan. Without a connection this happens at once as well, and both commands are sent later
     /// </summary>
     /// <param name="isOnline">Whether the device is online</param>
-    /// <param name="expectedCommands">Expected commands after the scan</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(true, new[] { "DismissUnresolvedScan" })]
-    [InlineData(false, new string[0])]
-    public async Task OpenScanIsDismissed(bool isOnline, string[] expectedCommands)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenScanIsDismissed(bool isOnline)
     {
         var cut = await RenderPageAsync();
 
@@ -386,14 +449,26 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         }
 
         await ScanAsync(cut, Isbn);
-        await ClickAsync(cut, AssignmentSelector, DismissText);
+
+        // Without a connection, this only ends when the command is answered.
+        _ = ClickAsync(cut, AssignmentSelector, DismissText);
+
+        await WaitUntilAsync(cut, () => cut.FindAll(AssignmentSelector).Count == 0);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(expectedCommands, SentTypes.Skip(1));
         Assert.Empty(GetResult(cut));
-        Assert.Empty(cut.FindAll(AssignmentSelector));
         Assert.Empty(cut.FindAll(ListSelector));
         Assert.Empty(UnresolvedScanOverview.Create(Store, Tracker));
+
+        if (isOnline == false)
+        {
+            RestoreServer();
+
+            await SetConnectionAsync(cut, true);
+            await WaitUntilSentAsync(cut);
+        }
+
+        Assert.Equal(isOnline ? "DismissUnresolvedScan" : "CreateUnresolvedScan DismissUnresolvedScan", SentTypes.Last());
     }
 
     /// <summary>
@@ -475,10 +550,10 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         RestoreServer();
 
         await SetConnectionAsync(cut, true);
-        await WaitForAnswersAsync(cut);
+        await WaitUntilSentAsync(cut);
 
         // That a scan is stored is not mentioned in the list, which only contains a hint if something is wrong.
-        Assert.Empty(Assert.Single(cut.FindAll(ListSelector)).QuerySelectorAll(".form__error"));
+        Assert.Empty(Assert.Single(cut.FindAll(ListSelector)).QuerySelectorAll(".form__error, .media-summary__detail + .media-summary__detail"));
         Assert.All(UnresolvedScanOverview.Create(Store, Tracker), entry => Assert.Equal(UnresolvedScanState.Stored, entry.State));
 
         await ClickAsync(cut, ListSelector, "Assign");
@@ -511,7 +586,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
 
         var update = Assert.IsType<UpdateVolumeCommand>(_collection.SentCommands[1][0]);
 
@@ -555,8 +630,8 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await WaitForAnswersAsync(cut);
 
         string[] expectedCommands = hasCover
-                                        ? ["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"]
-                                        : ["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "SetVolumeCover", "MarkVolumeReceived"];
+                                        ? ["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"]
+                                        : ["CreateUnresolvedScan", "UpdateVolume", "SetVolumeCover", "MarkVolumeReceived", "ResolveUnresolvedScan"];
 
         Assert.Equal(expectedCommands, SentTypes);
 
@@ -659,7 +734,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
         Assert.Equal((Isbn, _lookedUpDate, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.ReleaseDate, Store.FindVolume(_volume.Id)?.Status));
         Assert.Contains(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
     }
@@ -680,18 +755,13 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ScanAsync(cut, Isbn);
 
         // Like the server, the stub would still execute a command for the cover.
-        _collection.StubCommands(command => command switch
-                                            {
-                                                UpdateVolumeCommand => SyncCommandError.DuplicateIsbn,
-                                                ResolveUnresolvedScanCommand => SyncCommandError.IsbnMismatch,
-                                                _ => null
-                                            });
+        _collection.StubCommands(command => command is UpdateVolumeCommand ? SyncCommandError.DuplicateIsbn : null);
 
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
         Assert.Single(Server.Requests, request => request.Method == HttpMethod.Put);
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume"], SentTypes);
         Assert.Equal((null, null, null), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.ReleaseDate, Store.FindVolume(_volume.Id)?.CoverImageId));
     }
 
@@ -728,7 +798,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
 
         var update = Assert.IsType<UpdateVolumeCommand>(_collection.SentCommands[1][0]);
 
@@ -738,7 +808,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// A repeated assignment also adds the cover that was stored before the answer was lost
+    /// An assignment that is sent again also adds the cover that was stored before the answer was lost
     /// </summary>
     /// <param name="isStored">Whether the server has stored the commands before the answer was lost</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -760,20 +830,82 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume"], SentTypes);
 
         RestoreServer();
 
-        await ClickAsync(cut, AssignmentSelector, TryAgainText);
-        await WaitForAnswersAsync(cut);
+        await RetryAsync(cut);
 
-        Assert.Equal(["UpdateVolume ResolveUnresolvedScan", "SetVolumeCover", "MarkVolumeReceived"], SentTypes.Skip(2));
+        Assert.Equal(["UpdateVolume", "SetVolumeCover", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes.Skip(2).SelectMany(types => types.Split(' ')));
 
         var volume = Store.FindVolume(_volume.Id);
 
         Assert.Equal((Isbn, _lookedUpDate, VolumeStatus.Received), (volume?.Isbn, volume?.ReleaseDate, volume?.Status));
         Assert.NotNull(volume?.CoverImageId);
         Assert.Equal($"{CoverPath}{volume.CoverImageId}", Assert.Single(Server.Requests, request => request.Method == HttpMethod.Put).Path);
+    }
+
+    /// <summary>
+    /// A cover the user has chosen counts as the cover of the volume before it is uploaded: the one of the lookup is neither offered nor
+    /// assigned, and the result does not say that a cover is missing
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task WaitingCoverIsNotReplacedByLookup()
+    {
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+        var coverImageId = await ChooseCoverAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        Assert.Equal(AddsReleaseDateText, Assert.Single(cut.FindAll(HintSelector)).TextContent);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
+        Assert.DoesNotContain(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
+
+        await AssertChosenCoverIsAssignedAsync(cut, coverImageId);
+    }
+
+    /// <summary>
+    /// A cover the user chooses while the assignment is running is the one the server ends with, although the form has offered the one of the
+    /// lookup
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CoverChosenDuringAssignmentIsKept()
+    {
+        StoreVolumeWithGaps();
+        StubLookup(_fullMetadata);
+        StubCover(HttpStatusCode.Created);
+
+        var cut = await RenderPageAsync();
+
+        await ScanAsync(cut, Isbn);
+
+        Assert.Equal(AddsCoverAndReleaseDateText, Assert.Single(cut.FindAll(HintSelector)).TextContent);
+
+        var answer = HoldAnswers(_ => null);
+
+        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        await WaitUntilAsync(cut, () => SentTypes.Last() == "UpdateVolume");
+
+        var coverImageId = await ChooseCoverAsync();
+
+        answer.SetResult();
+
+        await WaitForAnswersAsync(cut);
+
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes.SelectMany(types => types.Split(' ')));
+        Assert.DoesNotContain(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
+
+        await AssertChosenCoverIsAssignedAsync(cut, coverImageId);
     }
 
     /// <summary>
@@ -802,7 +934,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignOnlyText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "SetVolumeCover"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "SetVolumeCover", "ResolveUnresolvedScan"], SentTypes);
 
         var volume = Store.FindVolume(_volume.Id);
 
@@ -864,7 +996,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignOnlyText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "ResolveUnresolvedScan"], SentTypes);
         Assert.Equal((Isbn, DateTimeOffset.UnixEpoch.AddDays(1)), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.ReceivedAt));
         Assert.Empty(cut.FindAll(ReceiptSelector));
         Assert.Contains("The ISBN was assigned. The volume was already received.", GetResult(cut), StringComparison.Ordinal);
@@ -941,7 +1073,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, CreateAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "CreateVolume SetVolumeCover ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "CreateVolume SetVolumeCover", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
 
         var volume = Store.FindVolumeByIsbn(Isbn);
 
@@ -968,7 +1100,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, CreateAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "CreateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "CreateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
         Assert.Equal(VolumeStatus.Received, Store.FindVolumeByIsbn(Isbn)?.Status);
         Assert.Contains(CoverMissingText, GetResult(cut), StringComparison.Ordinal);
     }
@@ -1075,7 +1207,9 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(2, _collection.SentCommands.Count);
+        // No resolution is sent, because the scan is only resolved after the receipt.
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume"], SentTypes);
+        Assert.Empty(Store.Refusals);
         Assert.Equal((null, VolumeStatus.Ordered), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
         Assert.Equal(RejectedText, cut.Find(RejectionSelector).TextContent);
         Assert.DoesNotContain(RejectedText, GetResult(cut), StringComparison.Ordinal);
@@ -1201,11 +1335,11 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// If the scan cannot be removed from the list, its entry stays and says so
+    /// If the server rejects the removal of the scan from the list, its entry stays and says so
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task FailedRemovalIsReported()
+    public async Task RejectedRemovalIsReported()
     {
         _collection.Store(SyncTestData.CreateUnresolvedScan(Isbn),
                           _volume with
@@ -1217,14 +1351,17 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         var cut = await RenderPageAsync();
 
         await ClickAsync(cut, ListSelector, "Assign");
-        await GoOfflineAsync(cut);
+
+        _collection.StubCommands(_ => SyncCommandError.IsbnMismatch);
+
         await ClickAsync(cut, AssignmentSelector, "Remove from the list");
 
         cut.WaitForAssertion(() => Assert.Equal("The scan could not be removed from the list.", cut.Find($"{ListSelector} [role='alert']").TextContent));
     }
 
     /// <summary>
-    /// An unanswered assignment is repeated with the same commands, also after another book was scanned and the page was left
+    /// An unanswered assignment is sent again with the same commands and without an action of the user, also after another book was scanned and
+    /// the page was left. Until then the page says that it is waiting and offers no button for it
     /// </summary>
     /// <param name="isStored">Whether the server has stored the commands before the answer was lost</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -1242,55 +1379,196 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        Assert.Contains(UnconfirmedText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Contains(AssignmentWaitingText, GetResult(cut), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(EditionSelector));
-        Assert.Equal([TryAgainText, "Later"], FindButtons(cut, AssignmentSelector).Select(button => button.TextContent));
-
-        RestoreServer();
+        Assert.Equal(["Later"], FindButtons(cut, AssignmentSelector).Select(button => button.TextContent));
 
         await ScanAsync(cut, KnownIsbn);
         await DisposeComponentsAsync();
 
         cut = Render<ScanPage>();
 
-        Assert.Contains(UnconfirmedText, Assert.Single(cut.FindAll(ListSelector)).TextContent, StringComparison.Ordinal);
+        Assert.Contains(AssignmentWaitingText, Assert.Single(cut.FindAll(ListSelector)).TextContent, StringComparison.Ordinal);
+        Assert.Empty(FindButtons(cut, ListSelector));
 
-        await ClickAsync(cut, ListSelector, TryAgainText);
-        await WaitForAnswersAsync(cut);
+        RestoreServer();
 
-        var assignments = _collection.SentCommands.Where(commands => commands[0] is UpdateVolumeCommand).ToList();
+        await RetryAsync(cut);
 
-        Assert.Equal(2, assignments.Count);
-        Assert.Equal(assignments[0], assignments[1]);
+        var assignments = _collection.SentCommands.SelectMany(commands => commands).OfType<UpdateVolumeCommand>().ToList();
+
+        Assert.Equal(3, assignments.Count);
+        Assert.Single(assignments.Distinct());
         Assert.Equal((Isbn, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
         Assert.Empty(cut.FindAll(ListSelector));
         Assert.Equal(2, cut.FindAll(ReceiptSelector).Count);
     }
 
     /// <summary>
-    /// If the pull after a lost answer shows that the ISBN was assigned, the volume is received without a repetition
+    /// If the answer to an assignment arrives an hour later, the volume is received without an action of the user and with the time at which the
+    /// user confirmed the assignment. The scan is resolved after the receipt
     /// </summary>
+    /// <param name="isNewVolume">Whether the assignment creates the volume</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task StoredAssignmentWithLostAnswerIsReceived()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WaitingAssignmentIsReceivedWithTimeOfConfirmation(bool isNewVolume)
     {
+        if (isNewVolume)
+        {
+            RemoveVolume();
+        }
+
+        _collection.Time = DateTimeOffset.MaxValue;
+
         var cut = await RenderPageAsync();
 
         await ScanAsync(cut, Isbn);
 
-        LoseAnswer(true, false);
+        LoseAnswer(false, true);
 
-        await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
+        // The lock ends a second after the scan, and the button is clicked right then.
+        var confirmedAt = _timeProvider.GetUtcNow().AddSeconds(1);
+
+        await ClickAsync(cut, AssignmentSelector, isNewVolume ? CreateAndReceiveText : AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
+        await SetConnectionAsync(cut, false);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+
+        RestoreServer();
+
+        await SetConnectionAsync(cut, true);
+        await WaitUntilSentAsync(cut);
+
+        Assert.Equal((VolumeStatus.Received, confirmedAt), (Store.FindVolumeByIsbn(Isbn)?.Status, Store.FindVolumeByIsbn(Isbn)?.ReceivedAt));
+        Assert.Equal(["MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes.SelectMany(types => types.Split(' ')).TakeLast(2));
         Assert.Empty(Store.GetUnresolvedScans());
-        Assert.Single(cut.FindAll(ReceiptSelector));
+        Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// As long as an assignment is unanswered, it can be repeated, although a later pull shows a volume with the ISBN: only the answer
-    /// tells whether the book still has to be received
+    /// If the app is closed while an assignment is waiting, the assignment is sent after the restart. The scan stays open, and receiving the
+    /// volume from the list sends the receipt and then the resolution
+    /// </summary>
+    /// <param name="isNewVolume">Whether the assignment creates the volume</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestartDuringAssignmentKeepsScan(bool isNewVolume)
+    {
+        using (var closed = CreateDevice())
+        {
+            Assert.True(await closed.SyncService.PullAsync());
+
+            closed.Session.Receive(Isbn);
+
+            await Polling.UntilAsync(() => closed.Store.WaitingCount == 0);
+
+            Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+            var assigner = closed.Services.GetRequiredService<VolumeAssigner>();
+
+            _ = isNewVolume
+                    ? assigner.CreateAsync(Isbn, _edition.Id, 30, null)
+                    : assigner.AssignAsync(Isbn, _volume, false, null);
+
+            await Polling.UntilAsync(() => closed.Tracker.Find(Isbn)?.Assignment?.IsWaiting == true);
+
+            using (var device = closed.Restart())
+            {
+                RestoreServer();
+
+                Assert.True(await device.SyncService.PullAsync());
+
+                Assert.Equal(0, device.Store.WaitingCount);
+                Assert.Equal(isNewVolume ? "CreateVolume" : "UpdateVolume", SentTypes.Last());
+                Assert.Single(device.Store.GetUnresolvedScans());
+                Assert.NotEqual(VolumeStatus.Received, device.Store.FindVolumeByIsbn(Isbn)?.Status);
+
+                var cut = device.Render<ScanPage>();
+
+                Assert.Contains(Isbn, Assert.Single(cut.FindAll(ListSelector)).TextContent, StringComparison.Ordinal);
+
+                await ClickAsync(cut, ListSelector, "Assign");
+                await ClickAsync(cut, AssignmentSelector, "Receive");
+                await Polling.UntilAsync(() => device.Store.WaitingCount == 0);
+
+                Assert.Equal(["MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes.SelectMany(types => types.Split(' ')).TakeLast(2));
+                Assert.Equal(VolumeStatus.Received, device.Store.FindVolumeByIsbn(Isbn)?.Status);
+                Assert.Empty(device.Store.GetUnresolvedScans());
+            }
+        }
+    }
+
+    /// <summary>
+    /// The page shows the reason of a rejected scan, assignment, dismissal or resolution only in the mode Receive. In the mode Check the notice
+    /// reports it, also after a restart
+    /// </summary>
+    /// <param name="change">Rejected change</param>
+    /// <param name="isCheck">Whether the user switches to the mode Check before the answer</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Scan", true)]
+    [InlineData("Scan", false)]
+    [InlineData("Assignment", true)]
+    [InlineData("Assignment", false)]
+    [InlineData("Dismissal", true)]
+    [InlineData("Dismissal", false)]
+    [InlineData("Resolution", true)]
+    [InlineData("Resolution", false)]
+    public async Task RejectionInCheckModeIsReported(string change, bool isCheck)
+    {
+        if (change != "Scan")
+        {
+            _collection.Store(SyncTestData.CreateUnresolvedScan(Isbn));
+        }
+
+        using (var device = CreateDevice())
+        {
+            Assert.True(await device.SyncService.PullAsync());
+
+            var cut = device.Render<ScanPage>();
+            var answer = HoldAnswers(_ => SyncCommandError.IsbnMismatch);
+            var running = change switch
+                          {
+                              "Scan" => Task.Run(() => device.Tracker.Record(Isbn), Xunit.TestContext.Current.CancellationToken),
+                              "Assignment" => device.Services.GetRequiredService<VolumeAssigner>().AssignAsync(Isbn, _volume, false, null),
+                              "Dismissal" => device.Tracker.DismissAsync(Isbn),
+                              _ => device.Tracker.ResolveAsync(Isbn, _volume.Id)
+                          };
+
+            if (isCheck)
+            {
+                device.Session.SwitchMode(ScanMode.Check);
+            }
+
+            answer.SetResult();
+
+            await running;
+            await Polling.UntilAsync(() => device.Store.WaitingCount == 0 && device.Tracker.Entries.Any(entry => entry.Assignment == null));
+
+            Assert.Equal(isCheck ? 1 : 0, device.Store.Refusals.Count);
+
+            if (isCheck == false)
+            {
+                cut.WaitForAssertion(() => Assert.Single(cut.Find(ListSelector).QuerySelectorAll(".form__error")));
+            }
+
+            using (var restarted = device.Restart())
+            {
+                await restarted.SyncService.PullAsync();
+
+                Assert.Equal(isCheck ? 1 : 0, restarted.Store.Refusals.Count);
+            }
+        }
+    }
+
+    /// <summary>
+    /// As long as an assignment is unanswered, a pull that shows a volume with the ISBN changes nothing, and scanning the book again does not
+    /// either: only the answer tells whether the book still has to be received
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -1305,19 +1583,26 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await ClickAsync(cut, AssignmentSelector, AssignAndReceiveText);
         await WaitForAnswersAsync(cut);
 
-        RestoreServer();
+        // The commands still fail.
+        _collection.StubChanges();
 
         await PullAsync(cut);
 
         Assert.Equal(Isbn, Store.FindVolume(_volume.Id)?.Isbn);
-        Assert.Contains(UnconfirmedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.Equal([TryAgainText, "Later"], FindButtons(cut, AssignmentSelector).Select(button => button.TextContent));
 
-        // Scanning the book again is an alternative to the repetition.
+        var waitingCount = Store.WaitingCount;
+
         await ScanAsync(cut, Isbn);
-        await WaitForAnswersAsync(cut);
 
-        Assert.Equal("MarkVolumeReceived", SentTypes.Last());
+        Assert.Equal(waitingCount, Store.WaitingCount);
+        Assert.Contains(AssignmentWaitingText, GetResult(cut), StringComparison.Ordinal);
+        Assert.Equal(["Later"], FindButtons(cut, AssignmentSelector).Select(button => button.TextContent));
+        Assert.Empty(cut.FindAll(ReceiptSelector));
+
+        RestoreServer();
+
+        await RetryAsync(cut);
+
         Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
         Assert.Empty(UnresolvedScanOverview.Create(Store, Tracker));
     }
@@ -1354,13 +1639,13 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await WaitForAnswersAsync(cut);
 
         Assert.Equal(isRejected ? VolumeStatus.Ordered : VolumeStatus.Received, Store.FindVolume(_volume.Id)?.Status);
-        Assert.Equal(isRejected ? 2 : 3, _collection.SentCommands.Count);
+        Assert.Equal(isRejected ? 2 : 4, _collection.SentCommands.Count);
         Assert.Contains(isRejected ? RejectedText : ReceivedText, isRejected ? cut.Find(RejectionSelector).TextContent : GetResult(cut), StringComparison.Ordinal);
     }
 
     /// <summary>
     /// The assignment is running until the command for the cover is answered, so a rescan during it changes nothing. The volume is then received
-    /// with every outcome, and the result says if the cover is missing
+    /// with every outcome, and the result says if the cover is missing. An unanswered command does not hold up the receipt, which is sent after it
     /// </summary>
     /// <param name="isStored">Whether the server stores the cover of the volume</param>
     /// <param name="isAnswered">Whether the answer arrives; an answer without a stored cover rejects the command</param>
@@ -1385,7 +1670,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         await WaitUntilAsync(cut, () => SentTypes.Last() == "SetVolumeCover");
         await RaiseScanAsync(cut, Isbn);
 
-        string[] expectedCommands = ["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "SetVolumeCover"];
+        string[] expectedCommands = ["CreateUnresolvedScan", "UpdateVolume", "SetVolumeCover"];
 
         Assert.Equal(expectedCommands, SentTypes);
         Assert.Equal((Isbn, VolumeStatus.Ordered), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
@@ -1396,11 +1681,25 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal([.. expectedCommands, "MarkVolumeReceived"], SentTypes);
+        if (isAnswered == false)
+        {
+            Assert.Equal(VolumeStatus.Received, Store.FindVolume(_volume.Id)?.Status);
+
+            RestoreServer();
+
+            await RetryAsync(cut);
+
+            Assert.Equal("SetVolumeCover MarkVolumeReceived ResolveUnresolvedScan", SentTypes.Last());
+        }
+        else
+        {
+            Assert.Equal([.. expectedCommands, "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
+        }
+
         Assert.Equal((Isbn, VolumeStatus.Received), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.Status));
-        Assert.Equal(isStored, Store.FindVolume(_volume.Id)?.CoverImageId != null);
+        Assert.Equal(isStored || isAnswered == false, Store.FindVolume(_volume.Id)?.CoverImageId != null);
         Assert.Contains(ReceivedText, GetResult(cut), StringComparison.Ordinal);
-        Assert.Equal(isStored == false, GetResult(cut).Contains(CoverMissingText, StringComparison.Ordinal));
+        Assert.Equal(isStored == false && isAnswered, GetResult(cut).Contains(CoverMissingText, StringComparison.Ordinal));
         Assert.Single(cut.FindAll(ReceiptSelector));
     }
 
@@ -1432,11 +1731,11 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// An assignment confirmed while the scan is still being sent waits for its answer
+    /// An assignment confirmed while the scan is still being sent is sent after it
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task AssignmentWaitsForScan()
+    public async Task AssignmentFollowsScan()
     {
         var cut = await RenderPageAsync();
         var answer = HoldAnswers(_ => null);
@@ -1453,7 +1752,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
 
         await WaitForAnswersAsync(cut);
 
-        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume ResolveUnresolvedScan", "MarkVolumeReceived"], SentTypes);
+        Assert.Equal(["CreateUnresolvedScan", "UpdateVolume", "MarkVolumeReceived", "ResolveUnresolvedScan"], SentTypes);
         Assert.Empty(Store.GetUnresolvedScans());
     }
 
@@ -1744,7 +2043,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// Scans an ISBN and waits until every request is answered
+    /// Scans an ISBN and waits until the first attempt of every change has ended
     /// </summary>
     /// <param name="cut">Rendered page</param>
     /// <param name="isbn">ISBN</param>
@@ -1757,7 +2056,7 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
     }
 
     /// <summary>
-    /// Waits until every request is answered and the page has processed the answers
+    /// Waits until the first attempt of every change has ended and the page has processed the answers
     /// </summary>
     /// <param name="cut">Rendered page</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -1766,8 +2065,79 @@ public sealed class ScanPageAssignmentTests : ClientTestContext
         return WaitUntilAsync(cut,
                               () => Session.Receipts.All(receipt => receipt.IsRunning == false || receipt.IsWaiting)
                                     && Tracker.Entries.All(entry => entry.Assignment?.IsWaiting != false)
-                                    && UnresolvedScanOverview.Create(Store, Tracker).All(entry => entry.State != UnresolvedScanState.Sending)
+                                    && Store.GetSendable().All(entry => entry.IsWaiting)
                                     && cut.FindAll(".isbn-assignment__loading").Count == 0);
+    }
+
+    /// <summary>
+    /// Waits until the server has answered every change and the page has processed the answers
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task WaitUntilSentAsync(IRenderedComponent<ScanPage> cut)
+    {
+        await WaitUntilAsync(cut, () => Store.WaitingCount == 0);
+        await WaitForAnswersAsync(cut);
+    }
+
+    /// <summary>
+    /// Lets the time pass after which waiting changes are sent again, and waits for the answers
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task RetryAsync(IRenderedComponent<ScanPage> cut)
+    {
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+        await WaitUntilSentAsync(cut);
+    }
+
+    /// <summary>
+    /// Chooses a cover for the volume without an ISBN while uploads fail
+    /// </summary>
+    /// <returns>The identifier of the cover</returns>
+    private async Task<Guid> ChooseCoverAsync()
+    {
+        var cover = new CoverUpload
+                    {
+                        Id = Guid.CreateVersion7(),
+                        ContentType = "image/png",
+                        Data = [1, 2, 3]
+                    };
+
+        Server.Respond(HttpMethod.Put, $"/api/covers/{cover.Id}", HttpStatusCode.ServiceUnavailable);
+
+        await Services.GetRequiredService<CommandDispatcher>().DispatchAsync([VolumeCommands.SetCover(_volume, cover.Id)], cover);
+
+        Assert.True(Store.HasWaitingCover(_volume.Id));
+
+        return cover.Id;
+    }
+
+    /// <summary>
+    /// Lets the upload of the chosen cover succeed and checks that the volume ends with it
+    /// </summary>
+    /// <param name="cut">Rendered page</param>
+    /// <param name="coverImageId">Identifier of the cover</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AssertChosenCoverIsAssignedAsync(IRenderedComponent<ScanPage> cut, Guid coverImageId)
+    {
+        Server.Respond(HttpMethod.Put, $"/api/covers/{coverImageId}", HttpStatusCode.Created);
+
+        await RetryAsync(cut);
+        await PullAsync(cut);
+
+        Assert.Equal((Isbn, coverImageId), (Store.FindVolume(_volume.Id)?.Isbn, Store.FindVolume(_volume.Id)?.CoverImageId));
+        Assert.Equal(coverImageId, Assert.Single(_collection.SentCommands.SelectMany(commands => commands).OfType<SetVolumeCoverCommand>()).CoverImageId);
+    }
+
+    /// <summary>
+    /// Creates an app that can be closed and started again
+    /// </summary>
+    /// <returns>The app</returns>
+    private ClientInstance CreateDevice()
+    {
+        return new ClientInstance(Server, _timeProvider, new DeviceStorage());
     }
 
     /// <summary>
