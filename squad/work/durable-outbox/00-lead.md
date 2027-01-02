@@ -32,6 +32,7 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 | All blocking findings of `03-plan-reviewer.md` (1, 2, 3, 8) go into the first plan revision, and so do its notes 4, 5, 6 and 9 | The notes each name an effect on the user that the revision can cover at low cost | `03-plan-reviewer.md` |
 | Finding 7 stays out of the run | The run's issues do not bind changes to a user; it fits #42 | `03-plan-reviewer.md` |
 | Finding 10 of `05-plan-reviewer.md` and its notes 11 to 14 go into the second plan revision | 10 blocks; 11 to 13 prevent lost or unseen results, 14 names existing tests the plan misses | `05-plan-reviewer.md` |
+| The repair covers the blocking findings 20 and 21 and the notes 22 to 27 of `09-reviewer.md` | The notes are small: unguarded rules, a misleading sentence in the concept, covered buttons on desktop, and a check that does not prove its claim | `09-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -43,4 +44,4 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 
 ## Next step
 
-`08-implementer.md` is done. A fresh reviewer writes `09-reviewer.md`.
+Repair round 1 of 3: a fresh implementer writes `10-implementer.md`; then a fresh reviewer writes `11-reviewer.md`.
