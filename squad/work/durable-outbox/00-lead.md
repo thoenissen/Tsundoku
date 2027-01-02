@@ -28,13 +28,16 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 | Decision | Reason | Source |
 |---|---|---|
 | Roles read issues with `gh api repos/thoenissen/tsundoku/issues/<N>` and `.../comments` | `gh issue view` is refused in this environment | environment |
+| All blocking findings of `03-plan-reviewer.md` (1, 2, 3, 8) go into the first plan revision, and so do its notes 4, 5, 6 and 9 | The notes each name an effect on the user that the revision can cover at low cost | `03-plan-reviewer.md` |
+| Finding 7 stays out of the run | The run's issues do not bind changes to a user; it fits #42 | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
 - A waiting ISBN assignment loses its receipt if the app is closed before the answer (`01-planner.md`): open.
 - Let the user discard a single waiting change that the server can never process (`01-planner.md`): open.
 - Check whether #128 is obsolete after this run (`01-planner.md`): open.
+- Waiting changes are sent in the name of whoever signs in next after an expired session (`03-plan-reviewer.md`, finding 7): open.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+Revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
