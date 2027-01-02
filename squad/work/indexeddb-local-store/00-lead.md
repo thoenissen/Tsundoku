@@ -28,4 +28,4 @@ From the task that started this run:
 - Covers and avatars stay in the HTTP cache of the browser after the sign-out (`01-planner.md`): undecided.
 
 ## Next step
-The plan is approved. The implementer implements `04-planner.md` and writes `06-implementer.md`; then a fresh reviewer writes `07-reviewer.md`.
+`06-implementer.md` is done. A fresh reviewer reviews the head of the branch and writes `07-reviewer.md`.
