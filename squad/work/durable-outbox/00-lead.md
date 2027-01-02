@@ -17,7 +17,12 @@ Besides the tests, a check in Chromium against a stubbed API: changes made offli
 
 ## Maintainer answers
 
-_None yet._
+Questions of `01-planner.md`; the maintainer chose option A for all of them:
+
+- Q1, signing out with waiting changes: the app asks first and names the number of changes.
+- Q2, place of a late refusal: a notice on every page with title and reason, until it is closed, also after a restart.
+- Q3, waiting undo of a receipt after somebody else received the volume again: it is sent, last write wins; section 7.1 of the concept changes.
+- Q4, page while a cover waits for its upload: the previous cover with a hint.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -32,4 +37,4 @@ _None yet._
 
 ## Next step
 
-Waiting for the maintainer's answers to Q1 to Q4 of `01-planner.md`, asked in the chat. Then the planner folds them into `02-planner.md`, and the plan reviewer reviews it.
+The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
