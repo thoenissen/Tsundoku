@@ -36,10 +36,10 @@ The store takes the time zone only from the change feed. After saving, `SystemSe
 
 ## Sign-in
 
-1. The client loads the signed-in user from `GET /api/account/me`. A `401` sends the browser to `/account/login`, a `503` with `X-Setup-Required` opens the setup wizard.
+1. The client loads the signed-in user from `GET /api/account/me`. A `401` sends the browser to `/account/login`, a `503` with `X-Setup-Required` opens the setup wizard. If the server cannot be reached, `AccountService` uses the user stored on the device by the last successful request, so the app also starts without a connection.
 2. `/account/login` challenges the OpenID Connect handler explicitly and starts the authorization code flow with PKCE at Keycloak. The redirect URI is built from the public base URL stored by the setup wizard (`General:PublicBaseUrl`); without it, from the request.
 3. Keycloak posts the code to `/signin-oidc`. The server redeems it, creates or updates the `AppUser` and issues the persistent HttpOnly authentication cookie, which keeps only the ID token.
-4. `POST /account/logout` removes the cookie and ends the Keycloak session. It is only accepted from the app's own origin (`Sec-Fetch-Site` and `Origin` checks).
+4. `POST /account/logout` removes the cookie and ends the Keycloak session. It is only accepted from the app's own origin (`Sec-Fetch-Site` and `Origin` checks). In the client, `SignOutForm` first removes the collection, the user and the culture from the device and then posts the form. A failure to remove them does not prevent the sign-out. If the browser restores the page with the back button afterwards, the page is loaded again, because its memory still contains the collection. While offline the form is disabled.
 
 ## AniList
 
@@ -116,9 +116,9 @@ In the client, `ReadingProgressClient` starts the manual sync and pulls after a 
 
 ## Client data layer
 
-Pages read the collection only from the `CollectionStore` and change it only through the `CommandDispatcher` (both in `src/Tsundoku.Client/Features/Sync`). A page never gets collection data through an HTTP service of its own. A unit test keeps components from injecting `HttpClient`, `SyncClient` or `SyncService`; only `MainLayout` uses the last one to load the collection after the sign-in.
+Pages read the collection only from the `CollectionStore` and change it only through the `CommandDispatcher` (both in `src/Tsundoku.Client/Features/Sync`). A page never gets collection data through an HTTP service of its own. A unit test keeps components from injecting `HttpClient`, `SyncClient`, `SyncService` or `LocalStore`. There are two exceptions: `MainLayout` uses `SyncService` to load the collection after the sign-in, first from the device, then from the server, and `SignOutForm` uses `LocalStore` to remove the data from the device.
 
-A page that aggregates the collection reads all entities of every type it needs once and groups them (`SeriesOverview` and `OrderOverview` are examples), because every list query of the store reads all entities of its type. `HasLoadFailed` tells pages that the first pull has failed, so they do not show a loading indicator forever.
+A page that aggregates the collection reads all entities of every type it needs once and groups them (`SeriesOverview` and `OrderOverview` are examples), because every list query of the store reads all entities of its type. `HasLoadFailed` tells pages that the collection could be loaded neither from the device nor from the server, so they do not show a loading indicator forever. With a stored collection, a failed pull leaves it `false`.
 
 **Path of a command**
 
@@ -159,9 +159,19 @@ The read state of a volume is derived in the client by the shared `ReadStateReso
 
 **Path of a pull**
 
-`SyncService.PullAsync` requests `GET /api/sync/changes?since={cursor}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items, reading progress, read overrides, unresolved scans and users changed since the cursor, including deleted ones, from one snapshot. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, keeps the new cursor and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId` and a user the `AvatarImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
+Before its first request, `SyncService` loads the collection stored on the device into the store (see *Local store* below). `SyncService.PullAsync` then requests `GET /api/sync/changes?since={cursor}&database={databaseId}`. `ChangeFeedService` reads all series, editions, volumes, orders, order items, reading progress, read overrides, unresolved scans and users changed since the cursor, including deleted ones, from one snapshot. If the cursor does not belong to the current history of the database (see [9 of the concept](concept.md#9-offline-support)), it returns the whole collection as for a request without a cursor. Such a response is marked with `IsComplete`. The response also contains the configured time zone, the only setting in the feed. The store takes the entities over as confirmed ones, replacing the previous ones if the response is complete, keeps the new cursor, the database and the time zone and raises `Changed`, so pages render again. Cover images are not part of the feed: a series or volume only carries its `CoverImageId` and a user the `AvatarImageId`, and an `<img>` element loads the image from `GET /api/covers/{id}` (see [Covers](#covers)).
 
 `CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
+
+**Local store**
+
+`LocalStore` keeps the collection and the signed-in user in IndexedDB through the module `wwwroot/js/local-store.js`. `SyncService` saves the changes of every pull after the store has taken them over. Errors are ignored: without storage the app works from memory.
+
+- **Structure:** one object store per list of `SyncChangesResponse` and the store `metadata` with the cursor, the database, the time zone, the format and the user. The entities and their cursor are written in one transaction. A new list in the feed needs an object store and a higher database version in the module; a unit test fails if the object store is missing.
+- **Several tabs** share the database, but each has its own cursor. A complete response always replaces the stored collection. Changes are only written if they continue it: same database, same format, and the stored cursor lies between the cursor of the request and the one of the response. Otherwise a tab could move the stored cursor past changes it has never written. Skipped changes are pulled again with the next start.
+- **Format:** the stored collection carries the identifier of the build of `Tsundoku.Shared`. If it was saved by another version of the app, it is shown, but the next pull loads the whole collection again, because the stored entities can lack new values.
+- **Limit of the format:** the new version can only show the stored collection if it can still read it. With a new `required` property it cannot. The data then counts as not stored and is loaded again with the next connection. The same applies to the stored user.
+- **Signing out:** `ClearAsync` waits for a running save and prevents later ones, so that a pull that is still running does not write the collection back.
 
 A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
 

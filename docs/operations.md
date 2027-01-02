@@ -301,6 +301,8 @@ A backup is always restored into a new, empty database. Restoring into the exist
    docker compose start tsundoku
    ```
 
+The devices notice the restored database at their next synchronization and load the collection again.
+
 Restore the Keycloak database the same way, in the directory of the Keycloak Compose file:
 
 ```shell
