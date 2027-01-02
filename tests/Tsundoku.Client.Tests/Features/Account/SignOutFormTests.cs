@@ -103,12 +103,19 @@ public sealed class SignOutFormTests : ClientTestContext
     }
 
     /// <summary>
-    /// If the form could not be posted, the user can try it again
+    /// If the page is not left, the user can sign out again. This happens when the form could not be posted, but also after it was posted, when the
+    /// user stops loading the next page.
     /// </summary>
-    [Fact]
-    public void FailedSubmissionCanBeRepeated()
+    /// <param name="isSubmissionFailing">Whether the form cannot be posted</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SignOutCanBeRepeated(bool isSubmissionFailing)
     {
-        JSInterop.SetupVoid(SignOutForm.SubmitFunction, _ => true).SetException(new JSException("The form could not be posted."));
+        if (isSubmissionFailing)
+        {
+            JSInterop.SetupVoid(SignOutForm.SubmitFunction, _ => true).SetException(new JSException("The form could not be posted."));
+        }
 
         var cut = Render<SignOutForm>();
 

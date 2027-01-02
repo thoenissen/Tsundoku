@@ -32,7 +32,7 @@ public partial class SignOutForm : IDisposable
     private ElementReference _form;
 
     /// <summary>
-    /// Whether the sign-out was started; the page is left afterwards, so this is only reset if that failed
+    /// Whether the data is being removed and the form is about to be posted
     /// </summary>
     private bool _isSigningOut;
 
@@ -99,6 +99,10 @@ public partial class SignOutForm : IDisposable
         catch (JSException)
         {
             // The page was not left, so the user can try it again.
+        }
+        finally
+        {
+            // Posting the form only starts to leave the page. The user can stop that, so the button must stay usable.
             _isSigningOut = false;
         }
     }
