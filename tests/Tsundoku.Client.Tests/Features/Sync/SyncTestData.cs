@@ -416,7 +416,8 @@ public static class SyncTestData
                    {
                        EntityId = Guid.CreateVersion7(),
                        BaseVersion = 8,
-                       Status = VolumeStatus.Received
+                       Status = VolumeStatus.Received,
+                       ReceivedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.FromHours(1))
                    },
                    new SetVolumeCoverCommand
                    {
@@ -427,7 +428,8 @@ public static class SyncTestData
                    new MarkVolumeReceivedCommand
                    {
                        EntityId = Guid.CreateVersion7(),
-                       BaseVersion = 11
+                       BaseVersion = 11,
+                       ReceivedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.FromHours(1))
                    },
                    new SetVolumeReadOverrideCommand
                    {

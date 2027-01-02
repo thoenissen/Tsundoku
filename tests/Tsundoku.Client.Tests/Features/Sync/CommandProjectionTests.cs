@@ -397,6 +397,32 @@ public sealed class CommandProjectionTests
     }
 
     /// <summary>
+    /// A receipt uses the time of the command instead of the one of the dispatch, if it carries one
+    /// </summary>
+    /// <param name="isStatusCommand">Whether the receipt is a change of the status instead of a scan</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReceiptUsesTimeOfCommand(bool isStatusCommand)
+    {
+        var receivedAt = _dispatchedAt.AddHours(-1);
+
+        Apply(isStatusCommand
+                  ? SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Received) with
+                                                                                     {
+                                                                                         ReceivedAt = receivedAt
+                                                                                     }
+                  : new MarkVolumeReceivedCommand
+                    {
+                        EntityId = _volume.Id,
+                        BaseVersion = 1,
+                        ReceivedAt = receivedAt
+                    });
+
+        Assert.Equal(receivedAt, _state.Volumes[_volume.Id].ReceivedAt);
+    }
+
+    /// <summary>
     /// Changing the status maintains the point in time of the receipt
     /// </summary>
     [Fact]

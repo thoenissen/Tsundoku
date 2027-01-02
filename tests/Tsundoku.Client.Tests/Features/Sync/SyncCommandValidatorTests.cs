@@ -445,6 +445,34 @@ public sealed class SyncCommandValidatorTests
     }
 
     /// <summary>
+    /// The point in time of a receipt can be missing, but not empty
+    /// </summary>
+    [Fact]
+    public void EmptyTimeOfReceiptIsInvalid()
+    {
+        AssertValidity(true,
+                       Get<SetVolumeStatusCommand>() with
+                                                     {
+                                                         ReceivedAt = null
+                                                     });
+        AssertValidity(false,
+                       Get<SetVolumeStatusCommand>() with
+                                                     {
+                                                         ReceivedAt = default(DateTimeOffset)
+                                                     });
+        AssertValidity(true,
+                       Get<MarkVolumeReceivedCommand>() with
+                                                        {
+                                                            ReceivedAt = null
+                                                        });
+        AssertValidity(false,
+                       Get<MarkVolumeReceivedCommand>() with
+                                                        {
+                                                            ReceivedAt = default(DateTimeOffset)
+                                                        });
+    }
+
+    /// <summary>
     /// Numbers can be zero, but not negative
     /// </summary>
     [Fact]

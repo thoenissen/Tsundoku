@@ -9,6 +9,7 @@ using Tsundoku.Client.Layout;
 using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
 using Tsundoku.Shared.Features.Account;
+using Tsundoku.Shared.Features.Volumes;
 
 namespace Tsundoku.Client.Tests.Layout;
 
@@ -182,6 +183,82 @@ public sealed class MainLayoutTests : ClientTestContext
         Assert.Equal([series], store.GetSeries());
         Assert.True(store.IsLoaded);
         Assert.False(store.HasLoadFailed);
+    }
+
+    /// <summary>
+    /// Changes the app has kept when it was closed are sent after the start, and the app bar shows their number until then
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task StoredChangesAreSentAfterStart()
+    {
+        var series = SyncTestData.CreateSeries();
+        var edition = SyncTestData.CreateEdition(series);
+        var volume = SyncTestData.CreateVolume(edition);
+        var collection = new CollectionServerStub(Server);
+
+        collection.Store(series, edition, volume);
+
+        using (var closed = new ClientInstance(Server, TimeProvider.System, new DeviceStorage()))
+        {
+            await closed.SyncService.PullAsync();
+
+            Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+
+            await closed.Dispatcher.DispatchAsync([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered)]);
+
+            using (var device = closed.Restart())
+            {
+                var answer = new TaskCompletionSource();
+
+                StubUser("en");
+                Server.RespondAsync(HttpMethod.Post,
+                                    CollectionServerStub.CommandsPath,
+                                    async _ =>
+                                    {
+                                        await answer.Task;
+
+                                        return collection.CreateResponse(collection.SentCommands[^1], _ => null);
+                                    });
+                device.AddAuthorization().SetAuthorized("Alice");
+
+                var cut = device.Render<MainLayout>();
+
+                cut.WaitForAssertion(() => Assert.Equal("Changes waiting to be sent: 1", cut.Find(".app-bar .outbox-status").GetAttribute("title")));
+
+                answer.SetResult();
+
+                cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".outbox-status")));
+                Assert.Equal(collection.SentCommands[0], collection.SentCommands[1]);
+                Assert.Equal(VolumeStatus.Ordered, device.Store.FindVolume(volume.Id)?.Status);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Refused changes are reported on every page
+    /// </summary>
+    [Fact]
+    public void RefusedChangesAreReported()
+    {
+        StubUser("en");
+
+        var cut = RenderLayout();
+        var command = SyncTestData.CreateCommandsOfEveryType()[0];
+
+        Assert.Empty(cut.FindAll(".app-notice"));
+
+        Services.GetRequiredService<CollectionStore>()
+                .AddRefusals([
+                                 new OutboxRefusal
+                                 {
+                                     CommandId = command.CommandId,
+                                     Command = command,
+                                     Reason = OutboxRefusalReason.NotSaved
+                                 }
+                             ]);
+
+        cut.WaitForAssertion(() => Assert.Contains("Not everything was saved", cut.Find(".app-notices .app-notice").TextContent, StringComparison.Ordinal));
     }
 
     /// <summary>

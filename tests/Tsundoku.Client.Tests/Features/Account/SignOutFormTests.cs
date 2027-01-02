@@ -7,6 +7,7 @@ using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Client.Infrastructure.Localization;
+using Tsundoku.Client.Tests.Features.Sync;
 using Tsundoku.Client.Tests.Infrastructure;
 
 namespace Tsundoku.Client.Tests.Features.Account;
@@ -168,6 +169,52 @@ public sealed class SignOutFormTests : ClientTestContext
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => JSInterop.VerifyInvoke(SignOutForm.SubmitFunction));
+    }
+
+    /// <summary>
+    /// With waiting changes the user is asked first, and the question names their number. Nothing is removed and no form is posted if the user
+    /// declines or the question cannot be asked
+    /// </summary>
+    /// <param name="isConfirmed">Answer of the user, or <see langword="null"/> if the question cannot be asked</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public void WaitingChangesHaveToBeConfirmed(bool? isConfirmed)
+    {
+        var question = JSInterop.Setup<bool>(SignOutForm.ConfirmFunction, _ => true);
+
+        if (isConfirmed == null)
+        {
+            question.SetException(new JSException("The dialog cannot be shown."));
+        }
+        else
+        {
+            question.SetResult(isConfirmed.Value);
+        }
+
+        Services.GetRequiredService<CollectionStore>().AddPending(SyncTestData.CreateCommandsOfEveryType().Take(3).ToList(), DateTimeOffset.UnixEpoch, null, out _);
+
+        var cut = Render<SignOutForm>();
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["Changes that have not been sent yet: 3. They are lost when you sign out. Sign out anyway?"], JSInterop.VerifyInvoke(SignOutForm.ConfirmFunction).Arguments);
+
+        if (isConfirmed == true)
+        {
+            cut.WaitForAssertion(() => JSInterop.VerifyInvoke(SignOutForm.SubmitFunction));
+            _module.VerifyInvoke(LocalStore.ClearFunction);
+        }
+        else
+        {
+            Assert.Equal([SignOutForm.ConfirmFunction], JSInterop.Invocations.Select(invocation => invocation.Identifier));
+
+            // The user can try it again.
+            cut.Find("form").Submit();
+
+            JSInterop.VerifyInvoke(SignOutForm.ConfirmFunction, 2);
+        }
     }
 
     #endregion // Methods
