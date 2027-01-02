@@ -23,6 +23,7 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 - Q2, place of a late refusal: a notice on every page with title and reason, until it is closed, also after a restart.
 - Q3, waiting undo of a receipt after somebody else received the volume again: it is sent, last write wins; section 7.1 of the concept changes.
 - Q4, page while a cover waits for its upload: the previous cover with a hint.
+- Open finding 15 after the last plan revision: start the implementation of `06-planner.md`; findings 15 to 19 of `07-plan-reviewer.md` are binding additions to the plan.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -41,4 +42,4 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 
 ## Next step
 
-`07-plan-reviewer.md` approves #39 and leaves one blocking finding for #75 (15, a looked-up cover replaces a waiting chosen cover) after the second and last revision. Waiting for the maintainer, asked in the chat: implement `06-planner.md` with findings 15 to 19 as binding additions (recommended), or a further plan revision and review first.
+The implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
