@@ -26,8 +26,10 @@ _None yet._
 
 ## Follow-up candidates
 
-_None yet._
+- A waiting ISBN assignment loses its receipt if the app is closed before the answer (`01-planner.md`): open.
+- Let the user discard a single waiting change that the server can never process (`01-planner.md`): open.
+- Check whether #128 is obsolete after this run (`01-planner.md`): open.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to Q1 to Q4 of `01-planner.md`, asked in the chat. Then the planner folds them into `02-planner.md`, and the plan reviewer reviews it.
