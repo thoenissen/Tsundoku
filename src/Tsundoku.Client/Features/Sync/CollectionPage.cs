@@ -288,7 +288,7 @@ public abstract class CollectionPage : ComponentBase, IDisposable
                                                                 return false;
                                                             }
 
-                                                            if (showCoverRefusal != null && results[0].Error == SyncCommandError.CoverNotFound)
+                                                            if (showCoverRefusal != null && results[0].Error == SyncCommandError.Invalid)
                                                             {
                                                                 showCoverRefusal();
                                                             }

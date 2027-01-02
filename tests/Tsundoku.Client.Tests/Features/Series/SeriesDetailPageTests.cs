@@ -31,11 +31,6 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     #region Constants
 
     /// <summary>
-    /// Text shown if the server did not answer
-    /// </summary>
-    private const string UnconfirmedText = "It is not certain that everything was saved. Try again; nothing will be applied twice.";
-
-    /// <summary>
     /// Text shown if the server rejected a command
     /// </summary>
     private const string IncompleteText = "Not everything could be saved, because the entry was deleted in the meantime.";
@@ -49,11 +44,6 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     /// Text shown if a file cannot be used as cover
     /// </summary>
     private const string CoverRefusedText = "This file cannot be used as cover. Choose a JPEG, PNG or WebP image of at most 5 MB.";
-
-    /// <summary>
-    /// Text shown if the upload of a cover failed
-    /// </summary>
-    private const string CoverNotUploadedText = "The cover could not be uploaded. Please choose the image again.";
 
     /// <summary>
     /// Text shown if AniList has no cover for the series
@@ -711,11 +701,12 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If the server does not answer, only the same commands can be sent again, so no volume is created twice
+    /// Several volumes the server did not confirm are shown, and the form is closed. The same commands are sent again later, so no volume is
+    /// created twice
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredCommandsAreRepeated()
+    public async Task UnansweredCommandsAreSentAgain()
     {
         _collection.Store(_series, _first);
 
@@ -729,27 +720,19 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         cut.Find("form").Submit();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
-        Assert.Empty(GetTiles(cut, _first));
-
-        // The disabled controls do not send other commands either.
-        await WaitForUnlockAsync(cut);
-        cut.Find("form").Submit();
-        Assert.Single(_collection.SentCommands);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+        Assert.Equal(["1", "2"], GetTiles(cut, _first));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
 
         _collection.StubCommands(_ => null);
         _collection.StubChanges();
 
-        Assert.Null(FindButton(cut, "Try again").Closest("fieldset"));
-        ClickButton(cut, "Try again");
+        await ReconnectAsync();
 
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
-        Assert.Equal(["1", "2"], GetTiles(cut, _first));
-        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
-        Assert.Empty(cut.FindAll("#series-detail-problem"));
+        cut.WaitForAssertion(() => Assert.Equal(["1", "2"], GetTiles(cut, _first)));
     }
 
     /// <summary>
@@ -1247,11 +1230,12 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// The message about unanswered commands disappears as soon as they are repeated, so a double tap must not add a volume
+    /// A volume the server did not confirm is shown, and the button then offers the next one. The repetition does not add a volume twice, although
+    /// the server has already stored it
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task DoubleTapOnTryAgainDoesNotAddVolume()
+    public async Task UnansweredVolumeIsNotAddedTwice()
     {
         _collection.Store(_series, _first);
 
@@ -1261,17 +1245,17 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         await FindButton(cut, "Add volume 1").ClickAsync();
 
-        AssertProblem(cut, UnconfirmedText);
+        cut.WaitForAssertion(() => Assert.False(cut.Find("fieldset").HasAttribute("disabled")));
+        Assert.Equal(["1"], GetTiles(cut, _first));
 
         _collection.StubCommands(_ => null);
 
-        await WaitForUnlockAsync(cut);
-
-        await FindButton(cut, "Try again").ClickAsync();
         await FindButton(cut, "Add volume 2").ClickAsync();
+        await Polling.UntilAsync(() => Services.GetRequiredService<CollectionStore>().WaitingCount == 0);
 
-        Assert.Equal(2, _collection.SentCommands.Count);
-        Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.Equal(_collection.SentCommands[0][0], _collection.SentCommands[1][0]);
+        cut.WaitForAssertion(() => Assert.Equal(["1", "2"], GetTiles(cut, _first)));
+        Assert.Equal(2, Services.GetRequiredService<CollectionStore>().GetVolumes(_first.Id).Count);
     }
 
     /// <summary>
@@ -1815,11 +1799,11 @@ public sealed class SeriesDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If a deletion did not reach the server, the series still exists, so the page stays until the repeated deletion succeeds
+    /// A deletion the server did not answer counts as done: the page opens the collection, and the same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredDeletionOfStoredSeriesIsRepeated()
+    public async Task UnansweredDeletionOfStoredSeriesOpensCollection()
     {
         _collection.Store(_series, _first);
 
@@ -1831,26 +1815,23 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         await FindButton(cut, "Delete series").ClickAsync();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.Single(cut.FindAll(".edition"));
-        Assert.Empty(Navigation.History);
+        cut.WaitForAssertion(AssertCollectionOpened);
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
-        Assert.IsType<DeleteSeriesCommand>(Assert.Single(_collection.SentCommands[0]));
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
-        AssertCollectionOpened();
+        Assert.IsType<DeleteSeriesCommand>(Assert.Single(_collection.SentCommands[1]));
     }
 
     /// <summary>
-    /// A change of the series the server did not answer blocks others until the same command was sent again
+    /// A change of the series the server did not answer counts as done. The same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredSeriesEditIsRepeated()
+    public async Task UnansweredSeriesEditIsSentAgain()
     {
         _collection.Store(_series, _first);
 
@@ -1863,19 +1844,19 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         await cut.Find("form").SubmitAsync();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("form")));
+        Assert.Equal("Changed", cut.Find("h1").TextContent);
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
-        Assert.IsType<UpdateSeriesCommand>(Assert.Single(_collection.SentCommands[0]));
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
+        Assert.IsType<UpdateSeriesCommand>(Assert.Single(_collection.SentCommands[1]));
         Assert.Equal("Changed", cut.Find("h1").TextContent);
-        Assert.Empty(cut.FindAll("form"));
-        Assert.Empty(cut.FindAll("#series-detail-problem"));
     }
 
     /// <summary>
@@ -2087,23 +2068,117 @@ public sealed class SeriesDetailPageTests : ClientTestContext
 
         await AssertCoverNotSavedAsync(cut, CoverRefusedText);
         Assert.Equal(expectedUploads, CoverRequests.Count);
+
+        // The page has shown the refusal, so the notice does not repeat it.
+        Assert.Empty(Services.GetRequiredService<CollectionStore>().Refusals);
     }
 
     /// <summary>
-    /// A failed upload is reported, and the form stays open for another try
+    /// While an upload fails, the form is closed and the page shows the previous cover with a hint. The same image is uploaded again later, and
+    /// the cover is then assigned
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task FailedUploadIsReported()
+    public async Task FailedUploadIsRepeated()
     {
+        var store = Services.GetRequiredService<CollectionStore>();
+        var previousCoverId = StoreSeriesWithCover();
+
         Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
-        _collection.Store(_series);
 
         var cut = await RenderCoverFormAsync();
 
         ChooseCover(cut);
 
-        await AssertCoverNotSavedAsync(cut, CoverNotUploadedText);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#series-detail-cover")));
+        Assert.Equal("The new cover is shown here as soon as it has been uploaded.", cut.Find("#series-detail-cover-waiting").TextContent);
+        Assert.Equal($"api/covers/{previousCoverId}", cut.Find("img").GetAttribute("src"));
+        Assert.Empty(cut.FindAll("#series-detail-problem"));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+        Assert.Empty(_collection.SentCommands);
+
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.Created));
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+        await Polling.UntilAsync(() => store.WaitingCount == 0);
+
+        Assert.Equal(2, CoverRequests.Count);
+        Assert.Equal(CoverRequests[0].Path, CoverRequests[1].Path);
+
+        var coverId = GetSentCommand<SetSeriesCoverCommand>().CoverImageId;
+
+        Assert.Equal($"{CoversPath}{coverId}", CoverRequests[1].Path);
+        cut.WaitForAssertion(() => Assert.Equal($"api/covers/{coverId}", cut.Find("img").GetAttribute("src")));
+        Assert.Empty(cut.FindAll("#series-detail-cover-waiting"));
+    }
+
+    /// <summary>
+    /// If the server refuses a cover after the user has left the page, the refusal is kept for the notice, which names the series and the reason
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RefusalAfterLeavingPageIsReported()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _collection.Store(_series);
+        Server.RespondToPrefixAsync(HttpMethod.Put,
+                                    CoversPath,
+                                    _ =>
+                                    {
+                                        requested.TrySetResult();
+
+                                        return answer.Task;
+                                    });
+
+        var cut = await RenderCoverFormAsync();
+        var upload = Task.Run(() => ChooseCover(cut), Xunit.TestContext.Current.CancellationToken);
+
+        await requested.Task.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+        await DisposeComponentsAsync();
+
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType));
+
+        await upload;
+
+        AssertRefusal(OutboxRefusalReason.CoverUnsupported, "The cover was not accepted because the file is not a JPEG, PNG or WebP image.");
+        Assert.Single(CoverRequests);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// Leaving the page while a large photo is being prepared can make reading it fail. Nothing was sent, but the user is told about it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnreadableCoverAfterLeavingPageIsReported()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scaling = JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction,
+                                               _ =>
+                                               {
+                                                   requested.TrySetResult();
+
+                                                   return true;
+                                               });
+
+        _collection.Store(_series);
+
+        var cut = await RenderCoverFormAsync();
+        var upload = Task.Run(() => ChooseCover(cut, new byte[CoverLimits.MaxImageSize + 1]), Xunit.TestContext.Current.CancellationToken);
+
+        await requested.Task.WaitAsync(_requestTimeout, Xunit.TestContext.Current.CancellationToken);
+        await DisposeComponentsAsync();
+
+        scaling.SetResult(null);
+
+        await upload;
+
+        AssertRefusal(OutboxRefusalReason.CoverUnreadable, "The cover was not saved because the image could not be read");
+        Assert.Empty(CoverRequests);
+        Assert.Empty(_collection.SentCommands);
     }
 
     /// <summary>
@@ -2616,6 +2691,23 @@ public sealed class SeriesDetailPageTests : ClientTestContext
         }
 
         return (requested.Task, answer);
+    }
+
+    /// <summary>
+    /// Asserts that one refusal is kept and that the notice names the series and the reason
+    /// </summary>
+    /// <param name="reason">Expected reason</param>
+    /// <param name="text">Start of the expected text</param>
+    private void AssertRefusal(OutboxRefusalReason reason, string text)
+    {
+        var refusal = Assert.Single(Services.GetRequiredService<CollectionStore>().Refusals);
+
+        Assert.Equal((_series.Id, reason), (refusal.Command?.EntityId, refusal.Reason));
+
+        var entry = Assert.Single(Render<OutboxNotice>().FindAll("li"));
+
+        Assert.Equal($"Cover of {_series.TitleRomaji}", entry.QuerySelector("a")?.TextContent);
+        Assert.Contains(text, entry.TextContent, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -26,11 +26,6 @@ public sealed class OrderDetailPageTests : ClientTestContext
     #region Constants
 
     /// <summary>
-    /// Text shown if the server did not answer
-    /// </summary>
-    private const string UnconfirmedText = "It is not certain that everything was saved. Try again; nothing will be applied twice.";
-
-    /// <summary>
     /// Text shown if a change was refused
     /// </summary>
     private const string NotSavedText = "The change could not be saved.";
@@ -672,11 +667,11 @@ public sealed class OrderDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// An unanswered change blocks others until the same command has been sent again
+    /// A change the server did not answer counts as done and does not block others. The same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredChangeIsRepeated()
+    public async Task UnansweredChangeIsSentAgain()
     {
         Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
 
@@ -686,18 +681,17 @@ public sealed class OrderDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         await FindButton(cut, "Cancel item").ClickAsync();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+        cut.WaitForAssertion(() => Assert.Equal("Cancelled", GetState(cut, _item)));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+        AssertNoProblem(cut);
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
         Assert.Equal("Cancelled", GetState(cut, _item));
-        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
-        AssertNoProblem(cut);
     }
 
     /// <summary>
@@ -788,11 +782,11 @@ public sealed class OrderDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A deletion that did not reach the server shows the order again and is repeated with the same command
+    /// A deletion the server did not answer counts as done: the page opens the list, and the same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredDeletionOfStoredOrderIsRepeated()
+    public async Task UnansweredDeletionOfStoredOrderOpensOrders()
     {
         Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
 
@@ -802,17 +796,15 @@ public sealed class OrderDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         await FindButton(cut, "Delete order").ClickAsync();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.Equal("Shop", cut.Find("h1").TextContent);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+        cut.WaitForAssertion(AssertOrdersOpened);
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
-        AssertOrdersOpened();
+        Assert.IsType<DeleteOrderCommand>(Assert.Single(_collection.SentCommands[1]));
     }
 
     /// <summary>
@@ -1128,18 +1120,19 @@ public sealed class OrderDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// Unanswered volumes can only be repeated with the same commands, so that every volume is added once, also if the server has already
-    /// stored them
+    /// Volumes the server did not confirm are shown as part of the order, and the form is closed. The same commands are sent again later, so that
+    /// every volume is added once, also if the server has already stored them
     /// </summary>
     /// <param name="isStored">Whether the server has stored the volumes before the answer was lost</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UnansweredAdditionIsRepeated(bool isStored)
+    public async Task UnansweredAdditionIsSentAgain(bool isStored)
     {
         var third = StoreVolume(3);
         var fourth = StoreVolume(4);
+        string[] expectedTitles = ["Series – Volume 1", "Series – Volume 2", "Series – Volume 3", "Series – Volume 4"];
 
         if (isStored)
         {
@@ -1157,26 +1150,18 @@ public sealed class OrderDetailPageTests : ClientTestContext
         PickVolume(cut, fourth);
         await SubmitItemsAsync(cut);
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
-
-        // Without the lock, only the unanswered commands prevent a change of the selection.
-        await WaitForUnlockAsync(cut);
-
-        PickVolume(cut, third);
-        await FindRemoveButton(cut, 0).ClickAsync();
-
-        Assert.Equal(["Series – Volume 3", "Series – Volume 4"], GetDraftTitles(cut));
+        cut.WaitForAssertion(() => Assert.Empty(GetDraftTitles(cut)));
+        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
+        Assert.Equal(expectedTitles, GetItemTitles(cut));
+        AssertNoProblem(cut);
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
-        Assert.Equal(["Series – Volume 1", "Series – Volume 2", "Series – Volume 3", "Series – Volume 4"], GetItemTitles(cut));
-        Assert.Empty(GetDraftTitles(cut));
-        AssertNoProblem(cut);
+        cut.WaitForAssertion(() => Assert.Equal(expectedTitles, GetItemTitles(cut)));
     }
 
     /// <summary>
@@ -1266,7 +1251,7 @@ public sealed class OrderDetailPageTests : ClientTestContext
 
         _collection.Store(otherOrder);
 
-        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+        _collection.StubCommands(_ => SyncCommandError.NotFound);
 
         var cut = await RenderPageAsync();
 
@@ -1274,7 +1259,7 @@ public sealed class OrderDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         await cut.Find("form").SubmitAsync();
 
-        AssertProblem(cut, UnconfirmedText);
+        AssertProblem(cut, NotSavedText);
 
         cut.Render(parameters => parameters.Add(page => page.Id, otherOrder.Id));
 

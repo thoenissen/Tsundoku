@@ -37,11 +37,6 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     private const string CoversPath = "/api/covers/";
 
     /// <summary>
-    /// Text shown if the server did not answer
-    /// </summary>
-    private const string UnconfirmedText = "It is not certain that everything was saved. Try again; nothing will be applied twice.";
-
-    /// <summary>
     /// Text shown if a change was refused
     /// </summary>
     private const string NotSavedText = "The change could not be saved.";
@@ -62,9 +57,14 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     private const string CoverRefusedText = "This file cannot be used as cover. Choose a JPEG, PNG or WebP image of at most 5 MB.";
 
     /// <summary>
-    /// Text shown if the upload of a cover failed
+    /// Text of the hint about a cover that is not uploaded yet
     /// </summary>
-    private const string CoverNotUploadedText = "The cover could not be uploaded. Please choose the image again.";
+    private const string CoverWaitingText = "The new cover is shown here as soon as it has been uploaded.";
+
+    /// <summary>
+    /// Selector of the hint about a cover that is not uploaded yet
+    /// </summary>
+    private const string CoverWaitingSelector = "#volume-detail-cover-waiting";
 
     #endregion // Constants
 
@@ -143,6 +143,11 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     /// Requests that uploaded a cover
     /// </summary>
     private IReadOnlyList<RecordedRequest> Uploads => Server.Requests.Where(request => request.Method == HttpMethod.Put).ToList();
+
+    /// <summary>
+    /// Store the page reads from
+    /// </summary>
+    private CollectionStore Store => Services.GetRequiredService<CollectionStore>();
 
     #endregion // Properties
 
@@ -593,13 +598,15 @@ public sealed class VolumeDetailPageTests : ClientTestContext
 
         await WaitForRequestAsync(requested);
 
-        Assert.Equal(SyncTestData.Isbn, Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id)?.Isbn);
+        Assert.Equal(SyncTestData.Isbn, Store.FindVolume(_volume.Id)?.Isbn);
         Assert.Equal(text, cut.Find(".scan-isbn").TextContent);
         Assert.Single(cut.FindAll("button"), button => button.TextContent == "Save");
 
         answer.SetResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
-        AssertProblem(cut, UnconfirmedText);
+        // Without an answer the change counts as done, so the form is closed.
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".scan-isbn")));
+        AssertNoProblem(cut);
     }
 
     /// <summary>
@@ -1049,7 +1056,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         var command = GetSentCommand<SetVolumeCoverCommand>();
 
         Assert.Equal((_volume.Id, 4, GetCoverId(Assert.Single(Uploads))), (command.EntityId, command.BaseVersion, command.CoverImageId));
-        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id)?.CoverImageId);
+        Assert.Equal(command.CoverImageId, Store.FindVolume(_volume.Id)?.CoverImageId);
         Assert.Equal(address, Navigation.Uri);
     }
 
@@ -1088,7 +1095,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         Assert.NotNull(request.Content);
         Assert.Equal(_image, request.Content);
         Assert.Equal((_volume.Id, 4, GetCoverId(request)), (command.EntityId, command.BaseVersion, command.CoverImageId));
-        Assert.Equal(command.CoverImageId, Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id)?.CoverImageId);
+        Assert.Equal(command.CoverImageId, Store.FindVolume(_volume.Id)?.CoverImageId);
     }
 
     /// <summary>
@@ -1127,7 +1134,8 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A cover that could not be uploaded or assigned is not reported on the page of another volume
+    /// A cover that could not be uploaded or assigned is not reported on the page of another volume: a refusal is kept for the notice, and
+    /// everything else is sent again
     /// </summary>
     /// <param name="statusCode">Status code of the answer to the upload; the answer to the command is lost if the cover is stored</param>
     /// <param name="expectedCommands">Expected number of commands</param>
@@ -1156,6 +1164,25 @@ public sealed class VolumeDetailPageTests : ClientTestContext
 
         AssertOtherVolumeIsEdited(cut);
         Assert.Equal(expectedCommands, _collection.SentCommands.Count);
+
+        if (statusCode == HttpStatusCode.RequestEntityTooLarge)
+        {
+            Assert.Equal(OutboxRefusalReason.CoverTooLarge, Assert.Single(Store.Refusals).Reason);
+
+            return;
+        }
+
+        Assert.Empty(Store.Refusals);
+
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        _collection.StubCommands(_ => null);
+
+        await ReconnectAsync();
+
+        Assert.Equal(statusCode == HttpStatusCode.Created ? 1 : 2, Uploads.Count);
+        Assert.Single(_collection.SentCommands.SelectMany(commands => commands).Distinct());
+        Assert.Equal(GetCoverId(Uploads[0]), Store.FindVolume(_volume.Id)?.CoverImageId);
+        AssertOtherVolumeIsEdited(cut);
     }
 
     /// <summary>
@@ -1212,18 +1239,28 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         AssertEnabled(cut);
         Assert.Equal(expectedUploads, Uploads.Count);
         Assert.Empty(_collection.SentCommands);
+
+        // The page has shown the refusal, so the notice does not repeat it.
+        Assert.Empty(Store.Refusals);
     }
 
     /// <summary>
-    /// A failed upload is reported, and the volume keeps its cover
+    /// While an upload fails, the page shows the previous cover with a hint and can be used. The same image is uploaded again later, and the
+    /// cover is then assigned
     /// </summary>
     /// <param name="isAnswered">Whether the server answers with an error instead of not answering</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task FailedUploadIsReported(bool isAnswered)
+    public async Task FailedUploadIsRepeated(bool isAnswered)
     {
+        var previousCoverId = Guid.CreateVersion7();
+
+        _collection.Store(_volume with
+                                  {
+                                      CoverImageId = previousCoverId
+                                  });
         Server.RespondToPrefix(HttpMethod.Put,
                                CoversPath,
                                _ => isAnswered
@@ -1234,8 +1271,111 @@ public sealed class VolumeDetailPageTests : ClientTestContext
 
         ChooseCover(cut);
 
-        AssertProblem(cut, CoverNotUploadedText);
-        AssertEnabled(cut);
+        cut.WaitForAssertion(() => AssertEnabled(cut));
+        AssertNoProblem(cut);
+        Assert.Equal(CoverWaitingText, cut.Find(CoverWaitingSelector).TextContent);
+        Assert.Equal($"api/covers/{previousCoverId}", cut.Find("img").GetAttribute("src"));
+        Assert.Empty(_collection.SentCommands);
+
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.Created));
+
+        _timeProvider.Advance(TimeSpan.FromSeconds(RetryTimer.InitialDelaySeconds));
+
+        await Polling.UntilAsync(() => Store.WaitingCount == 0);
+
+        Assert.Equal(2, Uploads.Count);
+        Assert.Equal(Uploads[0].Path, Uploads[1].Path);
+        Assert.Equal(GetCoverId(Uploads[0]), GetSentCommand<SetVolumeCoverCommand>().CoverImageId);
+
+        cut.WaitForAssertion(() => Assert.Equal($"api/covers/{GetCoverId(Uploads[0])}", cut.Find("img").GetAttribute("src")));
+        Assert.Empty(cut.FindAll(CoverWaitingSelector));
+    }
+
+    /// <summary>
+    /// The hint about a waiting cover moves the buttons below it, so they are locked for a moment when it appears or disappears
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task HintAboutCoverLocksButtons()
+    {
+        Server.RespondToPrefix(HttpMethod.Put, CoversPath, _ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+
+        var cut = await RenderPageAsync();
+
+        ChooseCover(cut);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(CoverWaitingSelector)));
+        Assert.True(FindButton(cut, "Wishlist").HasAttribute("disabled"));
+
+        await WaitForUnlockAsync(cut);
+
+        Assert.False(FindButton(cut, "Wishlist").HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// If the server refuses a cover after the user has left the page or opened another volume, the refusal is kept for the notice, which names the
+    /// volume and the reason
+    /// </summary>
+    /// <param name="isOtherVolume">Whether another volume is opened; otherwise the page is left</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefusalAfterLeavingPageIsReported(bool isOtherVolume)
+    {
+        var (uploadRequested, answer) = DelayUpload();
+
+        var cut = await RenderPageAsync();
+        var upload = StartUpload(cut);
+
+        await WaitForRequestAsync(uploadRequested);
+
+        if (isOtherVolume)
+        {
+            await EditOtherVolumeAsync(cut);
+        }
+        else
+        {
+            await DisposeComponentsAsync();
+        }
+
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType));
+
+        await upload;
+
+        AssertRefusal(OutboxRefusalReason.CoverUnsupported, "The cover was not accepted because the file is not a JPEG, PNG or WebP image.");
+        Assert.Single(Uploads);
+        Assert.Empty(_collection.SentCommands);
+    }
+
+    /// <summary>
+    /// Leaving the page while a large photo is being prepared can make reading it fail. Nothing was sent, but the user is told about it
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnreadableCoverAfterLeavingPageIsReported()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scaling = JSInterop.Setup<byte[]?>(CoverClient.ScaleDownFunction,
+                                               _ =>
+                                               {
+                                                   requested.TrySetResult();
+
+                                                   return true;
+                                               });
+
+        var cut = await RenderPageAsync();
+        var upload = StartUpload(cut, new byte[CoverLimits.MaxImageSize + 1], "image/jpeg");
+
+        await WaitForRequestAsync(requested.Task);
+        await DisposeComponentsAsync();
+
+        scaling.SetResult(null);
+
+        await upload;
+
+        AssertRefusal(OutboxRefusalReason.CoverUnreadable, "The cover was not saved because the image could not be read");
+        Assert.Empty(Uploads);
         Assert.Empty(_collection.SentCommands);
     }
 
@@ -1360,11 +1500,11 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// A change the server did not answer blocks others until the same command was sent again
+    /// A change the server did not answer counts as done and does not block others. The same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredChangeIsRepeated()
+    public async Task UnansweredChangeIsSentAgain()
     {
         Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
 
@@ -1372,18 +1512,18 @@ public sealed class VolumeDetailPageTests : ClientTestContext
 
         await FindButton(cut, "Wishlist").ClickAsync();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
+        cut.WaitForAssertion(() => AssertEnabled(cut));
+        Assert.Equal("true", FindButton(cut, "Wishlist").GetAttribute("aria-pressed"));
+        Assert.DoesNotContain("Try again", cut.Markup, StringComparison.Ordinal);
+        AssertNoProblem(cut);
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
         Assert.Equal("true", FindButton(cut, "Wishlist").GetAttribute("aria-pressed"));
-        AssertNoProblem(cut);
-        AssertEnabled(cut);
     }
 
     /// <summary>
@@ -1406,34 +1546,31 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If a deletion did not reach the server, the volume still exists, so the page stays until the repeated deletion succeeds
+    /// A deletion the server did not answer counts as done: the page opens the series, and the same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredDeletionOfStoredVolumeIsRepeated()
+    public async Task UnansweredDeletionOfStoredVolumeOpensSeries()
     {
         Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
 
         var cut = await RenderPageAsync();
-        var address = Navigation.Uri;
 
         ClickButton(cut, "Delete volume");
         await WaitForUnlockAsync(cut);
         await FindButton(cut, "Delete volume").ClickAsync();
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.Single(cut.FindAll(".media-summary"));
-        Assert.Equal(address, Navigation.Uri);
+        cut.WaitForAssertion(() => Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal));
+        Assert.Null(Store.FindVolume(_volume.Id));
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
-        Assert.IsType<DeleteVolumeCommand>(Assert.Single(_collection.SentCommands[0]));
         Assert.Equal(_collection.SentCommands[0], _collection.SentCommands[1]);
-        Assert.Null(Services.GetRequiredService<CollectionStore>().FindVolume(_volume.Id));
-        Assert.EndsWith($"/series/{_series.Id}", Navigation.Uri, StringComparison.Ordinal);
+        Assert.IsType<DeleteVolumeCommand>(Assert.Single(_collection.SentCommands[1]));
+        Assert.Null(Store.FindVolume(_volume.Id));
     }
 
     /// <summary>
@@ -1507,7 +1644,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
     [Fact]
     public async Task OtherVolumeResetsPage()
     {
-        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+        _collection.StubCommands(_ => SyncCommandError.DuplicateIsbn);
 
         var cut = await RenderPageAsync();
 
@@ -1515,7 +1652,7 @@ public sealed class VolumeDetailPageTests : ClientTestContext
         await WaitForUnlockAsync(cut);
         await cut.Find("form").SubmitAsync();
 
-        AssertProblem(cut, UnconfirmedText);
+        AssertProblem(cut, DuplicateIsbnText);
         Assert.Single(cut.FindAll("form"));
 
         ShowVolume(cut, _other);
@@ -1851,6 +1988,23 @@ public sealed class VolumeDetailPageTests : ClientTestContext
                             });
 
         return (requested.Task, answer);
+    }
+
+    /// <summary>
+    /// Asserts that one refusal is kept and that the notice names the volume and the reason
+    /// </summary>
+    /// <param name="reason">Expected reason</param>
+    /// <param name="text">Start of the expected text</param>
+    private void AssertRefusal(OutboxRefusalReason reason, string text)
+    {
+        var refusal = Assert.Single(Store.Refusals);
+
+        Assert.Equal((_volume.Id, reason), (refusal.Command?.EntityId, refusal.Reason));
+
+        var entry = Assert.Single(Render<OutboxNotice>().FindAll("li"));
+
+        Assert.Equal($"Cover of Series – Volume {VolumeText.FormatNumber(2.5m, CultureInfo.CurrentCulture)}", entry.QuerySelector("a")?.TextContent);
+        Assert.Contains(text, entry.TextContent, StringComparison.Ordinal);
     }
 
     /// <summary>

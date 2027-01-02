@@ -636,7 +636,7 @@ public sealed class SyncService : IDisposable
         pending.Cover = null;
         pending.Refusal = CreateRefusal(pending, reason);
 
-        _store.Complete([pending], [CreateRejection(pending, SyncCommandError.CoverNotFound)]);
+        _store.Complete([pending], [CreateRejection(pending, SyncCommandError.Invalid)]);
 
         await SaveRefusalsAsync([pending]);
 

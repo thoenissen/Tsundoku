@@ -95,4 +95,22 @@ public abstract class ClientTestContext : BunitContext
     protected BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
     #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Loses the connection and restores it, which sends all waiting changes at once, and waits for the answers
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    protected async Task ReconnectAsync()
+    {
+        var connectivity = Services.GetRequiredService<ConnectivityService>();
+
+        connectivity.OnConnectivityChanged(false);
+        connectivity.OnConnectivityChanged(true);
+
+        await Polling.UntilAsync(() => Services.GetRequiredService<CollectionStore>().WaitingCount == 0);
+    }
+
+    #endregion // Methods
 }

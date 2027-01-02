@@ -391,10 +391,11 @@ public sealed class AddSeriesPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If the server does not answer, only the same commands can be sent again, so nothing is created twice
+    /// A series the server did not confirm counts as created: the page opens it. The same commands are sent again later, so nothing is created twice
     /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public void UnansweredCreationIsRepeatedWithSameCommands()
+    public async Task UnansweredCreationOpensSeries()
     {
         _collection.LoseAnswers();
         Server.Fail(HttpMethod.Get, CollectionServerStub.ChangesPath);
@@ -403,24 +404,71 @@ public sealed class AddSeriesPageTests : ClientTestContext
 
         Create(cut);
 
-        AssertProblem(cut, "It is not certain that everything was saved. Try again; nothing will be created twice.");
-        Assert.True(cut.Find("#add-series-values").HasAttribute("disabled"));
-        Assert.False(cut.Find("fieldset").HasAttribute("disabled"));
-        Assert.Empty(cut.FindAll("#add-series-choose-other"));
-        Assert.Equal("Try again", cut.Find("button[type=submit]").TextContent);
-        Assert.Empty(Navigation.History);
+        cut.WaitForAssertion(() => Assert.NotEmpty(Navigation.History));
+        AssertOpened(SentCommands[0][0].EntityId);
 
         _collection.StubCommands(_ => null);
         _collection.StubChanges();
 
-        cut.Find("form").Submit();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(Navigation.History));
+        await ReconnectAsync();
 
         Assert.Equal(2, SentCommands.Count);
         Assert.Equal(SentCommands[0], SentCommands[1]);
         Assert.Single(CoverRequests);
-        AssertOpened(SentCommands[0][0].EntityId);
+        Assert.Single(Services.GetRequiredService<CollectionStore>().GetSeries());
+    }
+
+    /// <summary>
+    /// If the server rejects the series after the user has left the page, the refusal is kept for the notice. Otherwise only the page shows it
+    /// </summary>
+    /// <param name="isLeft">Whether the user leaves the page before the answer</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RejectionAfterLeavingPageIsReported(bool isLeft)
+    {
+        var store = Services.GetRequiredService<CollectionStore>();
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Server.RespondAsync(HttpMethod.Post,
+                            CollectionServerStub.CommandsPath,
+                            async _ =>
+                            {
+                                var commands = SentCommands[^1];
+
+                                requested.TrySetResult();
+
+                                await answer.Task;
+
+                                return _collection.CreateResponse(commands, command => command is CreateSeriesCommand ? SyncCommandError.CoverNotFound : SyncCommandError.NotFound);
+                            });
+
+        var cut = RenderForm();
+
+        Create(cut);
+
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(30), Xunit.TestContext.Current.CancellationToken);
+
+        if (isLeft)
+        {
+            await DisposeComponentsAsync();
+        }
+
+        answer.SetResult();
+
+        await Polling.UntilAsync(() => store.WaitingCount == 0);
+
+        if (isLeft)
+        {
+            await Polling.UntilAsync(() => store.Refusals.Count == SentCommands[0].Count);
+        }
+        else
+        {
+            AssertProblem(cut, "The series could not be created. It is not part of the collection.");
+            Assert.Empty(store.Refusals);
+        }
     }
 
     /// <summary>
@@ -481,28 +529,32 @@ public sealed class AddSeriesPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// If another user has deleted the series before the creation was confirmed, it is not opened
+    /// If another user has deleted the series before the pull after its creation, it is not opened
     /// </summary>
     [Fact]
     public void SeriesDeletedInMeantimeIsNotOpened()
     {
-        _collection.LoseAnswers(commands => _collection.Apply([
-                                                                  new DeleteSeriesCommand
-                                                                  {
-                                                                      EntityId = commands[0].EntityId,
-                                                                      BaseVersion = 1
-                                                                  }
-                                                              ]));
+        Server.Respond(HttpMethod.Post,
+                       CollectionServerStub.CommandsPath,
+                       _ =>
+                       {
+                           var commands = SentCommands[^1];
+                           var response = _collection.CreateResponse(commands, _ => null);
+
+                           _collection.Apply([
+                                                 new DeleteSeriesCommand
+                                                 {
+                                                     EntityId = commands[0].EntityId,
+                                                     BaseVersion = 1
+                                                 }
+                                             ]);
+
+                           return response;
+                       });
 
         var cut = RenderForm();
 
         Create(cut);
-
-        AssertProblem(cut, "It is not certain that everything was saved. Try again; nothing will be created twice.");
-
-        _collection.StubCommands(_ => null);
-
-        cut.Find("form").Submit();
 
         AssertProblem(cut, "The series could not be created. It is not part of the collection.");
         AssertEditable(cut);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 
 using AngleSharp.Dom;
 
@@ -24,11 +25,6 @@ namespace Tsundoku.Client.Tests.Features.Orders;
 public sealed class CreateOrderPageTests : ClientTestContext
 {
     #region Constants
-
-    /// <summary>
-    /// Text shown if the server did not answer
-    /// </summary>
-    private const string UnconfirmedText = "It is not certain that everything was saved. Try again; nothing will be applied twice.";
 
     /// <summary>
     /// Text shown if the order was refused
@@ -632,65 +628,54 @@ public sealed class CreateOrderPageTests : ClientTestContext
     }
 
     /// <summary>
-    /// An unanswered order can only be repeated with the same command, also if one of its volumes becomes unavailable
+    /// An order the server did not confirm counts as created: the page opens it, and the same command is sent again later
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredOrderIsRepeated()
+    public async Task UnansweredOrderIsOpened()
     {
         Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
 
         var cut = await RenderPageAsync(_volume.Id);
 
-        // The first, invalid submission lets the page report every later error.
-        await SubmitAsync(cut);
-        await WaitForUnlockAsync(cut);
-
         cut.Find("#order-form-shop").Change("Shop");
 
         await SubmitAsync(cut);
 
-        AssertProblem(cut, UnconfirmedText);
-        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
-
-        _collection.Store(_volume with
-                                  {
-                                      Status = VolumeStatus.Received
-                                  });
-
-        await PullAsync();
-
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".order-draft-item .form__error")));
-        AssertProblem(cut, UnconfirmedText);
+        cut.WaitForAssertion(() => Assert.NotEmpty(Navigation.History));
+        AssertOrderOpened(GetSentCommand());
+        AssertNoProblem(cut);
 
         _collection.StubCommands(_ => null);
 
-        await FindButton(cut, "Try again").ClickAsync();
+        await ReconnectAsync();
 
         Assert.Equal(2, _collection.SentCommands.Count);
         Assert.Equal(_collection.SentCommands[0].Select(command => command.CommandId), _collection.SentCommands[1].Select(command => command.CommandId));
-        AssertOrderOpened(Assert.IsType<CreateOrderCommand>(Assert.Single(_collection.SentCommands[1])));
+        Assert.Single(Services.GetRequiredService<CollectionStore>().GetOrders(), order => order.Shop == "Shop");
     }
 
     /// <summary>
-    /// The volumes of an unanswered order stay as they were sent, also if a tap arrives before the controls are rendered as disabled
+    /// The volumes of an order stay as they were sent while the server has not answered, also if a tap arrives before the controls are
+    /// rendered as disabled
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task UnansweredOrderCannotBeChanged()
+    public async Task RunningOrderCannotBeChanged()
     {
-        Server.Fail(HttpMethod.Post, CollectionServerStub.CommandsPath);
+        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Server.RespondAsync(HttpMethod.Post, CollectionServerStub.CommandsPath, _ => answer.Task);
 
         var cut = await RenderPageAsync(_volume.Id);
 
         cut.Find("#order-form-shop").Change("Shop");
 
-        await SubmitAsync(cut);
+        var submission = SubmitAsync(cut);
 
-        AssertProblem(cut, UnconfirmedText);
+        await Polling.UntilAsync(() => _collection.SentCommands.Count == 1);
 
-        // Without the lock, only the unanswered order prevents the change.
-        await WaitForUnlockAsync(cut);
+        Assert.True(cut.Find("fieldset").HasAttribute("disabled"));
 
         PickVolume(cut, "Berserk", _secondVolume);
 
@@ -699,6 +684,10 @@ public sealed class CreateOrderPageTests : ClientTestContext
         await FindRemoveButton(cut, 0).ClickAsync();
 
         Assert.Equal(["Akira – Volume 1"], GetTitles(cut));
+
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        await submission;
     }
 
     /// <summary>
