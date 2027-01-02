@@ -15,7 +15,7 @@ From the task that started this run:
 - The maintainer merges the pull request.
 
 ## Maintainer answers
-_None yet._
+- What happens when the user signs out while offline (`01-planner.md`)? Option A: the sign-out is disabled while offline.
 
 ## Decisions
 | Decision | Reason | Source |
@@ -26,4 +26,4 @@ _None yet._
 - Covers and avatars stay in the HTTP cache of the browser after the sign-out (`01-planner.md`): undecided.
 
 ## Next step
-Waiting for the maintainer's answer to the open question of `01-planner.md` (sign-out while offline), asked in the chat. Then the planner folds it into `02-planner.md`, and a fresh plan reviewer follows.
+The planner folds the answer into `02-planner.md`; then a fresh plan reviewer writes `03-plan-reviewer.md`.
