@@ -36,7 +36,7 @@ public sealed class VolumeCommandHandler
     private readonly VolumeReadOverrideUpdater _readOverrideUpdater;
 
     /// <summary>
-    /// Provides the point in time at which a volume is received
+    /// Provides the current point in time, which limits the one of a receipt
     /// </summary>
     private readonly TimeProvider _timeProvider;
 
@@ -50,7 +50,7 @@ public sealed class VolumeCommandHandler
     /// <param name="context">Database context</param>
     /// <param name="orderItemUpdater">Adapts the order items of the volumes</param>
     /// <param name="readOverrideUpdater">Adapts the manual read states of the volumes</param>
-    /// <param name="timeProvider">Provides the point in time at which a volume is received</param>
+    /// <param name="timeProvider">Provides the current point in time, which limits the one of a receipt</param>
     public VolumeCommandHandler(TsundokuDbContext context, OrderItemUpdater orderItemUpdater, VolumeReadOverrideUpdater readOverrideUpdater, TimeProvider timeProvider)
     {
         _context = context;
@@ -168,7 +168,7 @@ public sealed class VolumeCommandHandler
     /// <returns>The outcome</returns>
     public Task<SyncCommandOutcome> SetStatusAsync(SetVolumeStatusCommand command, CancellationToken cancellationToken)
     {
-        return ChangeStatusAsync(command, command.Status, cancellationToken);
+        return ChangeStatusAsync(command, command.Status, command.ReceivedAt, cancellationToken);
     }
 
     /// <summary>
@@ -179,7 +179,7 @@ public sealed class VolumeCommandHandler
     /// <returns>The outcome</returns>
     public Task<SyncCommandOutcome> MarkReceivedAsync(MarkVolumeReceivedCommand command, CancellationToken cancellationToken)
     {
-        return ChangeStatusAsync(command, VolumeStatus.Received, cancellationToken);
+        return ChangeStatusAsync(command, VolumeStatus.Received, command.ReceivedAt, cancellationToken);
     }
 
     /// <summary>
@@ -214,9 +214,10 @@ public sealed class VolumeCommandHandler
     /// </summary>
     /// <param name="command">Command</param>
     /// <param name="status">New status</param>
+    /// <param name="receivedAt">Point in time of the receipt according to the client, or <see langword="null"/> to use the current one</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
     /// <returns>The outcome</returns>
-    private async Task<SyncCommandOutcome> ChangeStatusAsync(SyncCommand command, VolumeStatus status, CancellationToken cancellationToken)
+    private async Task<SyncCommandOutcome> ChangeStatusAsync(SyncCommand command, VolumeStatus status, DateTimeOffset? receivedAt, CancellationToken cancellationToken)
     {
         var volume = await _context.Volumes.FindIncludingDeletedAsync(command.EntityId, cancellationToken);
 
@@ -226,21 +227,35 @@ public sealed class VolumeCommandHandler
         }
 
         // Receipt and delivery need the same point in time, because it identifies the item to reopen.
-        var now = _timeProvider.GetUtcNow();
+        var changedAt = GetChangedAt(receivedAt);
 
         if (volume.Status != VolumeStatus.Received && status == VolumeStatus.Received)
         {
-            await _orderItemUpdater.DeliverOpenItemAsync(volume.Id, now, cancellationToken);
+            await _orderItemUpdater.DeliverOpenItemAsync(volume.Id, changedAt, cancellationToken);
         }
-        else if (volume.Status == VolumeStatus.Received && status == VolumeStatus.Ordered && volume.ReceivedAt is { } receivedAt)
+        else if (volume.Status == VolumeStatus.Received && status == VolumeStatus.Ordered && volume.ReceivedAt is { } lastReceivedAt)
         {
-            await _orderItemUpdater.ReopenItemAsync(volume.Id, receivedAt, cancellationToken);
+            await _orderItemUpdater.ReopenItemAsync(volume.Id, lastReceivedAt, cancellationToken);
         }
 
-        volume.ReceivedAt = VolumeReceipt.GetReceivedAt(volume.Status, volume.ReceivedAt, status, now);
+        volume.ReceivedAt = VolumeReceipt.GetReceivedAt(volume.Status, volume.ReceivedAt, status, changedAt);
         volume.Status = status;
 
         return SyncCommandOutcome.Changed(command, volume);
+    }
+
+    /// <summary>
+    /// Gets the point in time of a status change
+    /// </summary>
+    /// <param name="receivedAt">Point in time of the receipt according to the client, or <see langword="null"/> if it is unknown</param>
+    /// <returns>The point in time in UTC, which is never in the future, because the clock of a device can be fast</returns>
+    private DateTimeOffset GetChangedAt(DateTimeOffset? receivedAt)
+    {
+        var now = _timeProvider.GetUtcNow();
+
+        return receivedAt < now
+                   ? receivedAt.Value.ToUniversalTime()
+                   : now;
     }
 
     /// <summary>

@@ -17,5 +17,13 @@ public sealed record SetVolumeStatusCommand : SyncCommand
     /// </summary>
     public required VolumeStatus Status { get; init; }
 
+    /// <summary>
+    /// Point in time of the receipt, or <see langword="null"/> to use the one at which the server applies the command
+    /// </summary>
+    /// <remarks>
+    /// It is only regarded if the volume becomes received. The client sets it, because the command can be sent long after the action. The server uses at most its own time.
+    /// </remarks>
+    public DateTimeOffset? ReceivedAt { get; init; }
+
     #endregion // Properties
 }

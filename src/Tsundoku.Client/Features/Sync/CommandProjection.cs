@@ -117,13 +117,13 @@ public static class CommandProjection
 
             case SetVolumeStatusCommand status:
                 {
-                    SetStatus(state, status.EntityId, status.Status, dispatchedAt);
+                    SetStatus(state, status.EntityId, status.Status, status.ReceivedAt ?? dispatchedAt);
                 }
                 break;
 
             case MarkVolumeReceivedCommand received:
                 {
-                    SetStatus(state, received.EntityId, VolumeStatus.Received, dispatchedAt);
+                    SetStatus(state, received.EntityId, VolumeStatus.Received, received.ReceivedAt ?? dispatchedAt);
                 }
                 break;
 

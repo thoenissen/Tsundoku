@@ -45,7 +45,8 @@ public static class SyncCommandValidator
                    EditionDataCommand data => AreEditionValuesValid(data),
                    CreateVolumeCommand create => create.EditionId != Guid.Empty && AreVolumeValuesValid(create),
                    VolumeDataCommand data => AreVolumeValuesValid(data),
-                   SetVolumeStatusCommand status => Enum.IsDefined(status.Status),
+                   SetVolumeStatusCommand status => Enum.IsDefined(status.Status) && IsReceivedAtValid(status.ReceivedAt),
+                   MarkVolumeReceivedCommand received => IsReceivedAtValid(received.ReceivedAt),
                    SetVolumeCoverCommand cover => cover.CoverImageId != Guid.Empty,
                    SetVolumeReadOverrideCommand readOverride => readOverride.UserId != Guid.Empty && readOverride.VolumeId != Guid.Empty,
                    CreateOrderCommand create => AreOrderValuesValid(create) && AreItemsValid(create.Items),
@@ -54,7 +55,7 @@ public static class SyncCommandValidator
                    OrderItemDataCommand data => IsPriceValid(data.Price),
                    CreateUnresolvedScanCommand create => create.Isbn != null && IsIsbnValid(create.Isbn) && create.ScannedAt != default,
                    ResolveUnresolvedScanCommand resolve => resolve.VolumeId != Guid.Empty,
-                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or DeleteOrderCommand or MarkVolumeReceivedCommand or CancelOrderItemCommand or DismissUnresolvedScanCommand => true,
+                   DeleteSeriesCommand or DeleteEditionCommand or DeleteVolumeCommand or DeleteOrderCommand or CancelOrderItemCommand or DismissUnresolvedScanCommand => true,
                    _ => false
                };
     }
@@ -163,6 +164,16 @@ public static class SyncCommandValidator
     {
         return isbn == null
                || Isbn13.IsValid(isbn);
+    }
+
+    /// <summary>
+    /// Checks the point in time of a receipt
+    /// </summary>
+    /// <param name="receivedAt">Point in time</param>
+    /// <returns><see langword="true"/> if the point in time is missing or set</returns>
+    private static bool IsReceivedAtValid(DateTimeOffset? receivedAt)
+    {
+        return receivedAt != default(DateTimeOffset);
     }
 
     /// <summary>
