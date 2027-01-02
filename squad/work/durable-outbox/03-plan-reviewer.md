@@ -29,7 +29,7 @@ _None._ Finding 1 needs none if the scan stays open. If the planner keeps the li
 
 - **Coverage:** every criterion and scope item of #39, its comment and the follow-up of #127 has a named test. Gaps: findings 1 to 4.
 - **Premise:** read `SyncService`, `CommandDispatcher`, `CollectionStore`, `CommandProjection`, `LocalStore`, `local-store.js`, `SyncClient`, `CollectionPage`, `ScanSession`, `VolumeAssigner`, `UnresolvedScanQueue`, `UnresolvedScanOverview`, `SignOutForm`, `MainLayout`, `SyncEndpoints`, `SyncCommandExecutor` and the handlers of volumes and scans. Types and behavior exist as described, except for findings 1 and 6. The server has no limit for the number of commands and answers `400` before it executes any of them, so sending them one by one is safe. #38 is closed.
-- **Idempotency:** searched for code that removes rows of `command_logs` by reading the executor; it only adds them. A repeated command is answered with `Duplicate`.
+- **Idempotency:** searched `src` for uses of `CommandLogs`: only the executor uses it, and it never removes rows. A repeated command is therefore answered with `Duplicate`, however long it has waited.
 - **Concept:** read 6, 7, 8.3 to 10 and M5. The changes the plan lists match its deviations; Q1 to Q3 agree with `00-lead.md`.
 - **Conventions:** no migration, setting or variable is needed. `DataAccessConventionTests` already allows `LocalStore` in `SignOutForm` and `SyncService` in `MainLayout`; the plan needs no further exception. Resource keys are given in both languages.
 - **Tests:** I searched for the existing tests and helpers the plan names; those I looked up exist. I did not run any test.
