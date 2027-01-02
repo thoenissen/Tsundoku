@@ -163,6 +163,8 @@ Before its first request, `SyncService` loads the collection stored on the devic
 
 `CollectionCalendar` derives the current date from the clock and this time zone. Everything that depends on the current date of the collection, such as whether a volume is pre-ordered, uses it instead of the time zone of the browser, so that all users see the same.
 
+A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
+
 **Local store**
 
 `LocalStore` keeps the collection and the signed-in user in IndexedDB through the module `wwwroot/js/local-store.js`. `SyncService` saves the changes of every pull after the store has taken them over. Errors are ignored: without storage the app works from memory.
@@ -172,8 +174,6 @@ Before its first request, `SyncService` loads the collection stored on the devic
 - **Format:** the stored collection carries the identifier of the build of `Tsundoku.Shared`. If it was saved by another version of the app, it is shown, but the next pull loads the whole collection again, because the stored entities can lack new values.
 - **Limit of the format:** the new version can only show the stored collection if it can still read it. With a new `required` property it cannot. The data then counts as not stored and is loaded again with the next connection. The same applies to the stored user.
 - **Signing out:** `ClearAsync` waits for a running save and prevents later ones, so that a pull that is still running does not write the collection back.
-
-A new command type needs an entry on `SyncCommand`, a rule in `SyncCommandValidator`, a handler method called by `SyncCommandExecutor` and a case in `CommandProjection`; tests fail if one of them is missing.
 
 ## Barcode scanner
 
