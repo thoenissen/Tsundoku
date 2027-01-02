@@ -41,4 +41,4 @@ Questions of `01-planner.md`; the maintainer chose option A for all of them:
 
 ## Next step
 
-Revision 2 of 2: a fresh planner writes `06-planner.md`; then a fresh plan reviewer writes `07-plan-reviewer.md`.
+`07-plan-reviewer.md` approves #39 and leaves one blocking finding for #75 (15, a looked-up cover replaces a waiting chosen cover) after the second and last revision. Waiting for the maintainer, asked in the chat: implement `06-planner.md` with findings 15 to 19 as binding additions (recommended), or a further plan revision and review first.
