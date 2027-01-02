@@ -134,6 +134,7 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
                       {
                           Method = request.Method,
                           Path = request.RequestUri?.AbsolutePath ?? string.Empty,
+                          Query = request.RequestUri?.Query ?? string.Empty,
                           Headers = request.Headers.ToDictionary(header => header.Key, header => string.Join(",", header.Value), StringComparer.OrdinalIgnoreCase),
                           Body = body,
                           Content = content,

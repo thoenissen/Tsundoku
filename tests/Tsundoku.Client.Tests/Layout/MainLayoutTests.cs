@@ -155,6 +155,51 @@ public sealed class MainLayoutTests : ClientTestContext
     }
 
     /// <summary>
+    /// Without a connection the collection stored on the device is loaded for the stored user
+    /// </summary>
+    [Fact]
+    public void StoredCollectionIsLoadedWithoutServer()
+    {
+        var series = SyncTestData.CreateSeries();
+        var module = JSInterop.SetupModule(LocalStore.ModulePath);
+
+        module.Setup<CurrentUserResponse?>(LocalStore.LoadUserFunction).SetResult(CreateUser("en"));
+        module.Setup<StoredCollection?>(LocalStore.LoadCollectionFunction)
+              .SetResult(new StoredCollection
+                         {
+                             Changes = SyncTestData.CreateCompleteChanges(5, series),
+                             Format = LocalStore.Format
+                         });
+
+        Server.Fail(HttpMethod.Get, "/api/account/me");
+        Server.Fail(HttpMethod.Get, ChangesPath);
+
+        var cut = RenderLayout();
+        var store = Services.GetRequiredService<CollectionStore>();
+
+        cut.WaitForAssertion(() => Assert.Contains(Server.Requests, request => request.Path == ChangesPath));
+
+        Assert.Equal([series], store.GetSeries());
+        Assert.True(store.IsLoaded);
+        Assert.False(store.HasLoadFailed);
+    }
+
+    /// <summary>
+    /// Creates a user
+    /// </summary>
+    /// <param name="culture">Culture of the user</param>
+    /// <returns>The user</returns>
+    private static CurrentUserResponse CreateUser(string culture)
+    {
+        return new CurrentUserResponse
+               {
+                   Id = Guid.CreateVersion7(),
+                   DisplayName = "Alice",
+                   Culture = culture
+               };
+    }
+
+    /// <summary>
     /// Lets the server return the signed-in user
     /// </summary>
     /// <param name="culture">Culture of the user</param>
@@ -163,12 +208,7 @@ public sealed class MainLayoutTests : ClientTestContext
         Server.Respond(HttpMethod.Get,
                        "/api/account/me",
                        HttpStatusCode.OK,
-                       new CurrentUserResponse
-                       {
-                           Id = Guid.CreateVersion7(),
-                           DisplayName = "Alice",
-                           Culture = culture
-                       });
+                       CreateUser(culture));
     }
 
     /// <summary>

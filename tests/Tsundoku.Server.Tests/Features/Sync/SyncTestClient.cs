@@ -1,4 +1,5 @@
 using Tsundoku.Client.Features.Sync;
+using Tsundoku.Server.Tests.Infrastructure;
 
 namespace Tsundoku.Server.Tests.Features.Sync;
 
@@ -16,7 +17,7 @@ public sealed class SyncTestClient
     public SyncTestClient(HttpClient client)
     {
         Store = new CollectionStore();
-        SyncService = new SyncService(new SyncClient(client), Store);
+        SyncService = new SyncService(new SyncClient(client), Store, new LocalStore(new NoStorageJSRuntime()));
         Dispatcher = new CommandDispatcher(Store, SyncService, TimeProvider.System);
     }
 

@@ -494,5 +494,48 @@ public sealed class CollectionStoreTests
         Assert.Equal(VolumeStatus.Ordered, _store.FindVolume(unanswered.Id)?.Status);
     }
 
+    /// <summary>
+    /// A complete collection replaces the entities and the cursor, also by a lower one, whereas changes are merged
+    /// </summary>
+    [Fact]
+    public void CompleteCollectionReplacesEntities()
+    {
+        var series = SyncTestData.CreateSeries();
+        var removed = SyncTestData.CreateSeries(2);
+        var edition = SyncTestData.CreateEdition(series);
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(8, series, edition), []);
+        _store.ApplyChanges(SyncTestData.CreateChanges(9, removed), []);
+
+        Assert.Equal(2, _store.GetSeries().Count);
+        Assert.Equal((9, SyncTestData.DatabaseId), (_store.Cursor, _store.DatabaseId));
+
+        var restored = SyncTestData.CreateCompleteChanges(3, series) with
+                                                                     {
+                                                                         DatabaseId = "restored"
+                                                                     };
+
+        _store.ApplyChanges(restored, []);
+
+        Assert.Equal([series], _store.GetSeries());
+        Assert.Empty(_store.GetEditions());
+        Assert.Equal((3, "restored"), (_store.Cursor, _store.DatabaseId));
+    }
+
+    /// <summary>
+    /// Commands without a result stay visible on top of a complete collection
+    /// </summary>
+    [Fact]
+    public void CompleteCollectionKeepsPendingCommands()
+    {
+        var volume = SyncTestData.CreateVolume(SyncTestData.CreateEdition(SyncTestData.CreateSeries()));
+
+        _store.ApplyChanges(SyncTestData.CreateChanges(8, volume), []);
+        _store.AddPending([SyncTestData.CreateStatusCommand(volume, VolumeStatus.Ordered)], DateTimeOffset.UnixEpoch);
+        _store.ApplyChanges(SyncTestData.CreateCompleteChanges(3, volume), []);
+
+        Assert.Equal(VolumeStatus.Ordered, _store.FindVolume(volume.Id)?.Status);
+    }
+
     #endregion // Methods
 }

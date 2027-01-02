@@ -18,6 +18,11 @@ public sealed class RecordedRequest
     public required string Path { get; init; }
 
     /// <summary>
+    /// Query string of the request with the question mark, or an empty string if it has none
+    /// </summary>
+    public required string Query { get; init; }
+
+    /// <summary>
     /// Headers of the request
     /// </summary>
     public required IReadOnlyDictionary<string, string> Headers { get; init; }

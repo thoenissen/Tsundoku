@@ -14,7 +14,8 @@ namespace Tsundoku.Client.Features.Sync;
 /// <remarks>
 /// <para>
 /// The store keeps the entities confirmed by the server and the pending commands. Pages see the confirmed entities with the
-/// pending commands applied on top, so removing a pending command undoes its change.
+/// pending commands applied on top, so removing a pending command undoes its change. The confirmed entities are first the ones stored on the
+/// device and then the ones of the server.
 /// </para>
 /// <para>
 /// Pages only use the queries, <see cref="IsLoaded"/>, <see cref="HasLoadFailed"/> and <see cref="Changed"/>, and <see cref="CollectionCalendar"/> uses <see cref="TimeZone"/>. The other methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
@@ -25,14 +26,14 @@ public sealed class CollectionStore
     #region Fields
 
     /// <summary>
-    /// Entities confirmed by the server
-    /// </summary>
-    private readonly CollectionState _confirmed = new();
-
-    /// <summary>
     /// Pending commands in the order they were dispatched
     /// </summary>
     private readonly List<PendingCommand> _pending = [];
+
+    /// <summary>
+    /// Entities confirmed by the server
+    /// </summary>
+    private CollectionState _confirmed = new();
 
     /// <summary>
     /// Confirmed entities with the pending commands applied
@@ -53,12 +54,12 @@ public sealed class CollectionStore
     #region Properties
 
     /// <summary>
-    /// Whether the collection has been loaded from the server
+    /// Whether the collection has been loaded, either from the device or from the server
     /// </summary>
     public bool IsLoaded { get; private set; }
 
     /// <summary>
-    /// Whether the last attempt to load the collection for the first time has failed
+    /// Whether the collection could be loaded neither from the device nor, with the last attempt, from the server
     /// </summary>
     public bool HasLoadFailed { get; private set; }
 
@@ -66,6 +67,11 @@ public sealed class CollectionStore
     /// Cursor of the last changes received from the server
     /// </summary>
     public long Cursor { get; private set; }
+
+    /// <summary>
+    /// Identifier of the database the cursor belongs to, or <see langword="null"/> until the collection is loaded
+    /// </summary>
+    public string? DatabaseId { get; private set; }
 
     /// <summary>
     /// IANA identifier of the time zone configured on the server, or <see langword="null"/> until the collection is loaded
@@ -365,15 +371,20 @@ public sealed class CollectionStore
     }
 
     /// <summary>
-    /// Adds the changes of a pull to the confirmed entities and takes over the configured time zone
+    /// Adds the changes of a pull to the confirmed entities, or replaces them by a complete collection, and takes over the configured time zone
     /// </summary>
-    /// <param name="changes">Changes returned by the server</param>
+    /// <param name="changes">Changes returned by the server, or the collection stored on the device</param>
     /// <param name="abandoned">Pending commands without a result, which are removed in the same step</param>
     /// <remarks>
     /// Sending and pulling never overlap, so the changes contain the effect of every acknowledged command. These commands are removed as well.
     /// </remarks>
     public void ApplyChanges(SyncChangesResponse changes, IReadOnlyCollection<PendingCommand> abandoned)
     {
+        if (changes.IsComplete)
+        {
+            _confirmed = new CollectionState();
+        }
+
         Upsert(_confirmed.Series, changes.Series);
         Upsert(_confirmed.Editions, changes.Editions);
         Upsert(_confirmed.Volumes, changes.Volumes);
@@ -389,6 +400,7 @@ public sealed class CollectionStore
         RemovePending(abandoned);
 
         Cursor = changes.Cursor;
+        DatabaseId = changes.DatabaseId;
         TimeZone = changes.TimeZone;
         IsLoaded = true;
         HasLoadFailed = false;

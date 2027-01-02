@@ -123,7 +123,7 @@ public sealed class ReadingProgressApiTests : IClassFixture<PostgreSqlFixture>, 
                 {
                     var store = new CollectionStore();
 
-                    await new SyncService(new SyncClient(client), store).PullAsync();
+                    await new SyncService(new SyncClient(client), store, new LocalStore(new NoStorageJSRuntime())).PullAsync();
 
                     var progress = Assert.Single(store.GetReadingProgress());
 
@@ -164,7 +164,7 @@ public sealed class ReadingProgressApiTests : IClassFixture<PostgreSqlFixture>, 
 
                 var store = new CollectionStore();
 
-                await new SyncService(new SyncClient(first), store).PullAsync();
+                await new SyncService(new SyncClient(first), store, new LocalStore(new NoStorageJSRuntime())).PullAsync();
 
                 var states = new VolumeReadStates(store, Assert.Single(store.GetSeries())).GetStates(Assert.Single(store.GetVolumes()));
 
