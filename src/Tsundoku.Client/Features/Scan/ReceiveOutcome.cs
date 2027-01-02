@@ -24,7 +24,7 @@ public enum ReceiveOutcome
     UnknownIsbn,
 
     /// <summary>
-    /// The receipt was not saved or not confirmed; only signalled after the answer, never the outcome at the scan
+    /// The server has rejected the receipt; only signalled after the answer, never the outcome at the scan
     /// </summary>
     Failed
 }

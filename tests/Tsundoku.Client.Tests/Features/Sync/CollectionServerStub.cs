@@ -289,13 +289,13 @@ public sealed class CollectionServerStub
         return command switch
                {
                    MarkVolumeReceivedCommand received when received.ReceivedAt > Time => received with
+                                                                                                  {
+                                                                                                      ReceivedAt = Time
+                                                                                                  },
+                   SetVolumeStatusCommand status when status.ReceivedAt > Time => status with
                                                                                          {
                                                                                              ReceivedAt = Time
                                                                                          },
-                   SetVolumeStatusCommand status when status.ReceivedAt > Time => status with
-                                                                                  {
-                                                                                      ReceivedAt = Time
-                                                                                  },
                    _ => command
                };
     }

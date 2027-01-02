@@ -368,9 +368,9 @@ public sealed class CommandDispatcherTests : ClientTestContext
                                            SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Received),
                                            SyncTestData.CreateStatusCommand(_volume, VolumeStatus.Ordered),
                                            VolumeCommands.MarkReceived(_volume) with
-                                           {
-                                               ReceivedAt = confirmedAt
-                                           }
+                                                                                {
+                                                                                    ReceivedAt = confirmedAt
+                                                                                }
                                        ]);
 
         StubCommands(SyncCommandStatus.Applied);

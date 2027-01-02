@@ -891,17 +891,17 @@ public sealed class SyncCommandApiTests : SyncApiTestBase
 
         await ApplyAsync(scanned, changed, future, order);
         await ApplyAsync(SyncCommandFactory.MarkVolumeReceived(scanned.EntityId, 2) with
-                         {
-                             ReceivedAt = receivedAt
-                         },
+                                                                                    {
+                                                                                        ReceivedAt = receivedAt
+                                                                                    },
                          SyncCommandFactory.SetStatus(changed.EntityId, 2, VolumeStatus.Received) with
-                         {
-                             ReceivedAt = receivedAt
-                         },
+                                                                                                  {
+                                                                                                      ReceivedAt = receivedAt
+                                                                                                  },
                          SyncCommandFactory.MarkVolumeReceived(future.EntityId, 2) with
-                         {
-                             ReceivedAt = before.AddDays(1)
-                         });
+                                                                                   {
+                                                                                       ReceivedAt = before.AddDays(1)
+                                                                                   });
 
         foreach (var volumeId in new[] { scanned.EntityId, changed.EntityId })
         {

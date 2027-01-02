@@ -162,17 +162,17 @@ public sealed class OutboxTests : IDisposable
         // The identifiers of the commands are deliberately not ordered.
         SyncCommand[] commands = [
                                      SetStatus(_volume, VolumeStatus.Ordered) with
-                                     {
-                                         CommandId = Guid.Parse("019b0000-0000-7000-8000-000000000003")
-                                     },
+                                                                              {
+                                                                                  CommandId = Guid.Parse("019b0000-0000-7000-8000-000000000003")
+                                                                              },
                                      SetStatus(_other, VolumeStatus.Ordered) with
-                                     {
-                                         CommandId = Guid.Parse("019b0000-0000-7000-8000-000000000001")
-                                     },
+                                                                             {
+                                                                                 CommandId = Guid.Parse("019b0000-0000-7000-8000-000000000001")
+                                                                             },
                                      SetStatus(_volume, VolumeStatus.Wishlist, 2) with
-                                     {
-                                         CommandId = Guid.Parse("019b0000-0000-7000-8000-000000000002")
-                                     }
+                                                                                  {
+                                                                                      CommandId = Guid.Parse("019b0000-0000-7000-8000-000000000002")
+                                                                                  }
                                  ];
 
         foreach (var command in commands)
