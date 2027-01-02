@@ -864,6 +864,13 @@ async function layoutOf(browser, stub, address, culture, name, viewport) {
     await shoot('notice-many-update');
     await app.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await sleep(300);
+
+    if (name === 'phone') {
+        const isReachable = await app.page.evaluate(() => [...document.querySelectorAll('main button')].at(-1).getBoundingClientRect().bottom <= document.querySelector('.app-notice').getBoundingClientRect().top);
+
+        check('the last button of the page can be scrolled out from under the notices', isReachable);
+    }
+
     await app.page.screenshot({ path: path.join(output, `${name}-${culture}-notice-end-of-page.png`) });
     await app.notice().getByRole('button').click();
     await until('the notice is closed', async () => await app.notice().count() === 0);

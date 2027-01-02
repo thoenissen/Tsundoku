@@ -1315,7 +1315,7 @@ section:has(> .scan-receipts) {
 /* On a phone the notice is as wide as the page. Without the space, the end of the page could not be scrolled out from under it. */
 @media (max-width: 47.99rem) {
     .app-shell:has(.app-notice:not(.update-notice)) .app-content {
-        padding-bottom: 60vh;
+        padding-bottom: calc(30vh + 24rem);
     }
 }
 
