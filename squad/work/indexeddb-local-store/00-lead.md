@@ -23,7 +23,7 @@ _None yet._
 | The Chromium check is part of the implementer's work and is repeated independently by the reviewer | The lead performs no role | Run instructions |
 
 ## Follow-up candidates
-_None yet._
+- Covers and avatars stay in the HTTP cache of the browser after the sign-out (`01-planner.md`): undecided.
 
 ## Next step
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answer to the open question of `01-planner.md` (sign-out while offline), asked in the chat. Then the planner folds it into `02-planner.md`, and a fresh plan reviewer follows.
