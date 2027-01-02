@@ -5,14 +5,19 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Tsundoku.Server.Tests.Features.Sync;
 
 /// <summary>
-/// Runs an action right after the first query of a context, which simulates a change committed between two queries
+/// Runs an action once, right after the first query of a table, which simulates a change committed between two queries
 /// </summary>
-public sealed class AfterFirstQueryInterceptor : DbCommandInterceptor
+public sealed class AfterQueryInterceptor : DbCommandInterceptor
 {
     #region Fields
 
     /// <summary>
-    /// Action to run after the first query
+    /// Part of the SQL that identifies a query of the table
+    /// </summary>
+    private readonly string _tableClause;
+
+    /// <summary>
+    /// Action to run after the query
     /// </summary>
     private readonly Func<CancellationToken, Task> _action;
 
@@ -26,11 +31,13 @@ public sealed class AfterFirstQueryInterceptor : DbCommandInterceptor
     #region Constructor
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AfterFirstQueryInterceptor"/> class
+    /// Initializes a new instance of the <see cref="AfterQueryInterceptor"/> class
     /// </summary>
-    /// <param name="action">Action to run after the first query</param>
-    public AfterFirstQueryInterceptor(Func<CancellationToken, Task> action)
+    /// <param name="table">Name of the table</param>
+    /// <param name="action">Action to run after the query</param>
+    public AfterQueryInterceptor(string table, Func<CancellationToken, Task> action)
     {
+        _tableClause = $"FROM {table} ";
         _action = action;
     }
 
@@ -41,7 +48,8 @@ public sealed class AfterFirstQueryInterceptor : DbCommandInterceptor
     /// <inheritdoc/>
     public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
     {
-        if (_hasRun == false)
+        if (_hasRun == false
+            && command.CommandText.Contains(_tableClause, StringComparison.Ordinal))
         {
             _hasRun = true;
 

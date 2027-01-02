@@ -9,11 +9,7 @@
         <AuthorizeView>
             <Authorized>
                 <span class="app-bar__user">@context.User.Identity?.Name</span>
-                <form class="app-bar__sign-out" method="post" action="account/logout">
-                    <button type="submit" class="icon-button" title="@L["Account.SignOut"]" aria-label="@L["Account.SignOut"]">
-                        <Icon Name="IconName.SignOut" />
-                    </button>
-                </form>
+                <SignOutForm IsIconOnly="true" />
             </Authorized>
         </AuthorizeView>
     </header>

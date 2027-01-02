@@ -50,10 +50,14 @@ public sealed class SyncClient
     /// Gets the entities changed since a cursor
     /// </summary>
     /// <param name="since">Cursor of the last response, or <c>0</c> to get the whole collection</param>
+    /// <param name="databaseId">Identifier of the database in the last response, or <see langword="null"/> if it is not known</param>
     /// <returns>The changes, or <see langword="null"/> if the server did not return them</returns>
-    public async Task<SyncChangesResponse?> GetChangesAsync(long since)
+    public async Task<SyncChangesResponse?> GetChangesAsync(long since, string? databaseId)
     {
-        var response = await ReadAsync<SyncChangesResponse>(() => _client.GetAsync(FormattableString.Invariant($"{Path}/changes?since={since}")));
+        var database = databaseId == null
+                           ? string.Empty
+                           : $"&database={Uri.EscapeDataString(databaseId)}";
+        var response = await ReadAsync<SyncChangesResponse>(() => _client.GetAsync(FormattableString.Invariant($"{Path}/changes?since={since}{database}")));
 
         return response is { Series: not null, Editions: not null, Volumes: not null }
                    ? response

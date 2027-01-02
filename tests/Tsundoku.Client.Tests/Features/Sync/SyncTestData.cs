@@ -25,6 +25,11 @@ public static class SyncTestData
     /// </summary>
     public const string TimeZone = "Europe/Berlin";
 
+    /// <summary>
+    /// Identifier of the database of the server
+    /// </summary>
+    public const string DatabaseId = "1-2";
+
     #endregion // Constants
 
     #region Methods
@@ -189,7 +194,7 @@ public static class SyncTestData
     }
 
     /// <summary>
-    /// Creates a response of the change feed
+    /// Creates a response of the change feed that contains only changes
     /// </summary>
     /// <param name="cursor">New cursor</param>
     /// <param name="entities">Changed entities</param>
@@ -197,6 +202,20 @@ public static class SyncTestData
     public static SyncChangesResponse CreateChanges(long cursor, params SyncEntityDto[] entities)
     {
         return CreateChangesInTimeZone(TimeZone, cursor, entities);
+    }
+
+    /// <summary>
+    /// Creates a response of the change feed that contains the whole collection
+    /// </summary>
+    /// <param name="cursor">New cursor</param>
+    /// <param name="entities">All entities</param>
+    /// <returns>The response</returns>
+    public static SyncChangesResponse CreateCompleteChanges(long cursor, params SyncEntityDto[] entities)
+    {
+        return CreateChanges(cursor, entities) with
+                                               {
+                                                   IsComplete = true
+                                               };
     }
 
     /// <summary>
@@ -220,6 +239,8 @@ public static class SyncTestData
                    UnresolvedScans = entities.OfType<UnresolvedScanDto>().ToList(),
                    Users = entities.OfType<UserDto>().ToList(),
                    Cursor = cursor,
+                   DatabaseId = DatabaseId,
+                   IsComplete = false,
                    TimeZone = timeZone
                };
     }

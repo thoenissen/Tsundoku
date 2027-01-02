@@ -28,9 +28,7 @@
             <p>@L["Settings.SignedInAs", context.User.Identity?.Name ?? string.Empty]</p>
         </Authorized>
     </AuthorizeView>
-    <form method="post" action="account/logout">
-        <button type="submit" class="button">@L["Account.SignOut"]</button>
-    </form>
+    <SignOutForm />
 </section>
 
 <AniListLinkSection />

@@ -52,6 +52,7 @@ public abstract class ClientTestContext : BunitContext
         Services.AddScoped<ReadingProgressClient>();
         Services.AddScoped<CoverClient>();
         Services.AddSingleton(TimeProvider.System);
+        Services.AddScoped<LocalStore>();
         Services.AddScoped<SyncClient>();
         Services.AddScoped<CollectionStore>();
         Services.AddScoped<CollectionCalendar>();

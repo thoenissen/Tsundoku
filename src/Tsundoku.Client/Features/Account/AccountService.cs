@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Infrastructure.Http;
 using Tsundoku.Shared.Api;
 using Tsundoku.Shared.Features.Account;
@@ -29,6 +31,11 @@ public sealed class AccountService
     private readonly HttpClient _client;
 
     /// <summary>
+    /// Keeps the signed-in user on the device
+    /// </summary>
+    private readonly LocalStore _localStore;
+
+    /// <summary>
     /// Pending or completed request of the signed-in user
     /// </summary>
     private Task<CurrentUserResult>? _currentUser;
@@ -41,9 +48,11 @@ public sealed class AccountService
     /// Initializes a new instance of the <see cref="AccountService"/> class
     /// </summary>
     /// <param name="client">Client of the server API</param>
-    public AccountService(HttpClient client)
+    /// <param name="localStore">Keeps the signed-in user on the device</param>
+    public AccountService(HttpClient client, LocalStore localStore)
     {
         _client = client;
+        _localStore = localStore;
     }
 
     #endregion // Constructor
@@ -64,6 +73,9 @@ public sealed class AccountService
     /// Gets the signed-in user; the result is cached until <see cref="Reset"/> is called
     /// </summary>
     /// <returns>The result of loading the user</returns>
+    /// <remarks>
+    /// If the server cannot be reached, the user stored on the device is returned, so that the app can be used without a connection.
+    /// </remarks>
     public Task<CurrentUserResult> GetCurrentUserAsync()
     {
         return _currentUser ??= LoadCurrentUserAsync();
@@ -116,6 +128,20 @@ public sealed class AccountService
     }
 
     /// <summary>
+    /// Creates a result with a signed-in user
+    /// </summary>
+    /// <param name="user">User</param>
+    /// <returns>The result</returns>
+    private static CurrentUserResult Result(CurrentUserResponse user)
+    {
+        return new CurrentUserResult
+               {
+                   Status = CurrentUserStatus.Authenticated,
+                   User = user
+               };
+    }
+
+    /// <summary>
     /// Interprets the response of the request of the signed-in user
     /// </summary>
     /// <param name="response">Response of the server</param>
@@ -128,11 +154,7 @@ public sealed class AccountService
 
             return user == null
                        ? Result(CurrentUserStatus.Unavailable)
-                       : new CurrentUserResult
-                         {
-                             Status = CurrentUserStatus.Authenticated,
-                             User = user
-                         };
+                       : Result(user);
         }
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -150,10 +172,31 @@ public sealed class AccountService
     }
 
     /// <summary>
-    /// Loads the signed-in user from the server
+    /// Loads the signed-in user from the server and stores it on the device, or loads the stored one if the server cannot be reached
     /// </summary>
     /// <returns>The result of loading the user</returns>
     private async Task<CurrentUserResult> LoadCurrentUserAsync()
+    {
+        var result = await RequestCurrentUserAsync();
+
+        if (result.User != null)
+        {
+            await _localStore.SaveUserAsync(result.User);
+        }
+        else if (result.Status == CurrentUserStatus.Unavailable
+                 && await _localStore.LoadUserAsync() is { } storedUser)
+        {
+            return Result(storedUser);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Requests the signed-in user from the server
+    /// </summary>
+    /// <returns>The result of the request</returns>
+    private async Task<CurrentUserResult> RequestCurrentUserAsync()
     {
         try
         {
@@ -169,6 +212,15 @@ public sealed class AccountService
             }
         }
         catch (HttpRequestException)
+        {
+            return Result(CurrentUserStatus.Unavailable);
+        }
+        catch (OperationCanceledException)
+        {
+            // The timeout of the client cancels the request.
+            return Result(CurrentUserStatus.Unavailable);
+        }
+        catch (JsonException)
         {
             return Result(CurrentUserStatus.Unavailable);
         }

@@ -3,11 +3,12 @@ using Tsundoku.Shared.Features.Sync;
 namespace Tsundoku.Client.Features.Sync;
 
 /// <summary>
-/// Exchanges changes between the <see cref="CollectionStore"/> and the server
+/// Exchanges changes between the <see cref="CollectionStore"/> and the server and keeps the collection in the <see cref="LocalStore"/>
 /// </summary>
 /// <remarks>
 /// Requests are sent strictly one after another in the order of the calls. Commands therefore reach the server in the order
 /// they were dispatched, and a pull contains the effect of every command acknowledged before it.
+/// The collection stored on the device is loaded before the first request.
 /// </remarks>
 public sealed class SyncService
 {
@@ -24,6 +25,16 @@ public sealed class SyncService
     private readonly CollectionStore _store;
 
     /// <summary>
+    /// Collection stored on the device
+    /// </summary>
+    private readonly LocalStore _localStore;
+
+    /// <summary>
+    /// Whether the collection stored on the device was requested
+    /// </summary>
+    private bool _isStoredCollectionRequested;
+
+    /// <summary>
     /// Completes when the last call has finished
     /// </summary>
     private Task _lastCall = Task.CompletedTask;
@@ -37,10 +48,12 @@ public sealed class SyncService
     /// </summary>
     /// <param name="client">Client of the synchronization API</param>
     /// <param name="store">Store receiving the changes</param>
-    public SyncService(SyncClient client, CollectionStore store)
+    /// <param name="localStore">Collection stored on the device</param>
+    public SyncService(SyncClient client, CollectionStore store, LocalStore localStore)
     {
         _client = client;
         _store = store;
+        _localStore = localStore;
     }
 
     #endregion // Constructor
@@ -63,13 +76,14 @@ public sealed class SyncService
     /// <returns><see langword="true"/> if the changes were loaded</returns>
     /// <remarks>
     /// The server may have applied the commands, although it did not answer. The changes and the removal then reach the pages in one step.
-    /// A failure is reported to the store, which tells the pages if the collection has never been loaded.
+    /// A failure is reported to the store, which tells the pages if the collection is not stored on the device either.
     /// </remarks>
     public Task<bool> PullAsync(IReadOnlyCollection<PendingCommand> abandoned)
     {
         return RunInOrderAsync(async () =>
                                {
-                                   var changes = await _client.GetChangesAsync(_store.Cursor);
+                                   var since = _store.Cursor;
+                                   var changes = await _client.GetChangesAsync(since, _store.DatabaseId);
 
                                    if (changes == null)
                                    {
@@ -80,6 +94,8 @@ public sealed class SyncService
                                    }
 
                                    _store.ApplyChanges(changes, abandoned);
+
+                                   await _localStore.SaveChangesAsync(changes, since);
 
                                    return true;
                                });
@@ -108,7 +124,7 @@ public sealed class SyncService
     }
 
     /// <summary>
-    /// Runs a call after all earlier calls have finished
+    /// Runs a call after all earlier calls have finished and the collection stored on the device is loaded
     /// </summary>
     /// <typeparam name="TResult">Type of the result</typeparam>
     /// <param name="call">Call</param>
@@ -124,11 +140,34 @@ public sealed class SyncService
 
         try
         {
+            await LoadStoredCollectionAsync();
+
             return await call();
         }
         finally
         {
             completion.SetResult();
+        }
+    }
+
+    /// <summary>
+    /// Loads the collection stored on the device into the store with the first call
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task LoadStoredCollectionAsync()
+    {
+        if (_isStoredCollectionRequested)
+        {
+            return;
+        }
+
+        _isStoredCollectionRequested = true;
+
+        var stored = await _localStore.LoadCollectionAsync();
+
+        if (stored != null)
+        {
+            _store.ApplyChanges(stored, []);
         }
     }
 

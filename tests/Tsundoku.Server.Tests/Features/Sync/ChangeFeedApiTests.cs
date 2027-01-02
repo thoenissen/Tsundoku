@@ -80,6 +80,36 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
     }
 
     /// <summary>
+    /// The whole collection is returned without a cursor and for a cursor of another database, and only changes for the cursor and the database
+    /// of the last response
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CursorOfOtherDatabaseReturnsCollection()
+    {
+        var series = SyncCommandFactory.CreateSeries();
+
+        await ApplyAsync(series);
+
+        var complete = await GetChangesAsync();
+        var unchanged = await GetChangesAsync(complete.Cursor, complete.DatabaseId);
+        var withoutDatabase = await GetChangesAsync(complete.Cursor);
+        var restored = await GetChangesAsync(complete.Cursor, "other database");
+
+        Assert.True(complete.IsComplete);
+
+        Assert.False(unchanged.IsComplete);
+        Assert.Empty(unchanged.Series);
+
+        Assert.False(withoutDatabase.IsComplete);
+        Assert.Empty(withoutDatabase.Series);
+
+        Assert.True(restored.IsComplete);
+        Assert.Equal(series.EntityId, Assert.Single(restored.Series).Id);
+        Assert.Equal((complete.Cursor, complete.DatabaseId), (restored.Cursor, restored.DatabaseId));
+    }
+
+    /// <summary>
     /// Without changes the cursor stays the same
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -286,7 +316,7 @@ public sealed class ChangeFeedApiTests : SyncApiTestBase
         {
             var root = document.RootElement;
 
-            Assert.Equal(["cursor", "editions", "orderItems", "orders", "readingProgress", "series", "timeZone", "unresolvedScans", "users", "volumeReadOverrides", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(["cursor", "databaseId", "editions", "isComplete", "orderItems", "orders", "readingProgress", "series", "timeZone", "unresolvedScans", "users", "volumeReadOverrides", "volumes"], root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             Assert.Equal(["avatarImageId", "displayName", "id", "isDeleted", "version"],
                          Assert.Single(root.GetProperty("users").EnumerateArray()).EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         }

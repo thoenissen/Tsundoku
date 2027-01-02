@@ -47,6 +47,7 @@ builder.Services.AddScoped<AniListLinkClient>();
 builder.Services.AddScoped<ReadingProgressClient>();
 builder.Services.AddScoped<CoverClient>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<LocalStore>();
 builder.Services.AddScoped<SyncClient>();
 builder.Services.AddScoped<CollectionStore>();
 builder.Services.AddScoped<CollectionCalendar>();

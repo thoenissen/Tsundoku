@@ -3,6 +3,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 
+using Tsundoku.Client.Features.Account;
 using Tsundoku.Client.Features.Sync;
 using Tsundoku.Client.Layout;
 using Tsundoku.Shared.Localization;
@@ -25,19 +26,28 @@ public sealed class DataAccessConventionTests
     private static readonly string?[] _forbiddenServices = [
                                                                "System.Net.Http.IHttpClientFactory",
                                                                typeof(HttpClient).FullName,
+                                                               typeof(LocalStore).FullName,
                                                                typeof(SyncClient).FullName,
                                                                typeof(SyncService).FullName
                                                            ];
+
+    /// <summary>
+    /// Components that are allowed to use one of these services: the layout starts the first pull, and signing out removes the data from the device
+    /// </summary>
+    private static readonly (Type Component, Type Service)[] _exceptions = [
+                                                                               (typeof(MainLayout), typeof(SyncService)),
+                                                                               (typeof(SignOutForm), typeof(LocalStore))
+                                                                           ];
 
     #endregion // Fields
 
     #region Methods
 
     /// <summary>
-    /// No component injects a service that accesses the server directly, except the layout, which starts the first pull
+    /// No component injects a service that accesses the server or the data on the device directly, except the ones that need to
     /// </summary>
     [Fact]
-    public void ComponentsDoNotInjectServerAccess()
+    public void ComponentsDoNotInjectDataAccess()
     {
         var services = GetComponents().SelectMany(component => GetInjectedServices(component).Select(service => (Component: component, Service: service)))
                                       .ToList();
@@ -46,7 +56,7 @@ public sealed class DataAccessConventionTests
         Assert.Contains((typeof(NavigationMenu), typeof(IStringLocalizer<SharedResources>)), services);
 
         var violations = services.Where(entry => _forbiddenServices.Contains(entry.Service.FullName))
-                                 .Where(entry => entry != (typeof(MainLayout), typeof(SyncService)))
+                                 .Where(entry => _exceptions.Contains(entry) == false)
                                  .Select(entry => $"{entry.Component.FullName}: {entry.Service.Name}");
 
         Assert.Empty(violations);

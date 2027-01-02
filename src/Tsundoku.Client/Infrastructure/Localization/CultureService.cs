@@ -148,6 +148,22 @@ public sealed class CultureService
     }
 
     /// <summary>
+    /// Removes the stored culture, so that the next start takes the one of the browser
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public async Task ForgetAsync()
+    {
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", StorageKey);
+        }
+        catch (JSException)
+        {
+            // Without the browser storage no culture is stored.
+        }
+    }
+
+    /// <summary>
     /// Gets the culture of the first supported language of the browser
     /// </summary>
     /// <returns>The supported culture, or <see cref="SupportedCultures.Default"/> if no language of the browser is supported</returns>

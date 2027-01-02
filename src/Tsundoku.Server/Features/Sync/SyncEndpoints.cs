@@ -30,12 +30,13 @@ public static class SyncEndpoints
     /// Gets the entities changed since a cursor
     /// </summary>
     /// <param name="since">Cursor of the last response, or <see langword="null"/> to get the whole collection</param>
+    /// <param name="database">Identifier of the database in the last response, or <see langword="null"/> if the client does not know it</param>
     /// <param name="changeFeedService">Provides the changes</param>
     /// <param name="cancellationToken">Token to cancel the operation</param>
-    /// <returns>The changed entities and the new cursor</returns>
-    private static async Task<IResult> GetChangesAsync(long? since, ChangeFeedService changeFeedService, CancellationToken cancellationToken)
+    /// <returns>The changed entities and the new cursor, or the whole collection if the cursor does not belong to the database</returns>
+    private static async Task<IResult> GetChangesAsync(long? since, string? database, ChangeFeedService changeFeedService, CancellationToken cancellationToken)
     {
-        return Results.Ok(await changeFeedService.GetChangesAsync(since ?? 0, cancellationToken));
+        return Results.Ok(await changeFeedService.GetChangesAsync(since ?? 0, database, cancellationToken));
     }
 
     /// <summary>

@@ -1,0 +1,16 @@
+<form class="@(IsIconOnly ? "app-bar__sign-out" : null)" method="post" action="account/logout" @ref="_form" @onsubmit="SignOutAsync" @onsubmit:preventDefault>
+    @if (IsIconOnly)
+    {
+        <button type="submit" class="icon-button" title="@(Connectivity.IsOnline ? L["Account.SignOut"] : L["Common.OnlineOnly"])" aria-label="@L["Account.SignOut"]" disabled="@(Connectivity.IsOnline == false)">
+            <Icon Name="IconName.SignOut" />
+        </button>
+    }
+    else
+    {
+        @if (Connectivity.IsOnline == false)
+        {
+            <p class="callout" role="status">@L["Common.OnlineOnly"]</p>
+        }
+        <button type="submit" class="button" disabled="@(Connectivity.IsOnline == false)">@L["Account.SignOut"]</button>
+    }
+</form>
