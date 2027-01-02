@@ -21,9 +21,10 @@ From the task that started this run:
 | Decision | Reason | Source |
 |---|---|---|
 | The Chromium check is part of the implementer's work and is repeated independently by the reviewer | The lead performs no role | Run instructions |
+| The notes 4 to 7 of `03-plan-reviewer.md` are routed with the blocking findings | They concern the sign-out criterion, conventions and outdated documentation, and a revision is due anyway | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 - Covers and avatars stay in the HTTP cache of the browser after the sign-out (`01-planner.md`): undecided.
 
 ## Next step
-The planner folds the answer into `02-planner.md`; then a fresh plan reviewer writes `03-plan-reviewer.md`.
+Plan revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
