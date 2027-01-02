@@ -73,14 +73,10 @@ public partial class OrderDetailPage
     /// <summary>
     /// Text describing why the last change did not succeed, or <see langword="null"/> if there is nothing to describe
     /// </summary>
-    /// <remarks>
-    /// The problem comes first, so that a volume that becomes unavailable does not hide the button that repeats unanswered commands.
-    /// </remarks>
     private string? ProblemText => _problem switch
                                    {
                                        OrderDetailProblem.NotSaved => L["SeriesDetail.NotSaved"].Value,
                                        OrderDetailProblem.ItemsNotAdded => L["OrderDetail.ItemsNotAdded"].Value,
-                                       OrderDetailProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
                                        _ => _isValidated && _itemsDraft.IsValid(Store) == false
                                                 ? L["CreateOrder.InputInvalid"].Value
                                                 : null
@@ -225,7 +221,7 @@ public partial class OrderDetailPage
     }
 
     /// <summary>
-    /// Opens the list of the orders if the order was deleted, also if the answer was lost but the collection already shows the deletion
+    /// Opens the list of the orders if the order was deleted, also if the server has not answered yet
     /// </summary>
     /// <param name="commands">Commands of the change</param>
     /// <returns><see langword="true"/> if the list was opened, so there is nothing more to show</returns>
@@ -246,7 +242,7 @@ public partial class OrderDetailPage
     /// Closes the open form and shows the answer of the server
     /// </summary>
     /// <param name="commands">Commands of the change</param>
-    /// <param name="results">Results of the commands</param>
+    /// <param name="results">Results of the commands; empty if the change is still waiting to be sent, which is no problem</param>
     private void ShowResults(IReadOnlyList<SyncCommand> commands, IReadOnlyList<SyncCommandResult> results)
     {
         CloseEditor();
@@ -302,15 +298,7 @@ public partial class OrderDetailPage
                 }
                 break;
 
-            case SubmissionOutcome.Unanswered:
-                {
-                    if (LeaveAfterDeletion(commands) == false)
-                    {
-                        _problem = OrderDetailProblem.Unconfirmed;
-                    }
-                }
-                break;
-
+            case SubmissionOutcome.Waiting:
             case SubmissionOutcome.Answered:
                 {
                     if (LeaveAfterDeletion(commands) == false)

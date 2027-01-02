@@ -67,6 +67,10 @@ else
                     {
                         <span class="media-summary__detail">@L["SeriesDetail.PublicationStatus", L[$"PublicationStatus.{Series.PublicationStatus}"]]</span>
                     }
+                    @if (Store.HasWaitingCover(Id))
+                    {
+                        <span id="series-detail-cover-waiting" class="media-summary__detail" role="status">@L["Outbox.CoverWaiting"]</span>
+                    }
                     <a href="https://anilist.co/manga/@Series.AniListMediaId" target="_blank" rel="noopener noreferrer">@L["SeriesDetail.OpenAniList"]</a>
                 </div>
             </div>
@@ -159,10 +163,6 @@ else
             {
                 <div class="action-bar__problem">
                     <p id="series-detail-problem" class="form__error" role="alert">@ProblemText</p>
-                    @if (_problem == SeriesDetailProblem.Unconfirmed)
-                    {
-                        <button type="button" class="button button--primary" @onclick="RetryAsync">@L["Common.TryAgain"]</button>
-                    }
                 </div>
             }
             @if (_isSelecting)

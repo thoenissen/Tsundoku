@@ -35,13 +35,7 @@ public partial class ScanReceiptList
     public EventCallback<ScanReceipt> OnUndone { get; set; }
 
     /// <summary>
-    /// Raised when the user sends an unanswered change again
-    /// </summary>
-    [Parameter]
-    public EventCallback<ScanReceipt> OnRetried { get; set; }
-
-    /// <summary>
-    /// Decides whether a receipt can be undone or its last change sent again
+    /// Decides whether a receipt can be undone
     /// </summary>
     [Inject]
     public required ScanSession Session { get; set; }

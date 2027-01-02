@@ -23,11 +23,7 @@ public sealed class ScanReceipt
     /// <summary>
     /// Version of the volume that results from the receipt made by scanning
     /// </summary>
-    /// <remarks>
-    /// This is <see langword="null"/> if the store already showed a receipt at the scan that is not known to be the scan's own: the one of
-    /// somebody else, or an own one whose answer was lost.
-    /// </remarks>
-    public required long? ReceivedVersion { get; init; }
+    public required long ReceivedVersion { get; init; }
 
     /// <summary>
     /// Point in time of the receipt made by scanning, or <see langword="null"/> if it is not known yet
@@ -47,7 +43,7 @@ public sealed class ScanReceipt
     public bool IsOwn { get; set; }
 
     /// <summary>
-    /// Commands of the last change, which are kept to send the same instances again
+    /// Commands of the last change
     /// </summary>
     public required IReadOnlyList<SyncCommand> Commands { get; set; }
 
@@ -62,7 +58,12 @@ public sealed class ScanReceipt
     public bool IsRunning { get; set; }
 
     /// <summary>
-    /// Reason why the last change did not succeed, which stays until a repetition is answered
+    /// Whether the first attempt to send the last change was not answered, so that it is sent again automatically
+    /// </summary>
+    public bool IsWaiting { get; set; }
+
+    /// <summary>
+    /// Reason why the last change did not succeed
     /// </summary>
     public ScanReceiptProblem Problem { get; set; }
 

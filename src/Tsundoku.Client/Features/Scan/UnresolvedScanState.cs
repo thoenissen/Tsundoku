@@ -19,7 +19,7 @@ public enum UnresolvedScanState
     Stored,
 
     /// <summary>
-    /// The server did not answer, so the scan only exists in this app and is lost if it is reloaded
+    /// The server did not answer yet, so the scan is only stored on this device and is sent again automatically
     /// </summary>
     NotSent,
 
@@ -34,7 +34,7 @@ public enum UnresolvedScanState
     Assigning,
 
     /// <summary>
-    /// The server did not answer the assignment, so it may or may not have been saved
+    /// The server did not answer the assignment yet, which is sent again automatically. The volume is received after the answer.
     /// </summary>
-    Unconfirmed
+    AssignmentWaiting
 }

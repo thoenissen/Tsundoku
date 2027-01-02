@@ -21,11 +21,6 @@ public enum AddSeriesProblem
     CoverUnavailable,
 
     /// <summary>
-    /// The server did not answer the commands, so it is unknown which of them it has applied
-    /// </summary>
-    Unconfirmed,
-
-    /// <summary>
     /// The series is not part of the collection
     /// </summary>
     NotCreated,

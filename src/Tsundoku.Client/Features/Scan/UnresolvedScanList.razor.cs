@@ -38,7 +38,7 @@ public partial class UnresolvedScanList
     public EventCallback<string> OnDismissed { get; set; }
 
     /// <summary>
-    /// Raised with the ISBN when the user sends the scan or its assignment again
+    /// Raised with the ISBN when the user sends a rejected scan again
     /// </summary>
     [Parameter]
     public EventCallback<string> OnRetried { get; set; }

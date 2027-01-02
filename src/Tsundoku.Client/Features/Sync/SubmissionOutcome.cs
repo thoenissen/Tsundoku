@@ -16,9 +16,9 @@ public enum SubmissionOutcome
     Invalid,
 
     /// <summary>
-    /// The server did not answer the commands, so it is unknown which of them it has applied
+    /// The server has not answered yet. The change is stored on the device and sent again automatically, so a page treats it as done.
     /// </summary>
-    Unanswered,
+    Waiting,
 
     /// <summary>
     /// The server has answered with one result per command

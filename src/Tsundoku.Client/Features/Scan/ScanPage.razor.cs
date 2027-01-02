@@ -68,13 +68,7 @@ public partial class ScanPage : IAsyncDisposable
     /// Local state of the unresolved scans
     /// </summary>
     [Inject]
-    public required UnresolvedScanQueue Queue { get; set; }
-
-    /// <summary>
-    /// Repeats an unanswered assignment
-    /// </summary>
-    [Inject]
-    public required VolumeAssigner Assigner { get; set; }
+    public required UnresolvedScanTracker Tracker { get; set; }
 
     /// <summary>
     /// Sound and vibration
@@ -104,7 +98,7 @@ public partial class ScanPage : IAsyncDisposable
     /// <summary>
     /// Unresolved scans except the open one, whose state and actions are shown with the result
     /// </summary>
-    private IReadOnlyList<UnresolvedScanOverviewEntry> UnresolvedScans => UnresolvedScanOverview.Create(Store, Queue)
+    private IReadOnlyList<UnresolvedScanOverviewEntry> UnresolvedScans => UnresolvedScanOverview.Create(Store, Tracker)
                                                                                                 .Where(entry => entry.Isbn != OpenIsbn)
                                                                                                 .ToList();
 
@@ -128,7 +122,7 @@ public partial class ScanPage : IAsyncDisposable
                                               : null;
 
     /// <summary>
-    /// Whether a change of a receipt was not saved or not confirmed
+    /// Whether a change of a receipt was not saved
     /// </summary>
     private bool HasReceiptProblem => Session.Receipts.Any(receipt => receipt.Problem != ScanReceiptProblem.None);
 
@@ -142,10 +136,11 @@ public partial class ScanPage : IAsyncDisposable
     /// <returns>The state, which can be compared with another one</returns>
     private object GetControls()
     {
-        // Another device can add an entry to the list of the unresolved scans, which changes neither the session nor the queue.
-        var unresolvedIsbns = string.Join(',', UnresolvedScans.Select(entry => entry.Isbn));
+        // Another device can add an entry to the list of the unresolved scans, which changes neither the session nor the tracker. The state is
+        // part of it, because the text about a scan that is not sent yet moves the buttons as well.
+        var unresolvedScans = string.Join(',', UnresolvedScanOverview.Create(Store, Tracker).Select(entry => $"{entry.Isbn}:{entry.State}"));
 
-        return (Store.IsLoaded, Store.HasLoadFailed, Session.Revision, Queue.Revision, _assignmentRevision, unresolvedIsbns);
+        return (Store.IsLoaded, Store.HasLoadFailed, Session.Revision, Tracker.Revision, _assignmentRevision, OpenIsbn, unresolvedScans);
     }
 
     /// <summary>
@@ -193,18 +188,6 @@ public partial class ScanPage : IAsyncDisposable
     }
 
     /// <summary>
-    /// Sends an unanswered change again unless the buttons are locked
-    /// </summary>
-    /// <param name="receipt">Receipt</param>
-    private void Retry(ScanReceipt receipt)
-    {
-        if (IsLocked == false)
-        {
-            Session.Retry(receipt);
-        }
-    }
-
-    /// <summary>
     /// Opens the assignment of an unresolved scan unless the buttons are locked
     /// </summary>
     /// <param name="isbn">ISBN</param>
@@ -236,7 +219,7 @@ public partial class ScanPage : IAsyncDisposable
     {
         if (IsLocked == false)
         {
-            _ = Queue.DismissAsync(isbn);
+            _ = Tracker.DismissAsync(isbn);
 
             Session.Close(isbn);
         }
@@ -255,23 +238,14 @@ public partial class ScanPage : IAsyncDisposable
     }
 
     /// <summary>
-    /// Sends an unresolved scan or its unanswered assignment again unless the buttons are locked
+    /// Sends a rejected scan again unless the buttons are locked
     /// </summary>
     /// <param name="isbn">ISBN</param>
     private void RetryScan(string isbn)
     {
-        if (IsLocked)
+        if (IsLocked == false)
         {
-            return;
-        }
-
-        if (Queue.Find(isbn)?.Assignment == null)
-        {
-            Queue.Retry(isbn);
-        }
-        else
-        {
-            _ = Assigner.RetryAsync(isbn);
+            Tracker.Retry(isbn);
         }
     }
 
@@ -288,7 +262,7 @@ public partial class ScanPage : IAsyncDisposable
 
         Isbn = null;
 
-        if (UnresolvedScanOverview.Find(Store, Queue, isbn) != null)
+        if (UnresolvedScanOverview.Find(Store, Tracker, isbn) != null)
         {
             OpenScan(isbn);
         }
@@ -325,6 +299,16 @@ public partial class ScanPage : IAsyncDisposable
     }
 
     /// <summary>
+    /// Takes over the mode at once, because it decides whether the page shows a rejection that arrives next, and renders the page
+    /// </summary>
+    private void OnSessionChanged()
+    {
+        Tracker.SetPage(Session.Mode);
+
+        OnChanged();
+    }
+
+    /// <summary>
     /// Signals that an earlier receipt was not saved. The mode <see cref="ScanMode.Check"/> is silent and only shows a text.
     /// </summary>
     private void OnReceiptFailed()
@@ -343,9 +327,11 @@ public partial class ScanPage : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         Store.Changed += OnChanged;
-        Session.Changed += OnChanged;
-        Queue.Changed += OnChanged;
+        Session.Changed += OnSessionChanged;
+        Tracker.Changed += OnChanged;
         Session.ReceiptFailed += OnReceiptFailed;
+
+        Tracker.SetPage(Session.Mode);
 
         await Feedback.StartAsync();
 
@@ -375,9 +361,11 @@ public partial class ScanPage : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Store.Changed -= OnChanged;
-        Session.Changed -= OnChanged;
-        Queue.Changed -= OnChanged;
+        Session.Changed -= OnSessionChanged;
+        Tracker.Changed -= OnChanged;
         Session.ReceiptFailed -= OnReceiptFailed;
+
+        Tracker.SetPage(null);
 
         _controlLock.Dispose();
 

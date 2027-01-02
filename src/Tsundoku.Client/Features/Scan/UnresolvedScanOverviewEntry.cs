@@ -28,12 +28,12 @@ public sealed record UnresolvedScanOverviewEntry
     public required UnresolvedScanProblem Problem { get; init; }
 
     /// <summary>
-    /// Whether the scan or its unanswered assignment can be sent again
+    /// Whether the user can send the scan again, which is only necessary after a rejection
     /// </summary>
-    public bool CanRetry => State is UnresolvedScanState.NotSent or UnresolvedScanState.NotStored or UnresolvedScanState.Unconfirmed;
+    public bool CanRetry => State == UnresolvedScanState.NotStored;
 
     /// <summary>
-    /// Whether the ISBN can be assigned or the scan dismissed, which needs the answers to all earlier requests except the one that stores the scan
+    /// Whether the ISBN can be assigned or the scan dismissed, which needs the answer to an earlier assignment
     /// </summary>
     public bool CanResolve => State is UnresolvedScanState.Stored or UnresolvedScanState.NotSent or UnresolvedScanState.NotStored;
 

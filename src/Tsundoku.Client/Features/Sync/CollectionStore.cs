@@ -1,3 +1,4 @@
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Shared.Features.Account;
 using Tsundoku.Shared.Features.Orders;
 using Tsundoku.Shared.Features.Progress;
@@ -15,10 +16,11 @@ namespace Tsundoku.Client.Features.Sync;
 /// <para>
 /// The store keeps the entities confirmed by the server and the pending commands. Pages see the confirmed entities with the
 /// pending commands applied on top, so removing a pending command undoes its change. The confirmed entities are first the ones stored on the
-/// device and then the ones of the server.
+/// device and then the ones of the server. The pending commands are the outbox: an unanswered one stays until the server has answered it.
 /// </para>
 /// <para>
-/// Pages only use the queries, <see cref="IsLoaded"/>, <see cref="HasLoadFailed"/> and <see cref="Changed"/>, and <see cref="CollectionCalendar"/> uses <see cref="TimeZone"/>. The other methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
+/// Pages only use the queries, the properties except <see cref="Cursor"/> and <see cref="DatabaseId"/>, and <see cref="Changed"/>. The other
+/// methods belong to the <see cref="CommandDispatcher"/> and the <see cref="SyncService"/>.
 /// </para>
 /// </remarks>
 public sealed class CollectionStore
@@ -29,6 +31,11 @@ public sealed class CollectionStore
     /// Pending commands in the order they were dispatched
     /// </summary>
     private readonly List<PendingCommand> _pending = [];
+
+    /// <summary>
+    /// Refusals the user has not seen yet
+    /// </summary>
+    private readonly List<OutboxRefusal> _refusals = [];
 
     /// <summary>
     /// Entities confirmed by the server
@@ -45,7 +52,7 @@ public sealed class CollectionStore
     #region Events
 
     /// <summary>
-    /// Raised after the entities seen by the pages may have changed or the first load has failed
+    /// Raised after the entities seen by the pages, the pending commands or the refusals may have changed or the first load has failed
     /// </summary>
     public event Action? Changed;
 
@@ -77,6 +84,21 @@ public sealed class CollectionStore
     /// IANA identifier of the time zone configured on the server, or <see langword="null"/> until the collection is loaded
     /// </summary>
     public string? TimeZone { get; private set; }
+
+    /// <summary>
+    /// Number of changes the server has not answered yet
+    /// </summary>
+    public int WaitingCount => _pending.Count(pending => pending.IsAcknowledged == false);
+
+    /// <summary>
+    /// Changes that were not saved and that no page has shown, in the order in which they were refused
+    /// </summary>
+    public IReadOnlyList<OutboxRefusal> Refusals => _refusals;
+
+    /// <summary>
+    /// Whether all changes that wait for another attempt are stored on the device, so that closing the app does not lose them
+    /// </summary>
+    public bool IsOutboxStored => _pending.All(pending => pending.IsWaiting == false || pending.IsAcknowledged || pending.IsStored);
 
     #endregion // Properties
 
@@ -313,25 +335,207 @@ public sealed class CollectionStore
     }
 
     /// <summary>
-    /// Adds dispatched commands, whose changes are visible at once
+    /// Finds a series that may be deleted, so that a refused change of it can still be named
+    /// </summary>
+    /// <param name="id">Identifier of the series</param>
+    /// <returns>The series, or <see langword="null"/> if it is not known</returns>
+    public SeriesDto? FindSeriesOrDeleted(Guid id)
+    {
+        return _view.Series.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Finds an edition that may be deleted
+    /// </summary>
+    /// <param name="id">Identifier of the edition</param>
+    /// <returns>The edition, or <see langword="null"/> if it is not known</returns>
+    public EditionDto? FindEditionOrDeleted(Guid id)
+    {
+        return _view.Editions.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Finds a volume that may be deleted
+    /// </summary>
+    /// <param name="id">Identifier of the volume</param>
+    /// <returns>The volume, or <see langword="null"/> if it is not known</returns>
+    public VolumeDto? FindVolumeOrDeleted(Guid id)
+    {
+        return _view.Volumes.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Finds an order that may be deleted
+    /// </summary>
+    /// <param name="id">Identifier of the order</param>
+    /// <returns>The order, or <see langword="null"/> if it is not known</returns>
+    public OrderDto? FindOrderOrDeleted(Guid id)
+    {
+        return _view.Orders.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Finds an order item that may be deleted
+    /// </summary>
+    /// <param name="id">Identifier of the order item</param>
+    /// <returns>The order item, or <see langword="null"/> if it is not known</returns>
+    public OrderItemDto? FindOrderItemOrDeleted(Guid id)
+    {
+        return _view.OrderItems.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Finds a scan that may be dismissed or resolved
+    /// </summary>
+    /// <param name="id">Identifier of the scan</param>
+    /// <returns>The scan, or <see langword="null"/> if it is not known</returns>
+    public UnresolvedScanDto? FindUnresolvedScanOrDeleted(Guid id)
+    {
+        return _view.UnresolvedScans.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Checks whether a change of an entity is being sent for the first time
+    /// </summary>
+    /// <param name="entityId">Identifier of the entity</param>
+    /// <returns><see langword="true"/> if the first attempt is running</returns>
+    public bool IsSending(Guid entityId)
+    {
+        return _pending.Exists(pending => pending.Command.EntityId == entityId && pending.IsAcknowledged == false && pending.IsWaiting == false);
+    }
+
+    /// <summary>
+    /// Checks whether a change of an entity could not be sent yet and waits for another attempt
+    /// </summary>
+    /// <param name="entityId">Identifier of the entity</param>
+    /// <returns><see langword="true"/> if a change is waiting</returns>
+    public bool IsWaiting(Guid entityId)
+    {
+        return _pending.Exists(pending => pending.Command.EntityId == entityId && pending.IsAcknowledged == false && pending.IsWaiting);
+    }
+
+    /// <summary>
+    /// Checks whether a series or volume gets another cover as soon as its image is uploaded; until then the entity has its previous cover
+    /// </summary>
+    /// <param name="entityId">Identifier of the series or volume</param>
+    /// <returns><see langword="true"/> if the image is not uploaded yet</returns>
+    public bool HasWaitingCover(Guid entityId)
+    {
+        return _pending.Exists(pending => pending.Command.EntityId == entityId && pending.Cover != null);
+    }
+
+    /// <summary>
+    /// Adds dispatched commands, whose changes are visible at once, except for a cover, which is visible after its upload
     /// </summary>
     /// <param name="commands">Commands</param>
     /// <param name="dispatchedAt">Point in time of the dispatch</param>
+    /// <param name="cover">Image the only command refers to, or <see langword="null"/> if nothing has to be uploaded</param>
+    /// <param name="droppedCovers">
+    /// Identifiers of the commands whose image is not uploaded yet and no longer wanted, because the new commands replace or remove the cover
+    /// or delete its series or volume. They are no longer pending.
+    /// </param>
     /// <returns>The pending commands in the order of the commands</returns>
-    public IReadOnlyList<PendingCommand> AddPending(IReadOnlyList<SyncCommand> commands, DateTimeOffset dispatchedAt)
+    public IReadOnlyList<PendingCommand> AddPending(IReadOnlyList<SyncCommand> commands, DateTimeOffset dispatchedAt, CoverUpload? cover, out IReadOnlyList<Guid> droppedCovers)
     {
         var pending = commands.Select(command => new PendingCommand
                                                  {
                                                      Command = command,
-                                                     DispatchedAt = dispatchedAt
+                                                     DispatchedAt = dispatchedAt,
+                                                     Cover = cover,
+                                                     IsAwaited = true
                                                  })
                               .ToList();
+        var previousView = _view;
+        var waitingCovers = _pending.Where(entry => entry.Cover != null).ToList();
 
         _pending.AddRange(pending);
 
-        UpdateView();
+        BuildView();
+
+        var dropped = waitingCovers.Where(entry => IsUnwanted(entry.Command, commands, previousView)).ToList();
+
+        _pending.RemoveAll(dropped.Contains);
+
+        droppedCovers = dropped.Select(entry => entry.Command.CommandId).ToList();
+
+        Changed?.Invoke();
 
         return pending;
+    }
+
+    /// <summary>
+    /// Takes over that the attempt to store commands on the device has ended, after which they can be sent
+    /// </summary>
+    /// <param name="pending">Pending commands</param>
+    /// <param name="isStored">Whether the commands are stored</param>
+    public void MarkSaved(IReadOnlyList<PendingCommand> pending, bool isStored)
+    {
+        foreach (var entry in pending)
+        {
+            entry.IsSaved = true;
+            entry.IsStored = isStored;
+        }
+    }
+
+    /// <summary>
+    /// Takes over that an attempt to send commands or to upload their image was not answered
+    /// </summary>
+    /// <param name="pending">Pending commands</param>
+    public void MarkWaiting(IReadOnlyList<PendingCommand> pending)
+    {
+        foreach (var entry in pending)
+        {
+            entry.IsWaiting = true;
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Takes over that the image of a command is uploaded: the change becomes visible and is sent after all commands that are pending now
+    /// </summary>
+    /// <param name="pending">Pending command</param>
+    public void AcceptCover(PendingCommand pending)
+    {
+        pending.Cover = null;
+
+        _pending.Remove(pending);
+        _pending.Add(pending);
+
+        UpdateView();
+    }
+
+    /// <summary>
+    /// Checks whether a command is still pending
+    /// </summary>
+    /// <param name="pending">Command</param>
+    /// <returns><see langword="false"/> if it was refused, confirmed by a pull or dropped</returns>
+    public bool Contains(PendingCommand pending)
+    {
+        return _pending.Contains(pending);
+    }
+
+    /// <summary>
+    /// Gets the commands that can be sent
+    /// </summary>
+    /// <returns>
+    /// The unanswered commands in their order without the ones whose image is not uploaded yet, up to the first one whose attempt to be stored
+    /// on the device has not ended
+    /// </returns>
+    public IReadOnlyList<PendingCommand> GetSendable()
+    {
+        return _pending.Where(pending => pending.IsAcknowledged == false && pending.Cover == null)
+                       .TakeWhile(pending => pending.IsSaved)
+                       .ToList();
+    }
+
+    /// <summary>
+    /// Gets the commands whose image can be uploaded
+    /// </summary>
+    /// <returns>The commands in their order</returns>
+    public IReadOnlyList<PendingCommand> GetWaitingCovers()
+    {
+        return _pending.Where(pending => pending.Cover != null && pending.IsSaved).ToList();
     }
 
     /// <summary>
@@ -341,69 +545,87 @@ public sealed class CollectionStore
     /// <param name="results">Results in the order of the commands</param>
     public void Complete(IReadOnlyList<PendingCommand> pending, IReadOnlyList<SyncCommandResult> results)
     {
-        var rejected = new List<PendingCommand>();
-
-        foreach (var (command, result) in pending.Zip(results))
+        foreach (var (entry, result) in pending.Zip(results))
         {
-            if (result.Status == SyncCommandStatus.Rejected)
-            {
-                rejected.Add(command);
-            }
-            else
-            {
-                command.IsAcknowledged = true;
-            }
+            entry.Result = result;
         }
 
-        Discard(rejected);
+        _pending.RemoveAll(entry => entry.Result is { Status: SyncCommandStatus.Rejected });
+
+        UpdateView();
     }
 
     /// <summary>
-    /// Removes pending commands, which undoes their changes
+    /// Adds refusals the user has to be told about
     /// </summary>
-    /// <param name="pending">Pending commands</param>
-    public void Discard(IReadOnlyCollection<PendingCommand> pending)
+    /// <param name="refusals">Refusals</param>
+    public void AddRefusals(IReadOnlyCollection<OutboxRefusal> refusals)
     {
-        if (RemovePending(pending) > 0)
+        if (refusals.Count > 0)
         {
-            UpdateView();
+            _refusals.AddRange(refusals);
+
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Removes refusals
+    /// </summary>
+    /// <param name="refusals">Refusals; the ones that are not part of the store are ignored</param>
+    public void RemoveRefusals(IReadOnlyCollection<OutboxRefusal> refusals)
+    {
+        if (_refusals.RemoveAll(refusals.Contains) > 0)
+        {
+            Changed?.Invoke();
         }
     }
 
     /// <summary>
     /// Adds the changes of a pull to the confirmed entities, or replaces them by a complete collection, and takes over the configured time zone
     /// </summary>
-    /// <param name="changes">Changes returned by the server, or the collection stored on the device</param>
-    /// <param name="abandoned">Pending commands without a result, which are removed in the same step</param>
+    /// <param name="changes">Changes returned by the server</param>
+    /// <returns>The identifiers of the acknowledged commands, which are no longer pending</returns>
     /// <remarks>
-    /// Sending and pulling never overlap, so the changes contain the effect of every acknowledged command. These commands are removed as well.
+    /// Sending and pulling never overlap, so the changes contain the effect of every acknowledged command.
     /// </remarks>
-    public void ApplyChanges(SyncChangesResponse changes, IReadOnlyCollection<PendingCommand> abandoned)
+    public IReadOnlyList<Guid> ApplyChanges(SyncChangesResponse changes)
     {
-        if (changes.IsComplete)
-        {
-            _confirmed = new CollectionState();
-        }
-
-        Upsert(_confirmed.Series, changes.Series);
-        Upsert(_confirmed.Editions, changes.Editions);
-        Upsert(_confirmed.Volumes, changes.Volumes);
-        Upsert(_confirmed.Orders, changes.Orders);
-        Upsert(_confirmed.OrderItems, changes.OrderItems);
-        Upsert(_confirmed.ReadingProgress, changes.ReadingProgress);
-        Upsert(_confirmed.VolumeReadOverrides, changes.VolumeReadOverrides);
-        Upsert(_confirmed.UnresolvedScans, changes.UnresolvedScans);
-        Upsert(_confirmed.Users, changes.Users);
+        var acknowledged = _pending.Where(pending => pending.IsAcknowledged)
+                                   .Select(pending => pending.Command.CommandId)
+                                   .ToList();
 
         _pending.RemoveAll(pending => pending.IsAcknowledged);
 
-        RemovePending(abandoned);
+        UpdateConfirmed(changes);
+        UpdateView();
 
-        Cursor = changes.Cursor;
-        DatabaseId = changes.DatabaseId;
-        TimeZone = changes.TimeZone;
-        IsLoaded = true;
-        HasLoadFailed = false;
+        return acknowledged;
+    }
+
+    /// <summary>
+    /// Takes over everything stored on the device in one step, so that the pages never show the collection without the waiting changes
+    /// </summary>
+    /// <param name="collection">Stored collection, or <see langword="null"/> if there is none</param>
+    /// <param name="pending">Stored commands, which are older than the ones dispatched in the meantime</param>
+    /// <param name="refusals">Stored refusals</param>
+    public void Restore(SyncChangesResponse? collection, IReadOnlyList<PendingCommand> pending, IReadOnlyList<OutboxRefusal> refusals)
+    {
+        if (collection == null && pending.Count == 0 && refusals.Count == 0)
+        {
+            return;
+        }
+
+        if (collection != null)
+        {
+            UpdateConfirmed(collection);
+        }
+
+        // A page that does not need the collection can already have dispatched a command, which is then on the device as well.
+        var dispatchedIds = _pending.Select(entry => entry.Command.CommandId).ToHashSet();
+
+        _pending.InsertRange(0, pending.Where(entry => dispatchedIds.Contains(entry.Command.CommandId) == false));
+        _refusals.InsertRange(0, refusals);
 
         UpdateView();
     }
@@ -454,13 +676,48 @@ public sealed class CollectionStore
     }
 
     /// <summary>
-    /// Removes pending commands without updating the view
+    /// Checks whether an image that is not uploaded yet is no longer wanted because of new commands
     /// </summary>
-    /// <param name="pending">Pending commands</param>
-    /// <returns>The number of removed commands</returns>
-    private int RemovePending(IReadOnlyCollection<PendingCommand> pending)
+    /// <param name="cover">Command that assigns the image</param>
+    /// <param name="commands">New commands</param>
+    /// <param name="previousView">Entities before the new commands</param>
+    /// <returns><see langword="true"/> if the commands set the cover of the same entity or have deleted it</returns>
+    private bool IsUnwanted(SyncCommand cover, IReadOnlyList<SyncCommand> commands, CollectionState previousView)
     {
-        return _pending.RemoveAll(pending.Contains);
+        var isReplaced = commands.Any(command => command.EntityId == cover.EntityId && command is (SetVolumeCoverCommand or SetSeriesCoverCommand));
+
+        // An entity deleted on another device does not count: its cover is refused by the server, and the user is told about it.
+        return isReplaced
+               || (Find(previousView.Volumes, cover.EntityId) != null && FindVolume(cover.EntityId) == null)
+               || (Find(previousView.Series, cover.EntityId) != null && FindSeries(cover.EntityId) == null);
+    }
+
+    /// <summary>
+    /// Adds changes to the confirmed entities or replaces them
+    /// </summary>
+    /// <param name="changes">Changes returned by the server, or the collection stored on the device</param>
+    private void UpdateConfirmed(SyncChangesResponse changes)
+    {
+        if (changes.IsComplete)
+        {
+            _confirmed = new CollectionState();
+        }
+
+        Upsert(_confirmed.Series, changes.Series);
+        Upsert(_confirmed.Editions, changes.Editions);
+        Upsert(_confirmed.Volumes, changes.Volumes);
+        Upsert(_confirmed.Orders, changes.Orders);
+        Upsert(_confirmed.OrderItems, changes.OrderItems);
+        Upsert(_confirmed.ReadingProgress, changes.ReadingProgress);
+        Upsert(_confirmed.VolumeReadOverrides, changes.VolumeReadOverrides);
+        Upsert(_confirmed.UnresolvedScans, changes.UnresolvedScans);
+        Upsert(_confirmed.Users, changes.Users);
+
+        Cursor = changes.Cursor;
+        DatabaseId = changes.DatabaseId;
+        TimeZone = changes.TimeZone;
+        IsLoaded = true;
+        HasLoadFailed = false;
     }
 
     /// <summary>
@@ -468,16 +725,28 @@ public sealed class CollectionStore
     /// </summary>
     private void UpdateView()
     {
+        BuildView();
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Applies the pending commands to the confirmed entities
+    /// </summary>
+    /// <remarks>
+    /// A cover whose image is not uploaded yet is left out, because the browser could not load it. This also keeps the versions right: the
+    /// commands dispatched in the meantime are sent before the cover.
+    /// </remarks>
+    private void BuildView()
+    {
         var view = new CollectionState(_confirmed);
 
-        foreach (var pending in _pending)
+        foreach (var pending in _pending.Where(pending => pending.Cover == null))
         {
             CommandProjection.Apply(view, pending.Command, pending.DispatchedAt);
         }
 
         _view = view;
-
-        Changed?.Invoke();
     }
 
     #endregion // Methods

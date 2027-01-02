@@ -9,14 +9,14 @@
                 <VolumeEntry Volume="receipt.Volume" Href="@($"volumes/{receipt.Volume.Id}")">
                     @if (receipt.Problem != ScanReceiptProblem.None)
                     {
-                        <span class="form__error" role="alert">@(Session.CanRetry(receipt) ? L["SeriesDetail.Unconfirmed"] : L["SeriesDetail.NotSaved"])</span>
+                        <span class="form__error" role="alert">@L["SeriesDetail.NotSaved"]</span>
+                    }
+                    else if (receipt.IsWaiting)
+                    {
+                        <span class="media-summary__detail">@L["Scan.ReceiptWaiting"]</span>
                     }
                 </VolumeEntry>
-                @if (Session.CanRetry(receipt))
-                {
-                    <button type="button" class="button" disabled="@(IsLocked || receipt.IsRunning)" aria-label="@GetLabel(L["Common.TryAgain"], receipt)" @onclick="() => OnRetried.InvokeAsync(receipt)">@L["Common.TryAgain"]</button>
-                }
-                else if (Session.CanUndo(receipt))
+                @if (Session.CanUndo(receipt))
                 {
                     <button type="button" class="button" disabled="@IsLocked" aria-label="@GetLabel(L["Scan.Undo"], receipt)" @onclick="() => OnUndone.InvokeAsync(receipt)">@L["Scan.Undo"]</button>
                 }

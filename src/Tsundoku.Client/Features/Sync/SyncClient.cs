@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -68,23 +69,32 @@ public sealed class SyncClient
     /// Sends commands
     /// </summary>
     /// <param name="commands">Commands</param>
-    /// <returns>
-    /// One result per command, in the order of the commands, or <see langword="null"/> if the server did not return the results.
-    /// In this case it is unknown which of the commands were applied.
-    /// </returns>
-    public async Task<IReadOnlyList<SyncCommandResult>?> SendAsync(IReadOnlyList<SyncCommand> commands)
+    /// <returns>The answer</returns>
+    public async Task<SyncCommandsAnswer> SendAsync(IReadOnlyList<SyncCommand> commands)
     {
         var request = new SyncCommandsRequest
                       {
                           Commands = commands
                       };
 
-        var response = await ReadAsync<SyncCommandsResponse>(() => _client.PostAsJsonAsync($"{Path}/commands", request));
+        var isMalformed = false;
+        var response = await ReadAsync<SyncCommandsResponse>(async () =>
+                                                             {
+                                                                 var message = await _client.PostAsJsonAsync($"{Path}/commands", request);
 
-        return response?.Results is { } results
-               && results.Select(result => result?.CommandId).SequenceEqual(commands.Select(command => (Guid?)command.CommandId))
-                   ? results
-                   : null;
+                                                                 isMalformed = message.StatusCode == HttpStatusCode.BadRequest;
+
+                                                                 return message;
+                                                             });
+
+        return new SyncCommandsAnswer
+               {
+                   Results = response?.Results is { } results
+                             && results.Select(result => result?.CommandId).SequenceEqual(commands.Select(command => (Guid?)command.CommandId))
+                                 ? results
+                                 : null,
+                   IsMalformed = isMalformed
+               };
     }
 
     /// <summary>

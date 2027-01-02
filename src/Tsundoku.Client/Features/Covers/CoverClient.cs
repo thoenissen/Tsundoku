@@ -5,15 +5,16 @@ using System.Net.Mime;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 
+using Tsundoku.Client.Features.Sync;
 using Tsundoku.Shared.Features.Covers;
 
 namespace Tsundoku.Client.Features.Covers;
 
 /// <summary>
-/// Stores cover images on the server, so that a command can refer to them
+/// Prepares cover images on the device and stores them on the server, so that a command can refer to them
 /// </summary>
 /// <remarks>
-/// Pages may use this class, because storing an image does not change the collection: only the command that refers to the image does.
+/// Pages only prepare images and pass them with the command to the <see cref="CommandDispatcher"/>. The <see cref="SyncService"/> uploads them.
 /// </remarks>
 public sealed class CoverClient
 {
@@ -73,17 +74,17 @@ public sealed class CoverClient
     #region Methods
 
     /// <summary>
-    /// Stores a file the user has chosen as cover. An image above the limit of the server is scaled down first, every other one is sent unchanged.
+    /// Reads a file the user has chosen as cover. An image above the limit of the server is scaled down, every other one is kept unchanged.
     /// </summary>
-    /// <param name="id">Identifier (UUID v7) of the stored cover</param>
+    /// <param name="id">Identifier (UUID v7) the command uses for the cover</param>
     /// <param name="file">File</param>
-    /// <returns>The outcome</returns>
-    public async Task<CoverUploadStatus> UploadAsync(Guid id, IBrowserFile file)
+    /// <returns>The image, or <see langword="null"/> if the file cannot be read or used as cover</returns>
+    public async Task<CoverUpload?> PrepareAsync(Guid id, IBrowserFile file)
     {
         // Browsers report an empty content type for files they do not know.
         if (MediaTypeHeaderValue.TryParse(file.ContentType, out var contentType) == false)
         {
-            return CoverUploadStatus.Refused;
+            return null;
         }
 
         var isScalingRequired = file.Size > CoverLimits.MaxImageSize;
@@ -92,11 +93,11 @@ public sealed class CoverClient
         if (isScalingRequired
             && (file.Size > MaxSourceSize || IsScalable(contentType) == false))
         {
-            return CoverUploadStatus.Refused;
+            return null;
         }
 
         // The browser finds the file through the input element, which is gone once the user has left the page. The file is therefore read
-        // at once, and scaled down and sent from memory.
+        // at once and scaled down from memory.
         var data = await ReadAsync(file);
 
         if (isScalingRequired && data != null)
@@ -106,8 +107,50 @@ public sealed class CoverClient
         }
 
         return data == null
-                   ? CoverUploadStatus.Refused
-                   : await SendAsync(id, data, contentType);
+                   ? null
+                   : new CoverUpload
+                     {
+                         Id = id,
+                         ContentType = contentType.ToString(),
+                         Data = data
+                     };
+    }
+
+    /// <summary>
+    /// Stores an image on the server. Repeating the upload of the same image is harmless.
+    /// </summary>
+    /// <param name="cover">Image</param>
+    /// <returns>The outcome</returns>
+    public async Task<CoverUploadStatus> UploadAsync(CoverUpload cover)
+    {
+        try
+        {
+            using (var content = new ByteArrayContent(cover.Data))
+            {
+                content.Headers.ContentType = MediaTypeHeaderValue.Parse(cover.ContentType);
+
+                using (var response = await _client.PutAsync($"{CoversPath}/{cover.Id}", content))
+                {
+                    return response.StatusCode switch
+                           {
+                               HttpStatusCode.Created or HttpStatusCode.NoContent => CoverUploadStatus.Stored,
+                               HttpStatusCode.Conflict => CoverUploadStatus.Conflict,
+                               HttpStatusCode.RequestEntityTooLarge => CoverUploadStatus.TooLarge,
+                               HttpStatusCode.UnsupportedMediaType => CoverUploadStatus.Unsupported,
+                               _ => CoverUploadStatus.Failed
+                           };
+                }
+            }
+        }
+        catch (HttpRequestException)
+        {
+            return CoverUploadStatus.Failed;
+        }
+        catch (OperationCanceledException)
+        {
+            // The timeout of the client cancels the request.
+            return CoverUploadStatus.Failed;
+        }
     }
 
     /// <summary>
@@ -169,43 +212,6 @@ public sealed class CoverClient
         catch (JSException)
         {
             return null;
-        }
-    }
-
-    /// <summary>
-    /// Sends an image to the server
-    /// </summary>
-    /// <param name="id">Identifier of the cover</param>
-    /// <param name="data">Image</param>
-    /// <param name="contentType">Content type of the image</param>
-    /// <returns>The outcome</returns>
-    private async Task<CoverUploadStatus> SendAsync(Guid id, byte[] data, MediaTypeHeaderValue contentType)
-    {
-        try
-        {
-            using (var content = new ByteArrayContent(data))
-            {
-                content.Headers.ContentType = contentType;
-
-                using (var response = await _client.PutAsync($"{CoversPath}/{id}", content))
-                {
-                    return response.StatusCode switch
-                           {
-                               HttpStatusCode.Created or HttpStatusCode.NoContent => CoverUploadStatus.Stored,
-                               HttpStatusCode.Conflict or HttpStatusCode.RequestEntityTooLarge or HttpStatusCode.UnsupportedMediaType => CoverUploadStatus.Refused,
-                               _ => CoverUploadStatus.Failed
-                           };
-                }
-            }
-        }
-        catch (HttpRequestException)
-        {
-            return CoverUploadStatus.Failed;
-        }
-        catch (OperationCanceledException)
-        {
-            // The timeout of the client cancels the request.
-            return CoverUploadStatus.Failed;
         }
     }
 

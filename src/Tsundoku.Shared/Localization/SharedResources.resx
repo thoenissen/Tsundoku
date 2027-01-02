@@ -65,6 +65,9 @@
   <data name="Account.SignOut" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="Account.ConfirmSignOut" xml:space="preserve">
+    <value>Changes that have not been sent yet: {0}. They are lost when you sign out. Sign out anyway?</value>
+  </data>
   <data name="Account.ServerUnavailable" xml:space="preserve">
     <value>The server cannot be reached.</value>
   </data>
@@ -452,9 +455,6 @@
   <data name="AddSeries.ConnectionFailed" xml:space="preserve">
     <value>The server could not be reached. Nothing has been created yet.</value>
   </data>
-  <data name="AddSeries.CreateUnconfirmed" xml:space="preserve">
-    <value>It is not certain that everything was saved. Try again; nothing will be created twice.</value>
-  </data>
   <data name="AddSeries.NotCreated" xml:space="preserve">
     <value>The series could not be created. It is not part of the collection.</value>
   </data>
@@ -626,9 +626,6 @@
   <data name="SeriesDetail.NotSaved" xml:space="preserve">
     <value>The change could not be saved.</value>
   </data>
-  <data name="SeriesDetail.Unconfirmed" xml:space="preserve">
-    <value>It is not certain that everything was saved. Try again; nothing will be applied twice.</value>
-  </data>
   <data name="SeriesDetail.Incomplete" xml:space="preserve">
     <value>Not everything could be saved, because the entry was deleted in the meantime.</value>
   </data>
@@ -703,9 +700,6 @@
   </data>
   <data name="VolumeDetail.CoverRefused" xml:space="preserve">
     <value>This file cannot be used as cover. Choose a JPEG, PNG or WebP image of at most {0} MB.</value>
-  </data>
-  <data name="VolumeDetail.CoverNotUploaded" xml:space="preserve">
-    <value>The cover could not be uploaded. Please choose the image again.</value>
   </data>
   <data name="VolumeDetail.OrderHistory" xml:space="preserve">
     <value>Order history</value>
@@ -992,6 +986,9 @@
   <data name="Scan.Received" xml:space="preserve">
     <value>Marked as received</value>
   </data>
+  <data name="Scan.ReceiptWaiting" xml:space="preserve">
+    <value>Not sent yet. The change is sent as soon as the server can be reached.</value>
+  </data>
   <data name="Scan.AlreadyReceived" xml:space="preserve">
     <value>Already received. Nothing was changed.</value>
   </data>
@@ -1056,13 +1053,16 @@
     <value>The scan was added to the unresolved scans.</value>
   </data>
   <data name="Scan.NotSent" xml:space="preserve">
-    <value>The scan has not been sent yet. It is lost if the app is reloaded or closed while it is offline.</value>
+    <value>The scan is stored on this device and is sent as soon as the server can be reached.</value>
   </data>
   <data name="Scan.NotStored" xml:space="preserve">
     <value>The scan could not be saved. It is lost if the app is reloaded or closed.</value>
   </data>
   <data name="Scan.Assigning" xml:space="preserve">
     <value>The ISBN is being assigned…</value>
+  </data>
+  <data name="Scan.AssignmentWaiting" xml:space="preserve">
+    <value>The assignment has not been confirmed yet. The volume is received as soon as the server has answered. If you close the app before that, the scan stays in the list and you can receive the volume there.</value>
   </data>
   <data name="Scan.DismissFailed" xml:space="preserve">
     <value>The scan could not be dismissed.</value>
@@ -1144,5 +1144,44 @@
   </data>
   <data name="IsbnAssignment.CoverMissing" xml:space="preserve">
     <value>The cover could not be added. You can add one on the page of the volume.</value>
+  </data>
+  <data name="Outbox.Waiting" xml:space="preserve">
+    <value>Changes waiting to be sent: {0}</value>
+  </data>
+  <data name="Outbox.StorageFailed" xml:space="preserve">
+    <value>These changes cannot be stored on this device. They are lost if the app is closed before they are sent.</value>
+  </data>
+  <data name="Outbox.RefusedTitle" xml:space="preserve">
+    <value>Not everything was saved</value>
+  </data>
+  <data name="Outbox.Dismiss" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Outbox.Deleted" xml:space="preserve">
+    <value>The change was not saved because the entry was deleted in the meantime.</value>
+  </data>
+  <data name="Outbox.Order" xml:space="preserve">
+    <value>Order at {0}</value>
+  </data>
+  <data name="Outbox.UnknownSubject" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Outbox.Cover" xml:space="preserve">
+    <value>Cover of {0}</value>
+  </data>
+  <data name="Outbox.CoverTooLarge" xml:space="preserve">
+    <value>The cover was not accepted because the image is larger than {0} MB. Nothing else was lost; the previous cover is kept.</value>
+  </data>
+  <data name="Outbox.CoverUnsupported" xml:space="preserve">
+    <value>The cover was not accepted because the file is not a JPEG, PNG or WebP image. Nothing else was lost; the previous cover is kept.</value>
+  </data>
+  <data name="Outbox.CoverConflict" xml:space="preserve">
+    <value>The cover could not be stored. Choose the image again.</value>
+  </data>
+  <data name="Outbox.CoverUnreadable" xml:space="preserve">
+    <value>The cover was not saved because the image could not be read or is not a JPEG, PNG or WebP image. Choose it again.</value>
+  </data>
+  <data name="Outbox.CoverWaiting" xml:space="preserve">
+    <value>The new cover is shown here as soon as it has been uploaded.</value>
   </data>
 </root>

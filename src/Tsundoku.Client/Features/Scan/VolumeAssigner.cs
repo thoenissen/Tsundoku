@@ -12,7 +12,8 @@ namespace Tsundoku.Client.Features.Scan;
 /// </summary>
 /// <remarks>
 /// As a service it finishes an assignment after the user has left the page or scanned the next book. The volume is received after the
-/// answer, so a rejected assignment never receives a volume.
+/// answer, so a rejected assignment never receives a volume. The scan is resolved after the receipt: if the app is closed while the
+/// assignment waits for its answer, the scan stays open, and the user can receive the volume from there.
 /// </remarks>
 public sealed class VolumeAssigner
 {
@@ -34,9 +35,9 @@ public sealed class VolumeAssigner
     private readonly MetadataClient _metadataClient;
 
     /// <summary>
-    /// Keeps the running and unanswered assignments
+    /// Keeps the unanswered assignments
     /// </summary>
-    private readonly UnresolvedScanQueue _queue;
+    private readonly UnresolvedScanTracker _tracker;
 
     /// <summary>
     /// Receives the volumes
@@ -53,14 +54,14 @@ public sealed class VolumeAssigner
     /// <param name="store">Collection containing the volumes</param>
     /// <param name="dispatcher">Changes the collection</param>
     /// <param name="metadataClient">Stores the covers of the lookup</param>
-    /// <param name="queue">Keeps the running and unanswered assignments</param>
+    /// <param name="tracker">Keeps the unanswered assignments</param>
     /// <param name="session">Receives the volumes</param>
-    public VolumeAssigner(CollectionStore store, CommandDispatcher dispatcher, MetadataClient metadataClient, UnresolvedScanQueue queue, ScanSession session)
+    public VolumeAssigner(CollectionStore store, CommandDispatcher dispatcher, MetadataClient metadataClient, UnresolvedScanTracker tracker, ScanSession session)
     {
         _store = store;
         _dispatcher = dispatcher;
         _metadataClient = metadataClient;
-        _queue = queue;
+        _tracker = tracker;
         _session = session;
     }
 
@@ -94,12 +95,12 @@ public sealed class VolumeAssigner
     /// </remarks>
     public async Task AssignAsync(string isbn, VolumeDto volume, bool takesCover, DateOnly? releaseDate)
     {
-        if (_queue.BeginAssignment(isbn, volume.Id, takesCover) is not { } assignment)
+        if (_tracker.BeginAssignment(isbn, volume.Id, takesCover) is not { } assignment)
         {
             return;
         }
 
-        await _queue.WaitUntilSentAsync(isbn);
+        Guid? storedCoverImageId = null;
 
         if (takesCover)
         {
@@ -107,7 +108,7 @@ public sealed class VolumeAssigner
 
             if (await _metadataClient.StoreCoverAsync(isbn, coverImageId))
             {
-                assignment.CoverImageId = coverImageId;
+                storedCoverImageId = coverImageId;
             }
         }
 
@@ -119,9 +120,7 @@ public sealed class VolumeAssigner
                                                                                 BaseVersion = volume.Version
                                                                             };
 
-        assignment.Commands = [command, .. _queue.CreateResolveCommands(isbn, volume.Id)];
-
-        await SendAsync(isbn, assignment);
+        await SendAsync(isbn, assignment, [command], storedCoverImageId);
     }
 
     /// <summary>
@@ -136,12 +135,10 @@ public sealed class VolumeAssigner
     {
         var volumeId = Guid.CreateVersion7();
 
-        if (_queue.BeginAssignment(isbn, volumeId, metadata?.CoverImageUrl != null) is not { } assignment)
+        if (_tracker.BeginAssignment(isbn, volumeId, metadata?.CoverImageUrl != null) is not { } assignment)
         {
             return;
         }
-
-        await _queue.WaitUntilSentAsync(isbn);
 
         var commands = new List<SyncCommand>
                        {
@@ -172,57 +169,69 @@ public sealed class VolumeAssigner
             }
         }
 
-        commands.AddRange(_queue.CreateResolveCommands(isbn, volumeId));
-
-        assignment.Commands = commands;
-
-        await SendAsync(isbn, assignment);
+        await SendAsync(isbn, assignment, commands, null);
     }
 
     /// <summary>
-    /// Sends the commands of an unanswered assignment again
+    /// Sends the commands of an assignment, waits for the answer, and if the volume has got the ISBN, adds its cover and receives it
     /// </summary>
     /// <param name="isbn">ISBN</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    public async Task RetryAsync(string isbn)
-    {
-        if (_queue.RepeatAssignment(isbn) is { } assignment)
-        {
-            await SendAsync(isbn, assignment);
-        }
-    }
-
-    /// <summary>
-    /// Sends the commands of an assignment, and if the volume has got the ISBN, adds its cover and receives it
-    /// </summary>
-    /// <param name="isbn">ISBN</param>
-    /// <param name="assignment">Running assignment</param>
+    /// <param name="assignment">Assignment</param>
+    /// <param name="commands">Commands, starting with the one that gives the ISBN to the volume, which alone decides about the success</param>
+    /// <param name="coverImageId">Identifier of the stored cover an existing volume gets, or <see langword="null"/> if there is none</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     /// <remarks>
-    /// Only the command of the volume decides about the success. Without an answer, the pull after it can show that the ISBN was assigned.
     /// The cover of an existing volume has a request of its own, because the server executes every command of a request, also after a rejected one:
-    /// the volume would get the cover of an ISBN it did not get. The assignment is running until then, so a scan of the same ISBN changes nothing.
+    /// the volume would get the cover of an ISBN it did not get. The assignment is registered until then, so a scan of the same ISBN changes nothing.
     /// </remarks>
-    private async Task SendAsync(string isbn, UnresolvedScanAssignment assignment)
+    private async Task SendAsync(string isbn, UnresolvedScanAssignment assignment, IReadOnlyList<SyncCommand> commands, Guid? coverImageId)
     {
-        var results = await _dispatcher.DispatchAsync(assignment.Commands);
-        var isAssigned = results == null
-                             ? _store.FindVolume(assignment.VolumeId)?.Isbn == isbn
-                             : results[0].Status != SyncCommandStatus.Rejected;
+        var submission = await DispatchAsync(commands);
 
-        if (isAssigned
-            && assignment.CoverImageId is { } coverImageId
-            && _store.FindVolume(assignment.VolumeId) is { CoverImageId: null } volume)
+        if (submission.Results == null)
         {
-            await _dispatcher.DispatchAsync([VolumeCommands.SetCover(volume, coverImageId)]);
+            _tracker.MarkAssignmentWaiting(assignment);
         }
 
-        _queue.EndAssignment(isbn, results, isAssigned);
+        var result = (submission.Results ?? await submission.Completion)[0];
+        var isAssigned = result.Status != SyncCommandStatus.Rejected;
+
+        // The user can have chosen a cover while the assignment was running. It is kept, also if it is not uploaded yet.
+        if (isAssigned
+            && coverImageId != null
+            && HasCover(assignment.VolumeId) == false
+            && _store.FindVolume(assignment.VolumeId) is { } volume)
+        {
+            await DispatchAsync([VolumeCommands.SetCover(volume, coverImageId.Value)]);
+        }
+
+        _tracker.EndAssignment(isbn, result);
 
         if (isAssigned)
         {
-            _session.ReceiveAssigned(isbn, assignment.IsCoverExpected && _store.FindVolume(assignment.VolumeId)?.CoverImageId == null);
+            _session.ReceiveAssigned(isbn, assignment.ConfirmedAt, assignment.IsCoverExpected && HasCover(assignment.VolumeId) == false);
         }
+    }
+
+    /// <summary>
+    /// Dispatches commands, whose rejection the scan page shows if it shows the unresolved scans
+    /// </summary>
+    /// <param name="commands">Commands</param>
+    /// <returns>The commands after the first attempt</returns>
+    private Task<CommandSubmission> DispatchAsync(IReadOnlyList<SyncCommand> commands)
+    {
+        return _dispatcher.DispatchAsync(commands, null, _ => _tracker.AreScansShown);
+    }
+
+    /// <summary>
+    /// Checks whether a volume has a cover or gets one as soon as it is uploaded
+    /// </summary>
+    /// <param name="volumeId">Identifier of the volume</param>
+    /// <returns><see langword="true"/> if the volume must not get the cover of the lookup</returns>
+    private bool HasCover(Guid volumeId)
+    {
+        return _store.FindVolume(volumeId)?.CoverImageId != null
+               || _store.HasWaitingCover(volumeId);
     }
 
     #endregion // Methods

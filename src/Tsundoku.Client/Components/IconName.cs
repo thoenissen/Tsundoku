@@ -68,5 +68,10 @@ public enum IconName
     /// <summary>
     /// Volume a user is currently reading
     /// </summary>
-    Reading
+    Reading,
+
+    /// <summary>
+    /// Changes that are not sent yet
+    /// </summary>
+    Waiting
 }

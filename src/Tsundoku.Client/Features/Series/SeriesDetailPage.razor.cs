@@ -58,7 +58,7 @@ public partial class SeriesDetailPage
     public Guid Id { get; set; }
 
     /// <summary>
-    /// Client storing uploaded covers
+    /// Prepares chosen files as covers
     /// </summary>
     [Inject]
     public required CoverClient CoverClient { get; set; }
@@ -102,10 +102,8 @@ public partial class SeriesDetailPage
     private string? ProblemText => _problem switch
                                    {
                                        SeriesDetailProblem.NotSaved => L["SeriesDetail.NotSaved"].Value,
-                                       SeriesDetailProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
                                        SeriesDetailProblem.Incomplete => L["SeriesDetail.Incomplete"].Value,
                                        SeriesDetailProblem.CoverRefused => L["VolumeDetail.CoverRefused", CoverLimits.MaxImageMegabytes].Value,
-                                       SeriesDetailProblem.CoverNotUploaded => L["VolumeDetail.CoverNotUploaded"].Value,
                                        SeriesDetailProblem.CoverUnavailable => L["SeriesDetail.CoverUnavailable"].Value,
                                        SeriesDetailProblem.CoverNotLoaded => L["SeriesDetail.CoverNotLoaded"].Value,
                                        _ => null
@@ -275,19 +273,10 @@ public partial class SeriesDetailPage
 
         var file = arguments.File;
         var coverImageId = Guid.CreateVersion7();
-        var status = CoverUploadStatus.Failed;
 
-        await PrepareAndSubmitAsync(async () =>
-                                    {
-                                        status = await CoverClient.UploadAsync(coverImageId, file);
-
-                                        return status == CoverUploadStatus.Stored
-                                                   ? [SeriesCommands.SetCover(series, coverImageId)]
-                                                   : null;
-                                    },
-                                    () => _problem = status == CoverUploadStatus.Refused
-                                                         ? SeriesDetailProblem.CoverRefused
-                                                         : SeriesDetailProblem.CoverNotUploaded);
+        await SubmitCoverAsync(SeriesCommands.SetCover(series, coverImageId),
+                               () => CoverClient.PrepareAsync(coverImageId, file),
+                               () => _problem = SeriesDetailProblem.CoverRefused);
     }
 
     /// <summary>
@@ -319,7 +308,7 @@ public partial class SeriesDetailPage
     }
 
     /// <summary>
-    /// Opens the collection if the series was deleted, also if the answer was lost but the collection already shows the deletion
+    /// Opens the collection if the series was deleted, also if the server has not answered yet
     /// </summary>
     /// <param name="commands">Commands of the change</param>
     /// <returns><see langword="true"/> if the collection was opened, so there is nothing more to show</returns>
@@ -337,9 +326,9 @@ public partial class SeriesDetailPage
     }
 
     /// <summary>
-    /// Shows the answer of the server
+    /// Closes the form and the selection and shows the answer of the server
     /// </summary>
-    /// <param name="results">Results of the commands</param>
+    /// <param name="results">Results of the commands; empty if the change is still waiting to be sent, which is no problem</param>
     private void ShowResults(IReadOnlyList<SyncCommandResult> results)
     {
         CloseEditor();
@@ -379,7 +368,7 @@ public partial class SeriesDetailPage
     /// </remarks>
     protected override object GetControls()
     {
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, Series?.CoverImageId != null, _isSelecting, _problem);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Series != null, GetOpenEditor(), _editorEditionId, Series?.CoverImageId != null, Store.HasWaitingCover(Id), (_isSelecting, _problem));
     }
 
     /// <inheritdoc/>
@@ -393,15 +382,7 @@ public partial class SeriesDetailPage
                 }
                 break;
 
-            case SubmissionOutcome.Unanswered:
-                {
-                    if (LeaveAfterDeletion(commands) == false)
-                    {
-                        _problem = SeriesDetailProblem.Unconfirmed;
-                    }
-                }
-                break;
-
+            case SubmissionOutcome.Waiting:
             case SubmissionOutcome.Answered:
                 {
                     if (LeaveAfterDeletion(commands) == false)

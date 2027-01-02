@@ -1,0 +1,8 @@
+@if (Store.WaitingCount is > 0 and var count)
+{
+    <span class="outbox-status" title="@L["Outbox.Waiting", count]">
+        <Icon Name="IconName.Waiting" />
+        <span aria-hidden="true">@count</span>
+        <span class="visually-hidden">@L["Outbox.Waiting", count]</span>
+    </span>
+}

@@ -6,10 +6,11 @@ using Tsundoku.Shared.Features.Volumes;
 namespace Tsundoku.Client.Features.Scan;
 
 /// <summary>
-/// Scans of the user with their mode, results and receipts, which are kept until the application is reloaded or closed
+/// Scans of the user with their mode, results and the list of the receipts, which are kept until the application is reloaded or closed
 /// </summary>
 /// <remarks>
-/// A request outlives the page, and several volumes can be received while earlier requests are unanswered.
+/// A request outlives the page, and several volumes can be received while earlier requests are unanswered. An unanswered change is kept by the
+/// outbox: it is sent again automatically, also after a restart, and the session takes over the answer however late it comes.
 /// </remarks>
 public sealed class ScanSession
 {
@@ -28,7 +29,7 @@ public sealed class ScanSession
     /// <summary>
     /// Records the scans of unknown ISBNs
     /// </summary>
-    private readonly UnresolvedScanQueue _queue;
+    private readonly UnresolvedScanTracker _tracker;
 
     /// <summary>
     /// Receipts, starting with the newest, with at most one per volume
@@ -44,12 +45,12 @@ public sealed class ScanSession
     /// </summary>
     /// <param name="store">Collection containing the volumes</param>
     /// <param name="dispatcher">Changes the collection</param>
-    /// <param name="queue">Records the scans of unknown ISBNs</param>
-    public ScanSession(CollectionStore store, CommandDispatcher dispatcher, UnresolvedScanQueue queue)
+    /// <param name="tracker">Records the scans of unknown ISBNs</param>
+    public ScanSession(CollectionStore store, CommandDispatcher dispatcher, UnresolvedScanTracker tracker)
     {
         _store = store;
         _dispatcher = dispatcher;
-        _queue = queue;
+        _tracker = tracker;
 
         _store.Changed += UpdateReceivedAt;
     }
@@ -64,8 +65,8 @@ public sealed class ScanSession
     public event Action? Changed;
 
     /// <summary>
-    /// Raised when a receipt turns out as not saved or not confirmed after the scan. Not raised after an undo or a repetition, because
-    /// the user is then looking at the entry.
+    /// Raised when the server has rejected a receipt after the scan. Not raised after an undo, because the user is then looking at the entry,
+    /// and not for a receipt that is only waiting to be sent.
     /// </summary>
     public event Action? ReceiptFailed;
 
@@ -151,7 +152,7 @@ public sealed class ScanSession
     public ReceiveOutcome Receive(string isbn)
     {
         // While the ISBN is being assigned, the store already shows the volume with it, but the server can still reject the assignment.
-        var volume = _queue.IsAssigning(isbn)
+        var volume = _tracker.IsAssigning(isbn)
                          ? null
                          : _store.FindVolumeByIsbn(isbn);
 
@@ -159,14 +160,14 @@ public sealed class ScanSession
         {
             LastResult = CreateUnknownResult(isbn);
 
-            _queue.Record(isbn);
+            _tracker.Record(isbn);
 
             NotifyChanged();
 
             return ReceiveOutcome.UnknownIsbn;
         }
 
-        var result = CreateResult(isbn, volume, false, false);
+        var result = CreateResult(isbn, volume, null, false);
 
         LastResult = result;
 
@@ -180,18 +181,20 @@ public sealed class ScanSession
     /// Marks a volume as received after an ISBN was assigned to it, unless it was already received
     /// </summary>
     /// <param name="isbn">ISBN</param>
+    /// <param name="confirmedAt">Point in time at which the user confirmed the assignment, which becomes the one of the receipt</param>
     /// <param name="isCoverMissing">Whether the volume was created or has got its ISBN without the cover of the lookup it should get</param>
     /// <remarks>
-    /// The result is only shown if the user has not scanned another book or switched the mode in the meantime.
+    /// The result is only shown if the user has not scanned another book or switched the mode in the meantime. The scans are resolved after
+    /// the receipt, so that at any time either the receipt is stored or the scans are still open.
     /// </remarks>
-    public void ReceiveAssigned(string isbn, bool isCoverMissing)
+    public void ReceiveAssigned(string isbn, DateTimeOffset confirmedAt, bool isCoverMissing)
     {
         if (_store.FindVolumeByIsbn(isbn) is not { } volume)
         {
             return;
         }
 
-        var result = CreateResult(isbn, volume, true, isCoverMissing);
+        var result = CreateResult(isbn, volume, confirmedAt, isCoverMissing);
 
         if (Mode == ScanMode.Receive
             && (LastResult == null || LastResult.Isbn == isbn))
@@ -238,31 +241,8 @@ public sealed class ScanSession
     public bool CanUndo(ScanReceipt receipt)
     {
         return receipt.IsRunning == false
-               && receipt.Problem == ScanReceiptProblem.None
-               && receipt.IsOwn
+               && receipt is { Problem: ScanReceiptProblem.None, IsOwn: true }
                && IsCurrent(receipt, _store.FindVolume(receipt.Volume.Id));
-    }
-
-    /// <summary>
-    /// Checks whether the last change of a receipt is unanswered and can be sent again, also while this is being done
-    /// </summary>
-    /// <param name="receipt">Receipt</param>
-    /// <returns><see langword="true"/> if the change can be repeated</returns>
-    /// <remarks>
-    /// An undo is not repeated if the store shows another receipt: if the server has not stored the undo, it would revert this one.
-    /// </remarks>
-    public bool CanRetry(ScanReceipt receipt)
-    {
-        if (receipt.Problem != ScanReceiptProblem.Unconfirmed)
-        {
-            return false;
-        }
-
-        var volume = _store.FindVolume(receipt.Volume.Id);
-
-        return receipt.IsUndo == false
-               || volume?.Status != VolumeStatus.Received
-               || IsCurrent(receipt, volume);
     }
 
     /// <summary>
@@ -292,18 +272,6 @@ public sealed class ScanSession
     }
 
     /// <summary>
-    /// Sends the last change of a receipt again if this is possible and not being done yet
-    /// </summary>
-    /// <param name="receipt">Receipt</param>
-    public void Retry(ScanReceipt receipt)
-    {
-        if (receipt.IsRunning == false && CanRetry(receipt))
-        {
-            _ = SendAsync(receipt, false);
-        }
-    }
-
-    /// <summary>
     /// Creates the result of an ISBN no volume has
     /// </summary>
     /// <param name="isbn">ISBN</param>
@@ -320,60 +288,34 @@ public sealed class ScanSession
     /// <summary>
     /// Gets the problem of a change from the answer of the server
     /// </summary>
-    /// <param name="results">Results of the commands, or <see langword="null"/> if the server did not answer</param>
+    /// <param name="results">Results of the commands</param>
     /// <returns>The problem</returns>
-    /// <remarks>
-    /// Without an answer, the store is no evidence that the change was saved: if the pull failed as well, it can show an old status.
-    /// </remarks>
-    private static ScanReceiptProblem GetProblem(IReadOnlyList<SyncCommandResult>? results)
+    private static ScanReceiptProblem GetProblem(IReadOnlyList<SyncCommandResult> results)
     {
-        if (results == null)
-        {
-            return ScanReceiptProblem.Unconfirmed;
-        }
-
         return results.Any(result => result.Status == SyncCommandStatus.Rejected)
                    ? ScanReceiptProblem.NotSaved
                    : ScanReceiptProblem.None;
     }
 
     /// <summary>
-    /// Creates the receipt of a scanned volume
+    /// Creates the receipt of a volume that is not received yet
     /// </summary>
     /// <param name="volume">Volume as the store shows it</param>
-    /// <param name="unconfirmedReceipt">Earlier receipt of the volume if its last change is unconfirmed; otherwise <see langword="null"/></param>
+    /// <param name="confirmedAt">Point in time of the receipt, or <see langword="null"/> if it is the current one</param>
     /// <returns>The receipt</returns>
-    private static ScanReceipt CreateReceipt(VolumeDto volume, ScanReceipt? unconfirmedReceipt)
+    private static ScanReceipt CreateReceipt(VolumeDto volume, DateTimeOffset? confirmedAt)
     {
-        // Only an undo of an own receipt can be continued. If the receipt itself is unconfirmed, it may be the one of somebody else.
-        var undoneReceipt = unconfirmedReceipt?.IsOwn == true
-                                ? unconfirmedReceipt
-                                : null;
-        var isStillReceived = undoneReceipt != null && IsCurrent(undoneReceipt, volume);
-
-        // The first of two commands has set the volume to ordered, and the second one is based on the resulting version.
-        var isPartlyUndone = undoneReceipt is { Commands.Count: > 1 }
-                             && volume.Status == VolumeStatus.Ordered
-                             && volume.Version == undoneReceipt.Commands[1].BaseVersion;
-
-        long? receivedVersion = volume.Status == VolumeStatus.Received
-                                    ? null
-                                    : volume.Version + 1;
-
-        // Always a new command: the server would answer a repeated one as a duplicate, even if the volume was changed again after it.
         return new ScanReceipt
                {
                    Volume = volume,
-                   PreviousStatus = undoneReceipt != null && (isStillReceived || isPartlyUndone)
-                                        ? undoneReceipt.PreviousStatus
-                                        : volume.Status,
-                   ReceivedVersion = isStillReceived
-                                         ? volume.Version
-                                         : receivedVersion,
-                   ReceivedAt = isStillReceived
-                                    ? undoneReceipt?.ReceivedAt
-                                    : null,
-                   Commands = [VolumeCommands.MarkReceived(volume)]
+                   PreviousStatus = volume.Status,
+                   ReceivedVersion = volume.Version + 1,
+                   Commands = [
+                                  VolumeCommands.MarkReceived(volume) with
+                                                                      {
+                                                                          ReceivedAt = confirmedAt
+                                                                      }
+                              ]
                };
     }
 
@@ -399,19 +341,18 @@ public sealed class ScanSession
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <param name="volume">Volume with the ISBN as the store shows it</param>
-    /// <param name="isAssigned">Whether the ISBN was assigned to the volume right before</param>
+    /// <param name="confirmedAt">Point in time at which the user confirmed that the volume gets the ISBN, or <see langword="null"/> if it already had it</param>
     /// <param name="isCoverMissing">Whether the volume was created or has got its ISBN without the cover of the lookup it should get</param>
     /// <returns>The result; the receipt is not sent yet</returns>
-    private ReceiveResult CreateResult(string isbn, VolumeDto volume, bool isAssigned, bool isCoverMissing)
+    private ReceiveResult CreateResult(string isbn, VolumeDto volume, DateTimeOffset? confirmedAt, bool isCoverMissing)
     {
         var earlierReceipt = _receipts.Find(receipt => receipt.Volume.Id == volume.Id);
 
-        // The shown status is not reliable as long as a change is unconfirmed: the server may have stored an undo whose answer was lost.
-        var isUnconfirmed = earlierReceipt?.Problem == ScanReceiptProblem.Unconfirmed;
-        var isReceived = volume.Status == VolumeStatus.Received && isUnconfirmed == false;
+        // The store shows waiting changes in their order, so its status is the one the next command meets.
+        var isReceived = volume.Status == VolumeStatus.Received;
         var receipt = isReceived
                           ? earlierReceipt
-                          : CreateReceipt(volume, isUnconfirmed ? earlierReceipt : null);
+                          : CreateReceipt(volume, confirmedAt);
 
         if (isReceived == false && receipt != null)
         {
@@ -431,7 +372,7 @@ public sealed class ScanSession
                                  : ReceiveOutcome.Received,
                    Volume = volume,
                    Receipt = receipt,
-                   IsAssigned = isAssigned,
+                   IsAssigned = confirmedAt != null,
                    IsCoverMissing = isCoverMissing
                };
     }
@@ -459,9 +400,9 @@ public sealed class ScanSession
     /// <param name="volume">Volume with the ISBN</param>
     private void ResolveScans(string isbn, VolumeDto volume)
     {
-        if (_queue.IsOpen(isbn))
+        if (_tracker.IsOpen(isbn))
         {
-            _ = _queue.ResolveAsync(isbn, volume.Id);
+            _ = _tracker.ResolveAsync(isbn, volume.Id);
         }
     }
 
@@ -469,17 +410,17 @@ public sealed class ScanSession
     /// Checks whether the answer of the server proves that the current receipt of the volume was made by scanning
     /// </summary>
     /// <param name="receipt">Receipt whose scan was answered</param>
-    /// <param name="results">Results of its commands, or <see langword="null"/> if the server did not answer</param>
+    /// <param name="results">Results of its commands</param>
     /// <returns><see langword="true"/> if it is proven</returns>
     /// <remarks>
     /// <see cref="SyncCommandStatus.Conflict"/> means that the volume had been changed elsewhere, perhaps to received.
     /// <see cref="SyncCommandStatus.Duplicate"/> hides whether the lost first answer was a conflict.
-    /// <see cref="SyncCommandStatus.Applied"/> alone is not enough: the command was based on an earlier change that may have been lost, so the
+    /// <see cref="SyncCommandStatus.Applied"/> alone is not enough: somebody else can have changed the volume again before the pull, so the
     /// store also has to show the version that results from the receipt.
     /// </remarks>
-    private bool IsProvenOwn(ScanReceipt receipt, IReadOnlyList<SyncCommandResult>? results)
+    private bool IsProvenOwn(ScanReceipt receipt, IReadOnlyList<SyncCommandResult> results)
     {
-        return results?.All(result => result.Status == SyncCommandStatus.Applied) == true
+        return results.All(result => result.Status == SyncCommandStatus.Applied)
                && IsCurrent(receipt, _store.FindVolume(receipt.Volume.Id));
     }
 
@@ -499,7 +440,7 @@ public sealed class ScanSession
     }
 
     /// <summary>
-    /// Sends the commands of a receipt and takes over the answer, unless a newer scan has replaced the receipt in the meantime
+    /// Sends the commands of a receipt, waits for the answer and takes it over, unless a newer scan has replaced the receipt in the meantime
     /// </summary>
     /// <param name="receipt">Receipt</param>
     /// <param name="isScan">Whether a scan has started the change</param>
@@ -510,9 +451,20 @@ public sealed class ScanSession
 
         NotifyChanged();
 
-        var results = await _dispatcher.DispatchAsync(receipt.Commands);
+        // The open page shows a rejected receipt of the list in every mode.
+        var submission = await _dispatcher.DispatchAsync(receipt.Commands, null, _ => _tracker.IsPageOpen && _receipts.Contains(receipt));
+
+        if (submission.Results == null)
+        {
+            receipt.IsWaiting = true;
+
+            NotifyChanged();
+        }
+
+        var results = submission.Results ?? await submission.Completion;
 
         receipt.IsRunning = false;
+        receipt.IsWaiting = false;
         receipt.Problem = GetProblem(results);
 
         // An undo is only sent for an own receipt, which stays one whatever the answer to the undo is.

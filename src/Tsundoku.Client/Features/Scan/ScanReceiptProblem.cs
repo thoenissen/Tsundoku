@@ -13,10 +13,5 @@ public enum ScanReceiptProblem
     /// <summary>
     /// The server rejected the change, because the volume was deleted
     /// </summary>
-    NotSaved,
-
-    /// <summary>
-    /// The server did not answer, so the change may or may not have been saved
-    /// </summary>
-    Unconfirmed
+    NotSaved
 }

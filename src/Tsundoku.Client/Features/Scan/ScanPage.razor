@@ -57,7 +57,7 @@ else
 
         if (Session.Receipts.Count > 0)
         {
-            <ScanReceiptList Receipts="Session.Receipts" IsLocked="IsLocked" OnUndone="Undo" OnRetried="Retry" />
+            <ScanReceiptList Receipts="Session.Receipts" IsLocked="IsLocked" OnUndone="Undo" />
         }
 
         if (UnresolvedScans is { Count: > 0 } unresolvedScans)

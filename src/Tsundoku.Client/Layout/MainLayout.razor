@@ -1,3 +1,4 @@
+@using Tsundoku.Client.Features.Sync
 @inherits LayoutComponentBase
 
 <div class="app-shell">
@@ -8,6 +9,7 @@
         </a>
         <AuthorizeView>
             <Authorized>
+                <OutboxStatus />
                 <span class="app-bar__user">@context.User.Identity?.Name</span>
                 <SignOutForm IsIconOnly="true" />
             </Authorized>
@@ -20,5 +22,8 @@
         @Body
     </main>
 
-    <UpdateNotice />
+    <div class="app-notices">
+        <OutboxNotice />
+        <UpdateNotice />
+    </div>
 </div>

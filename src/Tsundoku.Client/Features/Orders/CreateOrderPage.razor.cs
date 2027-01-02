@@ -70,13 +70,9 @@ public partial class CreateOrderPage
     /// <summary>
     /// Text describing why the order could not be created, or <see langword="null"/> if there is nothing to describe
     /// </summary>
-    /// <remarks>
-    /// The problem comes first, so that a volume that becomes unavailable does not hide the button that repeats an unanswered order.
-    /// </remarks>
     private string? ProblemText => _problem switch
                                    {
                                        CreateOrderProblem.NotCreated => L["CreateOrder.NotCreated"].Value,
-                                       CreateOrderProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
                                        _ => _isValidated && Draft?.IsValid(Store) == false
                                                 ? L["CreateOrder.InputInvalid"].Value
                                                 : null
@@ -177,22 +173,10 @@ public partial class CreateOrderPage
                 }
                 break;
 
-            case SubmissionOutcome.Unanswered:
-                {
-                    // The order is only part of the collection if the server has stored it before the answer was lost.
-                    if (Store.FindOrder(commands[0].EntityId) is { } order)
-                    {
-                        OpenOrder(order.Id);
-                    }
-                    else
-                    {
-                        _problem = CreateOrderProblem.Unconfirmed;
-                    }
-                }
-                break;
-
+            case SubmissionOutcome.Waiting:
             case SubmissionOutcome.Answered:
                 {
+                    // Without an answer the results are empty. The order is part of the collection and is sent later.
                     if (results.Any(result => result.Status == SyncCommandStatus.Rejected))
                     {
                         _problem = CreateOrderProblem.NotCreated;

@@ -20,7 +20,7 @@ namespace Tsundoku.Client.Features.Volumes;
 /// Shows all values of a volume and changes them
 /// </summary>
 /// <remarks>
-/// The components of the page only raise events. The page sends all commands, so that it never sends new ones while others are unanswered.
+/// The components of the page only raise events. The page sends all commands, so that it never sends new ones while others are being sent.
 /// </remarks>
 public partial class VolumeDetailPage
 {
@@ -62,7 +62,7 @@ public partial class VolumeDetailPage
     public Guid Id { get; set; }
 
     /// <summary>
-    /// Client storing the covers
+    /// Prepares chosen files as covers
     /// </summary>
     [Inject]
     public required CoverClient CoverClient { get; set; }
@@ -163,10 +163,8 @@ public partial class VolumeDetailPage
     private string? ProblemText => _problem switch
                                    {
                                        VolumeDetailProblem.NotSaved => L["SeriesDetail.NotSaved"].Value,
-                                       VolumeDetailProblem.Unconfirmed => L["SeriesDetail.Unconfirmed"].Value,
                                        VolumeDetailProblem.DuplicateIsbn => L["VolumeDetail.DuplicateIsbn"].Value,
                                        VolumeDetailProblem.CoverRefused => L["VolumeDetail.CoverRefused", CoverLimits.MaxImageMegabytes].Value,
-                                       VolumeDetailProblem.CoverNotUploaded => L["VolumeDetail.CoverNotUploaded"].Value,
                                        _ => null
                                    };
 
@@ -261,23 +259,14 @@ public partial class VolumeDetailPage
 
         var file = arguments.File;
         var coverImageId = Guid.CreateVersion7();
-        var status = CoverUploadStatus.Failed;
 
-        await PrepareAndSubmitAsync(async () =>
-                                    {
-                                        status = await CoverClient.UploadAsync(coverImageId, file);
-
-                                        return status == CoverUploadStatus.Stored
-                                                   ? [VolumeCommands.SetCover(volume, coverImageId)]
-                                                   : null;
-                                    },
-                                    () => _problem = status == CoverUploadStatus.Refused
-                                                         ? VolumeDetailProblem.CoverRefused
-                                                         : VolumeDetailProblem.CoverNotUploaded);
+        await SubmitCoverAsync(VolumeCommands.SetCover(volume, coverImageId),
+                               () => CoverClient.PrepareAsync(coverImageId, file),
+                               () => _problem = VolumeDetailProblem.CoverRefused);
     }
 
     /// <summary>
-    /// Opens the series if the volume was deleted, also if the answer was lost but the collection already shows the deletion
+    /// Opens the series if the volume was deleted, also if the server has not answered yet
     /// </summary>
     /// <param name="commands">Commands of the change</param>
     /// <returns><see langword="true"/> if the series was opened, so there is nothing more to show</returns>
@@ -296,9 +285,9 @@ public partial class VolumeDetailPage
     }
 
     /// <summary>
-    /// Shows the answer of the server
+    /// Closes the form and shows the answer of the server
     /// </summary>
-    /// <param name="results">Results of the commands</param>
+    /// <param name="results">Results of the commands; empty if the change is still waiting to be sent, which is no problem</param>
     private void ShowResults(IReadOnlyList<SyncCommandResult> results)
     {
         if (results.Any(result => result.Error == SyncCommandError.DuplicateIsbn))
@@ -348,7 +337,7 @@ public partial class VolumeDetailPage
     /// </remarks>
     protected override object GetControls()
     {
-        return (Id, Store.IsLoaded, Store.HasLoadFailed, Volume != null, _editor, _scannedIsbn, Volume?.CoverImageId != null, _problem, _userId != null, Store.GetUsers().Count);
+        return (Id, Store.IsLoaded, Store.HasLoadFailed, Volume != null, _editor, _scannedIsbn, Volume?.CoverImageId != null, Store.HasWaitingCover(Id), (_problem, _userId != null, Store.GetUsers().Count));
     }
 
     /// <inheritdoc/>
@@ -362,15 +351,7 @@ public partial class VolumeDetailPage
                 }
                 break;
 
-            case SubmissionOutcome.Unanswered:
-                {
-                    if (LeaveAfterDeletion(commands) == false)
-                    {
-                        _problem = VolumeDetailProblem.Unconfirmed;
-                    }
-                }
-                break;
-
+            case SubmissionOutcome.Waiting:
             case SubmissionOutcome.Answered:
                 {
                     if (LeaveAfterDeletion(commands) == false)

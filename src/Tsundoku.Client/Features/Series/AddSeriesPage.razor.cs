@@ -57,14 +57,6 @@ public partial class AddSeriesPage : IDisposable
     private Guid _coverImageId;
 
     /// <summary>
-    /// Commands the server did not answer, or <see langword="null"/> if there are none
-    /// </summary>
-    /// <remarks>
-    /// The same instances have to be sent again, so that the server recognizes the ones it has already applied.
-    /// </remarks>
-    private IReadOnlyList<SyncCommand>? _unconfirmedCommands;
-
-    /// <summary>
     /// Reason why the last attempt did not succeed
     /// </summary>
     private AddSeriesProblem _problem;
@@ -141,7 +133,7 @@ public partial class AddSeriesPage : IDisposable
                 return L["AddSeries.Creating"];
             }
 
-            return _problem is AddSeriesProblem.ConnectionFailed or AddSeriesProblem.CoverUnavailable or AddSeriesProblem.Unconfirmed
+            return _problem is AddSeriesProblem.ConnectionFailed or AddSeriesProblem.CoverUnavailable
                        ? L["Common.TryAgain"]
                        : L["AddSeries.Create"];
         }
@@ -154,7 +146,6 @@ public partial class AddSeriesPage : IDisposable
                                    {
                                        AddSeriesProblem.ConnectionFailed => L["AddSeries.ConnectionFailed"].Value,
                                        AddSeriesProblem.CoverUnavailable => L["AddSeries.CoverUnavailable"].Value,
-                                       AddSeriesProblem.Unconfirmed => L["AddSeries.CreateUnconfirmed"].Value,
                                        AddSeriesProblem.NotCreated => L["AddSeries.NotCreated"].Value,
                                        AddSeriesProblem.AlreadyExists => L["AddSeries.AlreadyExists"].Value,
                                        _ => null
@@ -224,17 +215,16 @@ public partial class AddSeriesPage : IDisposable
     /// </summary>
     private void ChooseOther()
     {
-        // Unconfirmed commands must not get lost, because repeating them is the only way to complete the series.
-        if (CanInteract && _unconfirmedCommands == null)
+        if (CanInteract)
         {
             _selected = null;
         }
     }
 
     /// <summary>
-    /// Creates the series with its edition and volumes, or repeats the commands the server did not answer
+    /// Creates the series with its edition and volumes
     /// </summary>
-    /// <param name="withCover">Whether the cover is stored and assigned; ignored if commands are repeated</param>
+    /// <param name="withCover">Whether the cover is stored and assigned</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task CreateAsync(bool withCover)
     {
@@ -248,7 +238,7 @@ public partial class AddSeriesPage : IDisposable
 
         try
         {
-            var commands = _unconfirmedCommands ?? await PrepareAsync(_selected, withCover);
+            var commands = await PrepareAsync(_selected, withCover);
 
             if (commands != null)
             {
@@ -327,27 +317,40 @@ public partial class AddSeriesPage : IDisposable
     }
 
     /// <summary>
-    /// Sends the commands and opens the series if it was created completely
+    /// Sends the commands and opens the series if it was created completely or the server has not answered yet
     /// </summary>
     /// <param name="commands">Commands, the first of which creates the series</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task DispatchAsync(IReadOnlyList<SyncCommand> commands)
     {
-        var results = await Dispatcher.DispatchAsync(commands);
+        var submission = await Dispatcher.DispatchAsync(commands,
+                                                        null,
+                                                        results =>
+                                                        {
+                                                            if (_isDisposed)
+                                                            {
+                                                                return false;
+                                                            }
 
-        if (results == null)
+                                                            ShowResults(commands[0].EntityId, results);
+
+                                                            return true;
+                                                        });
+
+        if (submission.Results == null)
         {
-            _unconfirmedCommands = commands;
-            _problem = AddSeriesProblem.Unconfirmed;
-
-            return;
+            // The collection already shows the series, and the commands are sent again automatically.
+            OpenSeries(commands[0].EntityId);
         }
+    }
 
-        // The server evaluates rejected commands again, so repeating them would fail for the same reason.
-        _unconfirmedCommands = null;
-
-        var seriesId = commands[0].EntityId;
-
+    /// <summary>
+    /// Shows the answer of the server
+    /// </summary>
+    /// <param name="seriesId">Identifier of the series</param>
+    /// <param name="results">Results of the commands, the first of which creates the series</param>
+    private void ShowResults(Guid seriesId, IReadOnlyList<SyncCommandResult> results)
+    {
         if (results[0].Error == SyncCommandError.DuplicateAniListMediaId)
         {
             OpenExistingSeries();

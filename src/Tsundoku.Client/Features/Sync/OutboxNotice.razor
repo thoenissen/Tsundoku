@@ -1,0 +1,31 @@
+@if (Store.IsOutboxStored == false)
+{
+    <div id="outbox-storage-failed" class="app-notice" role="alert">
+        <span>@L["Outbox.StorageFailed"]</span>
+    </div>
+}
+@if (Store.Refusals.ToList() is { Count: > 0 } refusals)
+{
+    <section id="outbox-refusals" class="app-notice" role="alert">
+        <div class="outbox-notice">
+            <strong>@L["Outbox.RefusedTitle"]</strong>
+            <ul class="outbox-notice__entries" tabindex="0" aria-label="@L["Outbox.RefusedTitle"]">
+                @foreach (var (title, href, reason) in GetEntries(refusals))
+                {
+                    <li>
+                        @if (href == null)
+                        {
+                            <span class="outbox-notice__title">@title</span>
+                        }
+                        else
+                        {
+                            <a class="outbox-notice__title" href="@href">@title</a>
+                        }
+                        <span>@reason</span>
+                    </li>
+                }
+            </ul>
+        </div>
+        <button type="button" class="button button--primary" disabled="@IsLocked" @onclick="() => DismissAsync(refusals)">@L["Outbox.Dismiss"]</button>
+    </section>
+}

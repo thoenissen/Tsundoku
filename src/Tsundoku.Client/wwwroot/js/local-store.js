@@ -1,9 +1,9 @@
-// Stores the collection and the signed-in user in IndexedDB. Only the service LocalStore uses this module.
+// Stores the collection, the unanswered commands and the signed-in user in IndexedDB. Only the service LocalStore uses this module.
 
 const databaseName = 'tsundoku';
 
 // A new object store needs a higher version; the upgrade creates the stores that are missing.
-const databaseVersion = 1;
+const databaseVersion = 2;
 
 // One object store per list of SyncChangesResponse, with the name of its JSON property.
 const entityStores = [
@@ -19,7 +19,14 @@ const entityStores = [
 ];
 
 const metadataStore = 'metadata';
-const allStores = [...entityStores, metadataStore];
+
+// Commands the server has not answered yet, and refused ones the user has not seen yet. The key gives the order of the dispatches, which the
+// identifiers of the commands do not: several are created in the same millisecond.
+const outboxStore = 'outbox';
+const outboxIndex = 'commandId';
+
+const collectionStores = [...entityStores, metadataStore];
+const allStores = [...collectionStores, outboxStore];
 
 // Keys of the metadata: the cursor and everything else that belongs to the stored entities, and the signed-in user.
 const collectionKey = 'collection';
@@ -54,6 +61,11 @@ function open() {
 
             if (database.objectStoreNames.contains(metadataStore) === false) {
                 database.createObjectStore(metadataStore);
+            }
+
+            if (database.objectStoreNames.contains(outboxStore) === false) {
+                database.createObjectStore(outboxStore, { keyPath: 'sequence', autoIncrement: true })
+                    .createIndex(outboxIndex, 'commandId', { unique: true });
             }
         };
 
@@ -118,9 +130,36 @@ function canApply(stored, changes, since, format) {
         && stored.cursor <= changes.cursor;
 }
 
+// Changes the record of a command. The change returns the new record, or null to remove it. A command that is not stored is skipped.
+function changeCommand(transaction, commandId, change) {
+    const request = transaction.objectStore(outboxStore).index(outboxIndex).openCursor(commandId);
+
+    request.onsuccess = () => {
+        const cursor = request.result;
+
+        if (cursor === null) {
+            return;
+        }
+
+        const record = change(cursor.value);
+
+        if (record === null) {
+            cursor.delete();
+        } else {
+            cursor.update(record);
+        }
+    };
+}
+
+function removeFrom(transaction, commandIds) {
+    for (const commandId of commandIds) {
+        changeCommand(transaction, commandId, () => null);
+    }
+}
+
 // Returns the stored collection in the shape of a change feed and the format it was saved with, or null if there is none.
 export function loadCollection() {
-    return run(allStores, 'readonly', transaction => {
+    return run(collectionStores, 'readonly', transaction => {
         const metadata = transaction.objectStore(metadataStore).get(collectionKey);
         const entities = entityStores.map(name => [name, transaction.objectStore(name).getAll()]);
 
@@ -141,9 +180,12 @@ export function loadCollection() {
     });
 }
 
-// Saves the changes of a pull together with their cursor. A complete response replaces everything stored before.
-export function saveChanges(changes, since, format) {
+// Saves the changes of a pull together with their cursor. A complete response replaces everything stored before. The commands are removed in
+// any case: the server has applied them, whether the changes are saved or skipped.
+export function saveChanges(changes, since, format, acknowledgedCommands) {
     return run(allStores, 'readwrite', transaction => {
+        removeFrom(transaction, acknowledgedCommands);
+
         const metadata = transaction.objectStore(metadataStore);
         const stored = metadata.get(collectionKey);
 
@@ -169,6 +211,46 @@ export function saveChanges(changes, since, format) {
             metadata.put({ cursor, databaseId, timeZone, format }, collectionKey);
         };
     });
+}
+
+// Returns the stored commands in the order in which they were saved.
+export function loadOutbox() {
+    return run([outboxStore], 'readonly', transaction => {
+        const records = transaction.objectStore(outboxStore).getAll();
+
+        return () => records.result;
+    });
+}
+
+// Adds commands and removes the ones whose cover is no longer wanted.
+export function saveCommands(commands, droppedCovers) {
+    return run([outboxStore], 'readwrite', transaction => {
+        removeFrom(transaction, droppedCovers);
+
+        for (const command of commands) {
+            transaction.objectStore(outboxStore).add(command);
+        }
+    });
+}
+
+// Removes the image after the upload. The command keeps its place.
+export function dropCoverImage(commandId) {
+    return run([outboxStore], 'readwrite', transaction => {
+        changeCommand(transaction, commandId, record => ({ ...record, cover: null }));
+    });
+}
+
+// Marks commands as refused. The argument maps their identifiers to the reasons.
+export function refuseCommands(refusals) {
+    return run([outboxStore], 'readwrite', transaction => {
+        for (const [commandId, refusal] of Object.entries(refusals)) {
+            changeCommand(transaction, commandId, record => ({ ...record, cover: null, refusal }));
+        }
+    });
+}
+
+export function removeCommands(commandIds) {
+    return run([outboxStore], 'readwrite', transaction => removeFrom(transaction, commandIds));
 }
 
 // Returns the stored user, or null if there is none.

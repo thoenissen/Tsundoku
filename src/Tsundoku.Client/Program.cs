@@ -57,7 +57,7 @@ builder.Services.AddScoped<SystemSettingsClient>();
 builder.Services.AddScoped<SeriesFilter>();
 builder.Services.AddScoped<OrderFilter>();
 builder.Services.AddScoped<MetadataClient>();
-builder.Services.AddScoped<UnresolvedScanQueue>();
+builder.Services.AddScoped<UnresolvedScanTracker>();
 builder.Services.AddScoped<ScanSession>();
 builder.Services.AddScoped<VolumeAssigner>();
 builder.Services.AddScoped<ScanFeedback>();

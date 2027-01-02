@@ -16,11 +16,6 @@ public enum SeriesDetailProblem
     NotSaved,
 
     /// <summary>
-    /// The server did not answer the commands, so it is unknown which of them it has applied
-    /// </summary>
-    Unconfirmed,
-
-    /// <summary>
     /// The server rejected at least one of the commands
     /// </summary>
     Incomplete,
@@ -29,11 +24,6 @@ public enum SeriesDetailProblem
     /// The chosen file cannot be used as cover, so the previous cover is kept
     /// </summary>
     CoverRefused,
-
-    /// <summary>
-    /// The upload of the cover failed, so the previous cover is kept
-    /// </summary>
-    CoverNotUploaded,
 
     /// <summary>
     /// AniList does not provide a usable cover, so the previous cover is kept

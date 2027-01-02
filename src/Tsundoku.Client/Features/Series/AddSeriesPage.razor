@@ -63,10 +63,7 @@
     {
         <section class="card">
             <AniListMediaSummary Media="_selected" />
-            @if (_unconfirmedCommands == null)
-            {
-                <button type="button" id="add-series-choose-other" class="button" @onclick="ChooseOther">@L["AddSeries.ChooseOther"]</button>
-            }
+            <button type="button" id="add-series-choose-other" class="button" @onclick="ChooseOther">@L["AddSeries.ChooseOther"]</button>
         </section>
 
         @if (_problem == AddSeriesProblem.PartlyCreated)
@@ -77,7 +74,7 @@
         else
         {
             <form class="form" @onsubmit="() => CreateAsync(true)" @onsubmit:preventDefault>
-                <fieldset id="add-series-values" class="fieldset form" disabled="@(_unconfirmedCommands != null)">
+                <fieldset id="add-series-values" class="fieldset form">
                     <h2>@L["AddSeries.Edition"]</h2>
                     <EditionFields Input="_input" IdPrefix="add-series" ShowErrors="_isValidated" HasVolumeCount="true" />
                 </fieldset>

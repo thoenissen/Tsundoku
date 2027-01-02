@@ -13,10 +13,5 @@ public enum CreateOrderProblem
     /// <summary>
     /// The order was refused, for example because a volume was received in the meantime
     /// </summary>
-    NotCreated,
-
-    /// <summary>
-    /// The server did not answer, so it is not known whether the order is saved
-    /// </summary>
-    Unconfirmed
+    NotCreated
 }

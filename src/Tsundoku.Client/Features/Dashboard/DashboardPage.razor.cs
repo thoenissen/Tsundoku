@@ -43,7 +43,7 @@ public partial class DashboardPage : IDisposable
     /// Local state of the unresolved scans
     /// </summary>
     [Inject]
-    public required UnresolvedScanQueue Queue { get; set; }
+    public required UnresolvedScanTracker Tracker { get; set; }
 
     /// <summary>
     /// Provides the time zone of the device
@@ -84,7 +84,7 @@ public partial class DashboardPage : IDisposable
 
         _releases = DashboardOverview.GetReleases(Store, today);
         _overdueDeliveries = DashboardOverview.GetOverdueDeliveries(Store, today);
-        _unresolvedScans = UnresolvedScanOverview.Create(Store, Queue);
+        _unresolvedScans = UnresolvedScanOverview.Create(Store, Tracker);
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ public partial class DashboardPage : IDisposable
         UpdateSections();
 
         Store.Changed += OnChanged;
-        Queue.Changed += OnChanged;
+        Tracker.Changed += OnChanged;
     }
 
     #endregion // ComponentBase
@@ -121,7 +121,7 @@ public partial class DashboardPage : IDisposable
     public void Dispose()
     {
         Store.Changed -= OnChanged;
-        Queue.Changed -= OnChanged;
+        Tracker.Changed -= OnChanged;
 
         GC.SuppressFinalize(this);
     }

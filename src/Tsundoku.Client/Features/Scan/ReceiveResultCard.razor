@@ -11,6 +11,10 @@ else
 {
     <VolumeEntry Volume="Result.Volume" Href="@($"volumes/{Result.Volume.Id}")">
         <span class="@(HasProblem ? "form__error" : "scan-outcome")">@OutcomeText</span>
+        @if (Result.Receipt?.IsWaiting == true)
+        {
+            <span class="media-summary__detail">@L["Scan.ReceiptWaiting"]</span>
+        }
         @if (Result.IsCoverMissing)
         {
             <span class="media-summary__detail">@L["IsbnAssignment.CoverMissing"]</span>

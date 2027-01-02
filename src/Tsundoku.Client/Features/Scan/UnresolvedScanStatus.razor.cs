@@ -33,9 +33,9 @@ public partial class UnresolvedScanStatus
     public bool IsAlert { get; set; }
 
     /// <summary>
-    /// Whether the user has to act to keep the scan or the assignment
+    /// Whether the user has to act to keep the scan
     /// </summary>
-    private bool IsWarning => State is UnresolvedScanState.NotSent or UnresolvedScanState.NotStored or UnresolvedScanState.Unconfirmed;
+    private bool IsWarning => State == UnresolvedScanState.NotStored;
 
     #endregion // Properties
 }

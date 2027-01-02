@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 
+using Tsundoku.Client.Features.Covers;
 using Tsundoku.Client.Infrastructure.Controls;
 using Tsundoku.Shared.Features.Sync;
 
@@ -9,8 +10,9 @@ namespace Tsundoku.Client.Features.Sync;
 /// Page that shows or creates an entity of the collection and changes it
 /// </summary>
 /// <remarks>
-/// The page sends one change at a time and none while an earlier one is unanswered. Leaving the page or showing another entity ends the
-/// visit, which only suppresses the outcome of a change: the change itself is always sent.
+/// The page starts one change at a time. A change whose first attempt was not answered counts as done: it is visible and sent again
+/// automatically. Leaving the page or showing another entity ends the visit. This only suppresses the outcome of a change on the page: the
+/// change itself is always sent, and its refusal is then reported by the notice of the layout.
 /// </remarks>
 public abstract class CollectionPage : ComponentBase, IDisposable
 {
@@ -30,15 +32,6 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// Marks the time in which the same entity is shown, so that the outcome of an earlier request can be ignored
     /// </summary>
     private object _visit = new();
-
-    /// <summary>
-    /// Commands the server did not answer, or <see langword="null"/> if there are none
-    /// </summary>
-    /// <remarks>
-    /// The same instances have to be sent again, so that the server recognizes the ones it has already applied. New commands would add
-    /// volumes twice, because the server accepts several volumes with the same number.
-    /// </remarks>
-    private IReadOnlyList<SyncCommand>? _unconfirmedCommands;
 
     #endregion // Fields
 
@@ -76,7 +69,7 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// <summary>
     /// Whether new commands can be sent
     /// </summary>
-    protected bool CanSubmit => IsBusy == false && _unconfirmedCommands == null;
+    protected bool CanSubmit => IsBusy == false;
 
     /// <summary>
     /// Whether commands are locked, because the controls have just been replaced
@@ -122,14 +115,13 @@ public abstract class CollectionPage : ComponentBase, IDisposable
 
         _shownId = id;
         _visit = new object();
-        _unconfirmedCommands = null;
         IsBusy = false;
 
         return true;
     }
 
     /// <summary>
-    /// Checks and sends new commands unless others are running or unanswered or the controls have just been replaced
+    /// Checks and sends new commands unless others are running or the controls have just been replaced
     /// </summary>
     /// <param name="commands">Commands</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -148,11 +140,11 @@ public abstract class CollectionPage : ComponentBase, IDisposable
             return;
         }
 
-        await RunAsync(visit => SendAsync(visit, commands));
+        await RunAsync(visit => SendAsync(visit, commands, null, null));
     }
 
     /// <summary>
-    /// Prepares commands, for example by uploading an image, and sends them, unless others are running or unanswered
+    /// Prepares commands, for example by storing an image the server loads from AniList, and sends them, unless others are running
     /// </summary>
     /// <param name="prepare">
     /// Creates the commands, or returns <see langword="null"/> to send nothing. It may finish after the visit has ended, so it must not
@@ -161,8 +153,7 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     /// <param name="showFailure">Shows that there are no commands; not called if the visit has ended</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     /// <remarks>
-    /// The lock is not regarded, because choosing a file is not a tap that could be the second one of a double tap. A page that starts a
-    /// preparation with a tap has to check <see cref="IsLocked"/> itself.
+    /// The lock is not regarded, so a page that starts a preparation with a tap has to check <see cref="IsLocked"/> itself.
     /// </remarks>
     protected async Task PrepareAndSubmitAsync(Func<Task<IReadOnlyList<SyncCommand>?>> prepare, Action showFailure)
     {
@@ -177,7 +168,7 @@ public abstract class CollectionPage : ComponentBase, IDisposable
 
                            if (commands != null && AreValid(commands))
                            {
-                               await SendAsync(visit, commands);
+                               await SendAsync(visit, commands, null, null);
                            }
                            else if (visit == _visit)
                            {
@@ -194,15 +185,41 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     }
 
     /// <summary>
-    /// Sends the commands the server did not answer again
+    /// Prepares the image of a cover and passes it with the command that assigns it to the outbox, unless other commands are running
     /// </summary>
+    /// <param name="command">Command that assigns the cover</param>
+    /// <param name="prepare">
+    /// Reads the image, or returns <see langword="null"/> if the file cannot be used. It may finish after the visit has ended, so it must not
+    /// use the state of the page.
+    /// </param>
+    /// <param name="showRefusal">Shows that the image cannot be used or was not accepted; not called if the visit has ended</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    protected async Task RetryAsync()
+    /// <remarks>
+    /// The lock is not regarded, because choosing a file is not a tap that could be the second one of a double tap.
+    /// </remarks>
+    protected async Task SubmitCoverAsync(SyncCommand command, Func<Task<CoverUpload?>> prepare, Action showRefusal)
     {
-        if (IsBusy == false && _unconfirmedCommands is { } commands)
+        if (CanSubmit == false)
         {
-            await RunAsync(visit => SendAsync(visit, commands));
+            return;
         }
+
+        await RunAsync(async visit =>
+                       {
+                           if (await prepare() is { } cover)
+                           {
+                               await SendAsync(visit, [command], cover, showRefusal);
+                           }
+                           else if (visit == _visit)
+                           {
+                               showRefusal();
+                           }
+                           else
+                           {
+                               // The browser finds the file through the input element, so leaving the page can make reading it fail.
+                               await Dispatcher.ReportRefusalAsync(command, OutboxRefusalReason.CoverUnreadable);
+                           }
+                       });
     }
 
     /// <summary>
@@ -253,31 +270,39 @@ public abstract class CollectionPage : ComponentBase, IDisposable
     }
 
     /// <summary>
-    /// Sends commands and shows the outcome unless the visit has ended
+    /// Sends commands and shows the outcome of the first attempt unless the visit has ended
     /// </summary>
     /// <param name="visit">Visit in which the change was started</param>
     /// <param name="commands">Commands</param>
+    /// <param name="cover">Image the only command refers to, or <see langword="null"/> if nothing has to be uploaded</param>
+    /// <param name="showCoverRefusal">Shows that the image was not accepted, or <see langword="null"/> if there is none</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task SendAsync(object visit, IReadOnlyList<SyncCommand> commands)
+    private async Task SendAsync(object visit, IReadOnlyList<SyncCommand> commands, CoverUpload? cover, Action? showCoverRefusal)
     {
-        var results = await Dispatcher.DispatchAsync(commands);
+        var submission = await Dispatcher.DispatchAsync(commands,
+                                                        cover,
+                                                        results =>
+                                                        {
+                                                            if (visit != _visit)
+                                                            {
+                                                                return false;
+                                                            }
 
-        if (visit != _visit)
+                                                            if (showCoverRefusal != null && results[0].Error == SyncCommandError.CoverNotFound)
+                                                            {
+                                                                showCoverRefusal();
+                                                            }
+                                                            else
+                                                            {
+                                                                ShowOutcome(SubmissionOutcome.Answered, commands, results);
+                                                            }
+
+                                                            return true;
+                                                        });
+
+        if (submission.Results == null && visit == _visit)
         {
-            return;
-        }
-
-        if (results == null)
-        {
-            _unconfirmedCommands = commands;
-
-            ShowOutcome(SubmissionOutcome.Unanswered, commands, []);
-        }
-        else
-        {
-            _unconfirmedCommands = null;
-
-            ShowOutcome(SubmissionOutcome.Answered, commands, results);
+            ShowOutcome(SubmissionOutcome.Waiting, commands, []);
         }
     }
 

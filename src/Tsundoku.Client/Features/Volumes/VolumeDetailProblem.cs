@@ -16,11 +16,6 @@ public enum VolumeDetailProblem
     NotSaved,
 
     /// <summary>
-    /// The server did not answer the command, so it is unknown whether it has applied it
-    /// </summary>
-    Unconfirmed,
-
-    /// <summary>
     /// The server rejected the change because another volume has the ISBN
     /// </summary>
     DuplicateIsbn,
@@ -28,10 +23,5 @@ public enum VolumeDetailProblem
     /// <summary>
     /// The chosen file cannot be used as cover
     /// </summary>
-    CoverRefused,
-
-    /// <summary>
-    /// The chosen cover could not be uploaded, so the volume keeps the one it has
-    /// </summary>
-    CoverNotUploaded
+    CoverRefused
 }

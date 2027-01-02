@@ -31,12 +31,12 @@ public partial class ReceiveResultCard
     /// Local state of the scans
     /// </summary>
     [Inject]
-    public required UnresolvedScanQueue Queue { get; set; }
+    public required UnresolvedScanTracker Tracker { get; set; }
 
     /// <summary>
     /// Unresolved scan of the ISBN, or <see langword="null"/> if there is none
     /// </summary>
-    private UnresolvedScanOverviewEntry? Entry => UnresolvedScanOverview.Find(Store, Queue, Result.Isbn);
+    private UnresolvedScanOverviewEntry? Entry => UnresolvedScanOverview.Find(Store, Tracker, Result.Isbn);
 
     /// <summary>
     /// State to show, or <see langword="null"/> if there is none or it tells nothing: that a scan was stored is only of interest as long as
@@ -50,7 +50,7 @@ public partial class ReceiveResultCard
     /// <summary>
     /// Problem to show, except for a rejected assignment, whose reason <see cref="IsbnAssignment"/> shows at its form
     /// </summary>
-    private UnresolvedScanProblem Problem => Queue.Find(Result.Isbn)?.Problem is { } problem and not UnresolvedScanProblem.AssignmentRejected
+    private UnresolvedScanProblem Problem => Tracker.Find(Result.Isbn)?.Problem is { } problem and not UnresolvedScanProblem.AssignmentRejected
                                                  ? problem
                                                  : UnresolvedScanProblem.None;
 
@@ -65,7 +65,7 @@ public partial class ReceiveResultCard
         get
         {
             // The collection is no evidence as long as the assignment is not answered.
-            if (Entry?.State is UnresolvedScanState.Assigning or UnresolvedScanState.Unconfirmed)
+            if (Entry?.State is UnresolvedScanState.Assigning or UnresolvedScanState.AssignmentWaiting)
             {
                 return L["Scan.Isbn", Result.Isbn];
             }
@@ -77,7 +77,7 @@ public partial class ReceiveResultCard
     }
 
     /// <summary>
-    /// Whether the receipt was not saved or not confirmed, so the outcome at the scan must not be shown
+    /// Whether the receipt was not saved, so the outcome at the scan must not be shown
     /// </summary>
     private bool HasProblem => Result.Receipt is { Problem: not ScanReceiptProblem.None };
 
@@ -87,7 +87,6 @@ public partial class ReceiveResultCard
     private string OutcomeText => Result switch
                                   {
                                       { Receipt.Problem: ScanReceiptProblem.NotSaved } => L["SeriesDetail.NotSaved"],
-                                      { Receipt.Problem: ScanReceiptProblem.Unconfirmed } => L["SeriesDetail.Unconfirmed"],
                                       { Outcome: ReceiveOutcome.AlreadyReceived, IsAssigned: true } => L["Scan.IsbnAssigned"],
                                       { Outcome: ReceiveOutcome.AlreadyReceived } => L["Scan.AlreadyReceived"],
                                       _ => L["Scan.Received"]

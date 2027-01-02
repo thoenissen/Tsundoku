@@ -71,6 +71,10 @@ else
                     {
                         <span class="media-summary__detail">@L["VolumeDetail.ReceivedOn", ValueText.FormatDate(receivedOn)]</span>
                     }
+                    @if (Store.HasWaitingCover(Id))
+                    {
+                        <span id="volume-detail-cover-waiting" class="media-summary__detail" role="status">@L["Outbox.CoverWaiting"]</span>
+                    }
                 </div>
             </div>
             <dl class="volume-values">
@@ -162,10 +166,6 @@ else
         <div class="action-bar">
             <div class="action-bar__problem">
                 <p id="volume-detail-problem" class="form__error" role="alert">@ProblemText</p>
-                @if (_problem == VolumeDetailProblem.Unconfirmed)
-                {
-                    <button type="button" class="button button--primary" @onclick="RetryAsync">@L["Common.TryAgain"]</button>
-                }
             </div>
         </div>
     }

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Microsoft.JSInterop;
 
 using Tsundoku.Shared.Features.Account;
@@ -6,15 +8,17 @@ using Tsundoku.Shared.Features.Sync;
 namespace Tsundoku.Client.Features.Sync;
 
 /// <summary>
-/// Keeps the collection and the signed-in user on the device, so that the app starts without a connection
+/// Keeps the collection, the changes the server has not answered yet and the signed-in user on the device, so that the app starts without a
+/// connection and loses no change when it is closed
 /// </summary>
 /// <remarks>
 /// <para>
 /// Errors are ignored, for example if the browser offers no storage or it is full. The app then works from memory. Content that cannot be
-/// read counts as not stored.
+/// read counts as not stored. Only for the changes it is reported whether they are stored, because the user has to know it.
 /// </para>
 /// <para>
-/// Pages do not use this class. They read from the <see cref="CollectionStore"/>, which <see cref="SyncService"/> fills from here.
+/// Pages do not use this class. They read from the <see cref="CollectionStore"/>, which <see cref="SyncService"/> fills from here. All writes
+/// run in the order of the calls, so a later change is never stored before an earlier one.
 /// </para>
 /// </remarks>
 public sealed class LocalStore
@@ -32,7 +36,7 @@ public sealed class LocalStore
     public const string LoadCollectionFunction = "loadCollection";
 
     /// <summary>
-    /// JavaScript function that saves the changes of a pull
+    /// JavaScript function that saves the changes of a pull and removes the commands whose effect they contain
     /// </summary>
     public const string SaveChangesFunction = "saveChanges";
 
@@ -45,6 +49,31 @@ public sealed class LocalStore
     /// JavaScript function that saves the signed-in user
     /// </summary>
     public const string SaveUserFunction = "saveUser";
+
+    /// <summary>
+    /// JavaScript function that returns the stored commands
+    /// </summary>
+    public const string LoadOutboxFunction = "loadOutbox";
+
+    /// <summary>
+    /// JavaScript function that saves commands and removes the covers they replace
+    /// </summary>
+    public const string SaveCommandsFunction = "saveCommands";
+
+    /// <summary>
+    /// JavaScript function that removes the image from a command
+    /// </summary>
+    public const string DropCoverImageFunction = "dropCoverImage";
+
+    /// <summary>
+    /// JavaScript function that marks commands as refused
+    /// </summary>
+    public const string RefuseCommandsFunction = "refuseCommands";
+
+    /// <summary>
+    /// JavaScript function that removes commands
+    /// </summary>
+    public const string RemoveCommandsFunction = "removeCommands";
 
     /// <summary>
     /// JavaScript function that removes everything
@@ -128,17 +157,98 @@ public sealed class LocalStore
     }
 
     /// <summary>
-    /// Saves the changes of a pull
+    /// Saves the changes of a pull and removes the commands whose effect they contain
     /// </summary>
     /// <param name="changes">Changes returned by the server</param>
     /// <param name="since">Cursor of the request</param>
+    /// <param name="acknowledgedCommands">Identifiers of the commands</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     /// <remarks>
-    /// Changes that do not continue the stored collection are skipped, for example because another tab has replaced it.
+    /// Changes that do not continue the stored collection are skipped, for example because another tab has replaced it. The commands are
+    /// removed all the same, because the server has applied them.
     /// </remarks>
-    public Task SaveChangesAsync(SyncChangesResponse changes, long since)
+    public Task SaveChangesAsync(SyncChangesResponse changes, long since, IReadOnlyList<Guid> acknowledgedCommands)
     {
-        return SaveAsync(SaveChangesFunction, changes, since, Format);
+        return SaveAsync(SaveChangesFunction, changes, since, Format, acknowledgedCommands);
+    }
+
+    /// <summary>
+    /// Loads the stored commands
+    /// </summary>
+    /// <returns>The commands in the order in which they were dispatched, including refused ones</returns>
+    public async Task<IReadOnlyList<StoredCommand>> LoadOutboxAsync()
+    {
+        return await LoadAsync<List<StoredCommand>>(LoadOutboxFunction) ?? [];
+    }
+
+    /// <summary>
+    /// Saves dispatched commands
+    /// </summary>
+    /// <param name="pending">Commands in the order in which they were dispatched</param>
+    /// <param name="droppedCovers">Identifiers of stored commands that are removed in the same step, because their cover is no longer wanted</param>
+    /// <returns><see langword="true"/> if the commands are stored, or if nothing is saved anymore because everything was removed</returns>
+    public Task<bool> SaveCommandsAsync(IReadOnlyList<PendingCommand> pending, IReadOnlyList<Guid> droppedCovers)
+    {
+        // The images are taken now, because they are removed from memory as soon as they are uploaded.
+        var commands = pending.Select(entry => new StoredCommand
+                                               {
+                                                   CommandId = entry.Command.CommandId,
+                                                   Command = Serialize(entry.Command),
+                                                   DispatchedAt = entry.DispatchedAt,
+                                                   Cover = entry.Cover
+                                               })
+                              .ToList();
+
+        return SaveAsync(SaveCommandsFunction, commands, droppedCovers);
+    }
+
+    /// <summary>
+    /// Saves the refusal of a command that was never stored
+    /// </summary>
+    /// <param name="refusal">Refusal</param>
+    /// <param name="refusedAt">Point in time of the refusal</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task SaveRefusalAsync(OutboxRefusal refusal, DateTimeOffset refusedAt)
+    {
+        var command = new StoredCommand
+                      {
+                          CommandId = refusal.CommandId,
+                          Command = Serialize(refusal.Command),
+                          DispatchedAt = refusedAt,
+                          Refusal = refusal.Reason.ToString()
+                      };
+
+        return SaveAsync(SaveCommandsFunction, new[] { command }, Array.Empty<Guid>());
+    }
+
+    /// <summary>
+    /// Removes the image from a stored command after the upload; the command keeps its place in the order
+    /// </summary>
+    /// <param name="commandId">Identifier of the command</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task DropCoverImageAsync(Guid commandId)
+    {
+        return SaveAsync(DropCoverImageFunction, commandId);
+    }
+
+    /// <summary>
+    /// Marks stored commands as refused, so that they are no longer sent but still reported after a restart; their images are removed
+    /// </summary>
+    /// <param name="refusals">Refusals</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task RefuseCommandsAsync(IReadOnlyList<OutboxRefusal> refusals)
+    {
+        return SaveAsync(RefuseCommandsFunction, refusals.ToDictionary(refusal => refusal.CommandId, refusal => refusal.Reason.ToString()));
+    }
+
+    /// <summary>
+    /// Removes stored commands
+    /// </summary>
+    /// <param name="commandIds">Identifiers of the commands</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task RemoveCommandsAsync(IReadOnlyList<Guid> commandIds)
+    {
+        return SaveAsync(RemoveCommandsFunction, commandIds);
     }
 
     /// <summary>
@@ -175,15 +285,25 @@ public sealed class LocalStore
     }
 
     /// <summary>
+    /// Writes a command as text with its type
+    /// </summary>
+    /// <param name="command">Command</param>
+    /// <returns>The JSON, which is read through the same base type</returns>
+    private static string Serialize(SyncCommand? command)
+    {
+        return JsonSerializer.Serialize(command, JsonSerializerOptions.Web);
+    }
+
+    /// <summary>
     /// Saves data unless everything was removed in the meantime
     /// </summary>
     /// <param name="function">Function of the module</param>
     /// <param name="arguments">Arguments</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private Task SaveAsync(string function, params object[] arguments)
+    /// <returns><see langword="false"/> if the data could not be saved</returns>
+    private Task<bool> SaveAsync(string function, params object[] arguments)
     {
         return WriteInOrderAsync(() => _isCleared
-                                           ? Task.CompletedTask
+                                           ? Task.FromResult(true)
                                            : InvokeAsync(function, arguments));
     }
 
@@ -191,8 +311,8 @@ public sealed class LocalStore
     /// Runs a write after all earlier writes have finished
     /// </summary>
     /// <param name="write">Write</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task WriteInOrderAsync(Func<Task> write)
+    /// <returns>The result of the write</returns>
+    private async Task<bool> WriteInOrderAsync(Func<Task<bool>> write)
     {
         var previousWrite = _lastWrite;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -203,7 +323,7 @@ public sealed class LocalStore
 
         try
         {
-            await write();
+            return await write();
         }
         finally
         {
@@ -238,18 +358,21 @@ public sealed class LocalStore
     /// </summary>
     /// <param name="function">Function</param>
     /// <param name="arguments">Arguments</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task InvokeAsync(string function, params object[] arguments)
+    /// <returns><see langword="false"/> if the call failed</returns>
+    private async Task<bool> InvokeAsync(string function, params object[] arguments)
     {
         try
         {
             _module ??= await _runtime.InvokeAsync<IJSObjectReference>("import", ModulePath);
 
             await _module.InvokeVoidAsync(function, arguments);
+
+            return true;
         }
         catch (JSException)
         {
             // The app works from memory, and the next start with a connection loads what is missing.
+            return false;
         }
     }
 

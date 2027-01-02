@@ -1154,6 +1154,24 @@ section:has(> .scan-receipts) {
     white-space: nowrap;
 }
 
+/* Appears after a second, so that it does not flicker with every change made online */
+.outbox-status {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    animation: outbox-status-appear 0.2s 1s backwards;
+}
+
+@keyframes outbox-status-appear {
+    from {
+        opacity: 0;
+    }
+}
+
 .app-bar__sign-out {
     margin: 0;
 }
@@ -1266,13 +1284,21 @@ section:has(> .scan-receipts) {
     }
 }
 
-/* Update notice */
-.update-notice {
+/* Notices above the page: refused changes and an available update. One container, so that they do not cover each other. It lets taps pass
+   beside the notices. */
+.app-notices {
     position: fixed;
     right: calc(1rem + var(--safe-right));
     bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 1rem);
     left: calc(1rem + var(--safe-left));
     z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    pointer-events: none;
+}
+
+.app-notice {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1283,10 +1309,46 @@ section:has(> .scan-receipts) {
     background: var(--color-text);
     color: var(--color-background);
     box-shadow: var(--shadow);
+    pointer-events: auto;
+}
+
+/* On a phone the notice is as wide as the page. Without the space, the end of the page could not be scrolled out from under it. */
+@media (max-width: 47.99rem) {
+    .app-shell:has(.app-notice:not(.update-notice)) .app-content {
+        padding-bottom: 60vh;
+    }
+}
+
+.outbox-notice {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+/* Many refusals must cover neither the page completely nor the button */
+.outbox-notice__entries {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 30vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    font-size: 0.875rem;
+}
+
+.outbox-notice__title {
+    display: block;
+    color: inherit;
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 @media (min-width: 48rem) {
-    .update-notice {
+    .app-notices {
         right: 1.5rem;
         bottom: 1.5rem;
         left: auto;

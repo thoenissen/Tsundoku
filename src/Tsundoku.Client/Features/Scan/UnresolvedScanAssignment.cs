@@ -1,9 +1,7 @@
-using Tsundoku.Shared.Features.Sync;
-
 namespace Tsundoku.Client.Features.Scan;
 
 /// <summary>
-/// Assignment of an ISBN to a volume that is running or that the server did not answer. Only the <see cref="UnresolvedScanQueue"/> and the
+/// Assignment of an ISBN to a volume that the server has not answered yet. Only the <see cref="UnresolvedScanTracker"/> and the
 /// <see cref="VolumeAssigner"/> change it.
 /// </summary>
 public sealed class UnresolvedScanAssignment
@@ -21,25 +19,19 @@ public sealed class UnresolvedScanAssignment
     public required bool IsCoverExpected { get; init; }
 
     /// <summary>
-    /// Point in time of the scan, which can no longer be read from the collection once it shows the scan as resolved
+    /// Point in time of the scan, which can no longer be read from the collection if somebody else dismisses the scan
     /// </summary>
     public required DateTimeOffset ScannedAt { get; init; }
 
     /// <summary>
-    /// Commands of the assignment, starting with the one of the volume, which are kept to send the same instances again
+    /// Point in time at which the user confirmed the assignment, which is the one of the receipt
     /// </summary>
-    public IReadOnlyList<SyncCommand> Commands { get; set; } = [];
+    public required DateTimeOffset ConfirmedAt { get; init; }
 
     /// <summary>
-    /// Identifier of the stored cover an existing volume gets after the ISBN, or <see langword="null"/> if there is none. The cover of a
-    /// created volume is part of <see cref="Commands"/>
+    /// Whether the first attempt to send the assignment was not answered
     /// </summary>
-    public Guid? CoverImageId { get; set; }
-
-    /// <summary>
-    /// Whether the assignment is not answered yet
-    /// </summary>
-    public bool IsRunning { get; set; } = true;
+    public bool IsWaiting { get; set; }
 
     #endregion // Properties
 }

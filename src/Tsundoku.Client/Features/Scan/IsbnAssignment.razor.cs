@@ -144,7 +144,7 @@ public partial class IsbnAssignment : IDisposable
     public EventCallback<string> OnClosed { get; set; }
 
     /// <summary>
-    /// Raised with the ISBN when the user sends the scan or its assignment again
+    /// Raised with the ISBN when the user sends a rejected scan again
     /// </summary>
     [Parameter]
     public EventCallback<string> OnRetried { get; set; }
@@ -159,7 +159,7 @@ public partial class IsbnAssignment : IDisposable
     /// Local state of the scans
     /// </summary>
     [Inject]
-    public required UnresolvedScanQueue Queue { get; set; }
+    public required UnresolvedScanTracker Tracker { get; set; }
 
     /// <summary>
     /// Receives a volume that already has the ISBN
@@ -188,7 +188,7 @@ public partial class IsbnAssignment : IDisposable
     /// <summary>
     /// Unresolved scan of the ISBN, or <see langword="null"/> if it was dismissed or resolved elsewhere
     /// </summary>
-    private UnresolvedScanOverviewEntry? Entry => UnresolvedScanOverview.Find(Store, Queue, Isbn);
+    private UnresolvedScanOverviewEntry? Entry => UnresolvedScanOverview.Find(Store, Tracker, Isbn);
 
     /// <summary>
     /// Volume that already has the ISBN
@@ -202,7 +202,7 @@ public partial class IsbnAssignment : IDisposable
     {
         get
         {
-            if (Entry?.State is UnresolvedScanState.Assigning or UnresolvedScanState.Unconfirmed)
+            if (Entry?.State is UnresolvedScanState.Assigning or UnresolvedScanState.AssignmentWaiting)
             {
                 return IsbnAssignmentView.Pending;
             }
@@ -216,7 +216,7 @@ public partial class IsbnAssignment : IDisposable
     /// <summary>
     /// Whether the last assignment was rejected, so that the form is shown again with the reason
     /// </summary>
-    private bool IsRejected => View == IsbnAssignmentView.Form && Queue.Find(Isbn)?.Problem == UnresolvedScanProblem.AssignmentRejected;
+    private bool IsRejected => View == IsbnAssignmentView.Form && Tracker.Find(Isbn)?.Problem == UnresolvedScanProblem.AssignmentRejected;
 
     /// <summary>
     /// Volumes of the selected edition that have no ISBN
@@ -252,10 +252,12 @@ public partial class IsbnAssignment : IDisposable
     /// Whether the selected volume has no cover and gets the one of the lookup
     /// </summary>
     /// <remarks>
-    /// A cover the browser could not load is not on the screen, so the user cannot confirm it.
+    /// A cover the browser could not load is not on the screen, so the user cannot confirm it. A chosen cover that is not uploaded yet counts
+    /// as a cover, because the one of the lookup would otherwise replace it.
     /// </remarks>
     private bool OffersCover => _isNewVolume == false
-                                && SelectedVolume is { CoverImageId: null }
+                                && SelectedVolume is { CoverImageId: null } volume
+                                && Store.HasWaitingCover(volume.Id) == false
                                 && _lookup?.Metadata?.CoverImageUrl != null
                                 && _isCoverHidden == false;
 
@@ -570,7 +572,7 @@ public partial class IsbnAssignment : IDisposable
     {
         if (IsLocked == false)
         {
-            _ = Queue.ResolveAsync(Isbn, owner.Id);
+            _ = Tracker.ResolveAsync(Isbn, owner.Id);
 
             Session.Close(Isbn);
         }
@@ -626,7 +628,7 @@ public partial class IsbnAssignment : IDisposable
     protected override void OnInitialized()
     {
         Store.Changed += OnStoreChanged;
-        Queue.Changed += OnChanged;
+        Tracker.Changed += OnChanged;
         Connectivity.Changed += OnChanged;
     }
 
@@ -675,7 +677,7 @@ public partial class IsbnAssignment : IDisposable
     public void Dispose()
     {
         Store.Changed -= OnStoreChanged;
-        Queue.Changed -= OnChanged;
+        Tracker.Changed -= OnChanged;
         Connectivity.Changed -= OnChanged;
 
         _closed.Cancel();

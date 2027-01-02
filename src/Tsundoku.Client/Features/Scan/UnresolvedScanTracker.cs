@@ -1,24 +1,24 @@
 using Tsundoku.Client.Features.Sync;
-using Tsundoku.Client.Infrastructure.Connectivity;
 using Tsundoku.Shared.Features.Scan;
 using Tsundoku.Shared.Features.Sync;
 
 namespace Tsundoku.Client.Features.Scan;
 
 /// <summary>
-/// Records scans of unknown ISBNs and owns everything about them that is not part of the collection: scans that are not stored, failed
-/// dismissals and resolutions, and assignments that are running, unanswered or rejected
+/// Records scans of unknown ISBNs and keeps what the collection does not show about them: running assignments and the reasons of rejected
+/// scans, dismissals, resolutions and assignments
 /// </summary>
 /// <remarks>
-/// The state is kept until the application is reloaded or closed. Use <see cref="UnresolvedScanOverview"/> to read it together with the
-/// scans of the collection.
+/// A scan that is not sent yet is part of the collection and is kept by the outbox, so nothing is lost when the app is closed. The state here
+/// is kept until the application is reloaded or closed. Use <see cref="UnresolvedScanOverview"/> to read it together with the scans of the
+/// collection.
 /// </remarks>
-public sealed class UnresolvedScanQueue
+public sealed class UnresolvedScanTracker
 {
     #region Fields
 
     /// <summary>
-    /// Collection containing the stored scans
+    /// Collection containing the scans
     /// </summary>
     private readonly CollectionStore _store;
 
@@ -28,11 +28,6 @@ public sealed class UnresolvedScanQueue
     private readonly CommandDispatcher _dispatcher;
 
     /// <summary>
-    /// Tells when the connection returns
-    /// </summary>
-    private readonly ConnectivityService _connectivity;
-
-    /// <summary>
     /// Provides the point in time of a scan
     /// </summary>
     private readonly TimeProvider _timeProvider;
@@ -40,28 +35,23 @@ public sealed class UnresolvedScanQueue
     /// <summary>
     /// Entries by their ISBN
     /// </summary>
-    private readonly Dictionary<string, UnresolvedScanQueueEntry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, UnresolvedScanTrackerEntry> _entries = new(StringComparer.Ordinal);
 
     #endregion // Fields
 
     #region Constructor
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="UnresolvedScanQueue"/> class
+    /// Initializes a new instance of the <see cref="UnresolvedScanTracker"/> class
     /// </summary>
-    /// <param name="store">Collection containing the stored scans</param>
+    /// <param name="store">Collection containing the scans</param>
     /// <param name="dispatcher">Changes the collection</param>
-    /// <param name="connectivity">Tells when the connection returns</param>
     /// <param name="timeProvider">Provides the point in time of a scan</param>
-    public UnresolvedScanQueue(CollectionStore store, CommandDispatcher dispatcher, ConnectivityService connectivity, TimeProvider timeProvider)
+    public UnresolvedScanTracker(CollectionStore store, CommandDispatcher dispatcher, TimeProvider timeProvider)
     {
         _store = store;
         _dispatcher = dispatcher;
-        _connectivity = connectivity;
         _timeProvider = timeProvider;
-
-        _store.Changed += DropStoredCommands;
-        _connectivity.Changed += SendWaiting;
     }
 
     #endregion // Constructor
@@ -69,7 +59,7 @@ public sealed class UnresolvedScanQueue
     #region Events
 
     /// <summary>
-    /// Raised after the queue has changed
+    /// Raised after an entry has changed
     /// </summary>
     public event Action? Changed;
 
@@ -80,23 +70,43 @@ public sealed class UnresolvedScanQueue
     /// <summary>
     /// Entries in no particular order
     /// </summary>
-    public IReadOnlyCollection<UnresolvedScanQueueEntry> Entries => _entries.Values;
+    public IReadOnlyCollection<UnresolvedScanTrackerEntry> Entries => _entries.Values;
 
     /// <summary>
-    /// Number of changes of the queue, which tells whether the controls of a page may have moved
+    /// Number of changes of the entries, which tells whether the controls of a page may have moved
     /// </summary>
     public int Revision { get; private set; }
+
+    /// <summary>
+    /// Whether the scan page is open, which shows a rejected receipt in every mode
+    /// </summary>
+    public bool IsPageOpen { get; private set; }
+
+    /// <summary>
+    /// Whether the scan page is open and shows the unresolved scans with their problems
+    /// </summary>
+    public bool AreScansShown { get; private set; }
 
     #endregion // Properties
 
     #region Methods
 
     /// <summary>
+    /// Takes over what the scan page shows, which decides whether a rejection still has to be reported elsewhere
+    /// </summary>
+    /// <param name="mode">Mode of the open page, or <see langword="null"/> if the page is closed</param>
+    public void SetPage(ScanMode? mode)
+    {
+        IsPageOpen = mode != null;
+        AreScansShown = mode == ScanMode.Receive;
+    }
+
+    /// <summary>
     /// Finds the entry of an ISBN
     /// </summary>
     /// <param name="isbn">ISBN</param>
-    /// <returns>The entry, or <see langword="null"/> if the queue knows nothing about the ISBN</returns>
-    public UnresolvedScanQueueEntry? Find(string isbn)
+    /// <returns>The entry, or <see langword="null"/> if there is nothing the collection does not show</returns>
+    public UnresolvedScanTrackerEntry? Find(string isbn)
     {
         return _entries.GetValueOrDefault(isbn);
     }
@@ -108,8 +118,8 @@ public sealed class UnresolvedScanQueue
     /// <returns><see langword="true"/> if there is something left to do for the ISBN</returns>
     public bool IsOpen(string isbn)
     {
-        return Find(isbn) is { Command: not null } or { Assignment: not null }
-               || GetStoredScans(isbn).Count > 0;
+        return Find(isbn) is { RejectedCommand: not null } or { Assignment: not null }
+               || GetOpenScans(isbn).Count > 0;
     }
 
     /// <summary>
@@ -119,7 +129,7 @@ public sealed class UnresolvedScanQueue
     /// <returns><see langword="true"/> if the assignment is not answered yet</returns>
     public bool IsAssigning(string isbn)
     {
-        return Find(isbn)?.Assignment?.IsRunning == true;
+        return Find(isbn)?.Assignment != null;
     }
 
     /// <summary>
@@ -128,48 +138,28 @@ public sealed class UnresolvedScanQueue
     /// <param name="isbn">ISBN</param>
     public void Record(string isbn)
     {
-        if (IsOpen(isbn))
+        if (IsOpen(isbn) == false)
         {
-            return;
+            _ = SendScanAsync(isbn, _timeProvider.GetUtcNow());
         }
-
-        var entry = new UnresolvedScanQueueEntry
-                    {
-                        Isbn = isbn,
-                        Command = CreateCommand(isbn, _timeProvider.GetUtcNow())
-                    };
-
-        _entries[isbn] = entry;
-
-        Send([entry]);
     }
 
     /// <summary>
-    /// Sends a scan again that is not stored
+    /// Sends a rejected scan again with a new command, because the server would reject the same one again
     /// </summary>
     /// <param name="isbn">ISBN</param>
-    /// <remarks>
-    /// An unanswered command is repeated, so that the server recognizes it. Instead of a rejected one, a new command is sent, because the
-    /// server would reject the same one again.
-    /// </remarks>
     public void Retry(string isbn)
     {
-        if (Find(isbn) is not { Command: { } command, IsSending: false, Assignment: null } entry)
+        if (Find(isbn) is { RejectedCommand: { } command, Assignment: null } entry)
         {
-            return;
-        }
+            entry.RejectedCommand = null;
 
-        if (entry.IsRejected)
-        {
-            entry.Command = CreateCommand(isbn, command.ScannedAt);
-            entry.IsRejected = false;
+            _ = SendScanAsync(isbn, command.ScannedAt);
         }
-
-        Send([entry]);
     }
 
     /// <summary>
-    /// Dismisses all open scans of an ISBN. A scan that is not stored is only removed from the queue.
+    /// Dismisses all open scans of an ISBN, unless it is being assigned. A rejected scan is only forgotten.
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -178,43 +168,27 @@ public sealed class UnresolvedScanQueue
     /// </remarks>
     public async Task DismissAsync(string isbn)
     {
-        if (Find(isbn) is { } entry)
-        {
-            if (entry.IsSending || entry.Assignment != null)
-            {
-                return;
-            }
-
-            _entries.Remove(isbn);
-        }
-
-        var commands = GetStoredScans(isbn).Select(scan => new DismissUnresolvedScanCommand
-                                                           {
-                                                               EntityId = scan.Id,
-                                                               BaseVersion = scan.Version
-                                                           })
-                                           .ToList();
-
-        NotifyChanged();
-
-        if (commands.Count == 0)
+        if (IsAssigning(isbn))
         {
             return;
         }
 
-        var results = await _dispatcher.DispatchAsync(commands);
-
-        if ((results == null || results.Any(result => result.Status == SyncCommandStatus.Rejected))
-            && GetStoredScans(isbn).Count > 0)
-        {
-            GetOrAdd(isbn).Problem = UnresolvedScanProblem.DismissFailed;
-        }
+        _entries.Remove(isbn);
 
         NotifyChanged();
+
+        var commands = GetOpenScans(isbn).Select(scan => new DismissUnresolvedScanCommand
+                                                         {
+                                                             EntityId = scan.Id,
+                                                             BaseVersion = scan.Version
+                                                         })
+                                         .ToList();
+
+        await SendAsync(isbn, commands, UnresolvedScanProblem.DismissFailed);
     }
 
     /// <summary>
-    /// Resolves all open scans of an ISBN with the volume that already has it, and gives up an unanswered assignment
+    /// Resolves all open scans of an ISBN with the volume that has it, unless the ISBN is being assigned
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <param name="volumeId">Identifier of the volume with the ISBN</param>
@@ -226,90 +200,34 @@ public sealed class UnresolvedScanQueue
             return;
         }
 
-        if (Find(isbn) is { } entry)
+        // The ISBN has a volume now, so neither an earlier problem nor a rejected scan matters anymore.
+        if (_entries.Remove(isbn))
         {
-            entry.Assignment = null;
-            entry.Problem = UnresolvedScanProblem.None;
-
-            await entry.Sending;
-
-            DropRejectedCommand(entry);
             NotifyChanged();
         }
 
-        var commands = CreateResolveCommands(isbn, volumeId);
+        var commands = GetOpenScans(isbn).Select(scan => new ResolveUnresolvedScanCommand
+                                                         {
+                                                             EntityId = scan.Id,
+                                                             BaseVersion = scan.Version,
+                                                             VolumeId = volumeId
+                                                         })
+                                         .ToList();
 
-        if (commands.Count == 0)
-        {
-            return;
-        }
-
-        // The queue can have changed while the scan was being sent.
-        var sentEntry = Find(isbn);
-
-        if (sentEntry?.Command != null)
-        {
-            sentEntry.IsSending = true;
-        }
-
-        var results = await _dispatcher.DispatchAsync(commands);
-
-        if (sentEntry != null)
-        {
-            sentEntry.IsSending = false;
-
-            ApplyResult(sentEntry, commands, results);
-        }
-
-        if ((results == null || results.Any(result => result.Status == SyncCommandStatus.Rejected))
-            && IsOpen(isbn))
-        {
-            GetOrAdd(isbn).Problem = UnresolvedScanProblem.ResolveFailed;
-        }
-
-        NotifyChanged();
+        await SendAsync(isbn, commands, UnresolvedScanProblem.ResolveFailed);
     }
 
     /// <summary>
-    /// Waits until a scan that is being sent is answered
-    /// </summary>
-    /// <param name="isbn">ISBN</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    public Task WaitUntilSentAsync(string isbn)
-    {
-        return Find(isbn)?.Sending ?? Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Creates the commands that resolve all open scans of an ISBN, including one that is not stored because the server did not answer
-    /// </summary>
-    /// <param name="isbn">ISBN</param>
-    /// <param name="volumeId">Identifier of the volume that gets or has the ISBN</param>
-    /// <returns>The commands in the order in which they are executed</returns>
-    public IReadOnlyList<SyncCommand> CreateResolveCommands(string isbn, Guid volumeId)
-    {
-        var commands = new List<SyncCommand>();
-
-        if (Find(isbn) is { Command: { } command, IsRejected: false })
-        {
-            commands.Add(command);
-            commands.Add(CreateResolveCommand(command.EntityId, 1, volumeId));
-        }
-
-        commands.AddRange(GetStoredScans(isbn).Select(scan => CreateResolveCommand(scan.Id, scan.Version, volumeId)));
-
-        return commands;
-    }
-
-    /// <summary>
-    /// Registers a new assignment as running
+    /// Registers a new assignment, which the user has just confirmed
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <param name="volumeId">Identifier of the changed or created volume</param>
     /// <param name="isCoverExpected">Whether the volume should get the cover found by the lookup</param>
-    /// <returns>The assignment, or <see langword="null"/> if another one is running or unanswered</returns>
+    /// <returns>The assignment, or <see langword="null"/> if another one is not answered yet</returns>
     public UnresolvedScanAssignment? BeginAssignment(string isbn, Guid volumeId, bool isCoverExpected)
     {
+        var now = _timeProvider.GetUtcNow();
+        var scannedAt = UnresolvedScanOverview.Find(_store, this, isbn)?.ScannedAt ?? now;
         var entry = GetOrAdd(isbn);
 
         if (entry.Assignment != null)
@@ -322,7 +240,8 @@ public sealed class UnresolvedScanQueue
                            {
                                VolumeId = volumeId,
                                IsCoverExpected = isCoverExpected,
-                               ScannedAt = UnresolvedScanOverview.Find(_store, this, isbn)?.ScannedAt ?? _timeProvider.GetUtcNow()
+                               ScannedAt = scannedAt,
+                               ConfirmedAt = now
                            };
 
         NotifyChanged();
@@ -331,117 +250,46 @@ public sealed class UnresolvedScanQueue
     }
 
     /// <summary>
-    /// Registers an unanswered assignment as running again
+    /// Takes over that an assignment could not be sent yet. The outbox sends it again, and it stays registered until it is answered.
     /// </summary>
-    /// <param name="isbn">ISBN</param>
-    /// <returns>The assignment, or <see langword="null"/> if none is unanswered</returns>
-    public UnresolvedScanAssignment? RepeatAssignment(string isbn)
+    /// <param name="assignment">Assignment</param>
+    public void MarkAssignmentWaiting(UnresolvedScanAssignment assignment)
     {
-        if (Find(isbn)?.Assignment is not { IsRunning: false } assignment)
-        {
-            return null;
-        }
-
-        assignment.IsRunning = true;
+        assignment.IsWaiting = true;
 
         NotifyChanged();
-
-        return assignment;
     }
 
     /// <summary>
-    /// Takes over the answer to an assignment
+    /// Takes over the answer to an assignment, of which only the reason of a rejection is kept
     /// </summary>
     /// <param name="isbn">ISBN</param>
-    /// <param name="results">Results of its commands, or <see langword="null"/> if the server did not answer</param>
-    /// <param name="isAssigned">Whether the volume has the ISBN</param>
-    /// <remarks>
-    /// An unanswered assignment is kept with its commands. Of a rejected one, only the reason is kept.
-    /// </remarks>
-    public void EndAssignment(string isbn, IReadOnlyList<SyncCommandResult>? results, bool isAssigned)
+    /// <param name="result">Result of the command that gives the ISBN to the volume</param>
+    public void EndAssignment(string isbn, SyncCommandResult result)
     {
-        if (Find(isbn) is not { Assignment: { } assignment } entry)
+        if (Find(isbn) is not { Assignment: not null } entry)
         {
             return;
         }
 
-        assignment.IsRunning = false;
+        entry.Assignment = null;
 
-        if (isAssigned || results != null)
+        if (result.Status == SyncCommandStatus.Rejected)
         {
-            entry.Assignment = null;
-        }
-
-        if (isAssigned == false && results != null)
-        {
-            entry.Problem = results[0].Error == SyncCommandError.DuplicateIsbn
+            entry.Problem = result.Error == SyncCommandError.DuplicateIsbn
                                 ? UnresolvedScanProblem.DuplicateIsbn
                                 : UnresolvedScanProblem.AssignmentRejected;
-        }
-
-        ApplyResult(entry, assignment.Commands, results);
-
-        if (isAssigned)
-        {
-            DropRejectedCommand(entry);
         }
 
         NotifyChanged();
     }
 
     /// <summary>
-    /// Creates the command that stores a scan
-    /// </summary>
-    /// <param name="isbn">ISBN</param>
-    /// <param name="scannedAt">Point in time of the scan</param>
-    /// <returns>The command</returns>
-    private static CreateUnresolvedScanCommand CreateCommand(string isbn, DateTimeOffset scannedAt)
-    {
-        return new CreateUnresolvedScanCommand
-               {
-                   EntityId = Guid.CreateVersion7(),
-                   BaseVersion = 0,
-                   Isbn = isbn,
-                   ScannedAt = scannedAt
-               };
-    }
-
-    /// <summary>
-    /// Creates the command that resolves a scan
-    /// </summary>
-    /// <param name="scanId">Identifier of the scan</param>
-    /// <param name="version">Version of the scan</param>
-    /// <param name="volumeId">Identifier of the volume</param>
-    /// <returns>The command</returns>
-    private static ResolveUnresolvedScanCommand CreateResolveCommand(Guid scanId, long version, Guid volumeId)
-    {
-        return new ResolveUnresolvedScanCommand
-               {
-                   EntityId = scanId,
-                   BaseVersion = version,
-                   VolumeId = volumeId
-               };
-    }
-
-    /// <summary>
-    /// Gives up the command of a scan the server rejected, because the ISBN has a volume now
-    /// </summary>
-    /// <param name="entry">Entry</param>
-    private static void DropRejectedCommand(UnresolvedScanQueueEntry entry)
-    {
-        if (entry.IsRejected)
-        {
-            entry.Command = null;
-            entry.IsRejected = false;
-        }
-    }
-
-    /// <summary>
-    /// Gets the open scans of an ISBN as the collection shows them, including one that is being sent
+    /// Gets the open scans of an ISBN as the collection shows them, including one that is not sent yet
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <returns>The scans</returns>
-    private List<UnresolvedScanDto> GetStoredScans(string isbn)
+    private List<UnresolvedScanDto> GetOpenScans(string isbn)
     {
         return _store.GetUnresolvedScans()
                      .Where(scan => scan.Isbn == isbn)
@@ -453,11 +301,11 @@ public sealed class UnresolvedScanQueue
     /// </summary>
     /// <param name="isbn">ISBN</param>
     /// <returns>The entry</returns>
-    private UnresolvedScanQueueEntry GetOrAdd(string isbn)
+    private UnresolvedScanTrackerEntry GetOrAdd(string isbn)
     {
         if (_entries.TryGetValue(isbn, out var entry) == false)
         {
-            entry = new UnresolvedScanQueueEntry
+            entry = new UnresolvedScanTrackerEntry
                     {
                         Isbn = isbn
                     };
@@ -469,134 +317,66 @@ public sealed class UnresolvedScanQueue
     }
 
     /// <summary>
-    /// Sends the commands of scans in one request
+    /// Sends the command that stores a scan and keeps it if the server rejects it
     /// </summary>
-    /// <param name="entries">Entries with a command that is not being sent</param>
-    private void Send(IReadOnlyList<UnresolvedScanQueueEntry> entries)
-    {
-        foreach (var entry in entries)
-        {
-            entry.IsSending = true;
-        }
-
-        var sending = SendAsync(entries);
-
-        foreach (var entry in entries)
-        {
-            entry.Sending = sending;
-        }
-    }
-
-    /// <summary>
-    /// Sends the commands of scans in one request and takes over the answer
-    /// </summary>
-    /// <param name="entries">Entries with a command</param>
+    /// <param name="isbn">ISBN</param>
+    /// <param name="scannedAt">Point in time of the scan</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task SendAsync(IReadOnlyList<UnresolvedScanQueueEntry> entries)
+    private async Task SendScanAsync(string isbn, DateTimeOffset scannedAt)
     {
+        var command = new CreateUnresolvedScanCommand
+                      {
+                          EntityId = Guid.CreateVersion7(),
+                          BaseVersion = 0,
+                          Isbn = isbn,
+                          ScannedAt = scannedAt
+                      };
+        var sending = DispatchAsync([command]);
+
         NotifyChanged();
 
-        var commands = entries.Select(entry => entry.Command)
-                              .OfType<SyncCommand>()
-                              .ToList();
-        var results = await _dispatcher.DispatchAsync(commands);
-
-        foreach (var entry in entries)
+        if ((await sending)[0].Status == SyncCommandStatus.Rejected)
         {
-            entry.IsSending = false;
+            GetOrAdd(isbn).RejectedCommand = command;
 
-            ApplyResult(entry, commands, results);
+            NotifyChanged();
         }
-
-        NotifyChanged();
     }
 
     /// <summary>
-    /// Takes over the result of the command that stores a scan
+    /// Sends the commands that end scans and keeps the problem if the server rejects one of them and a scan is still open
     /// </summary>
-    /// <param name="entry">Entry</param>
-    /// <param name="commands">Commands of the request</param>
-    /// <param name="results">Results in the order of the commands, or <see langword="null"/> if the server did not answer</param>
-    private void ApplyResult(UnresolvedScanQueueEntry entry, IReadOnlyList<SyncCommand> commands, IReadOnlyList<SyncCommandResult>? results)
+    /// <param name="isbn">ISBN</param>
+    /// <param name="commands">Commands</param>
+    /// <param name="problem">Problem to keep</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task SendAsync(string isbn, IReadOnlyList<SyncCommand> commands, UnresolvedScanProblem problem)
     {
-        if (entry.Command is not { } command)
+        if (commands.Count == 0)
         {
             return;
         }
 
-        if (results == null)
+        var results = await DispatchAsync(commands);
+
+        if (results.Any(result => result.Status == SyncCommandStatus.Rejected) && IsOpen(isbn))
         {
-            // The answer can be lost although the command was stored, which the pull after it shows.
-            if (IsStored(command))
-            {
-                entry.Command = null;
-            }
-        }
-        else if (commands.Contains(command))
-        {
-            var result = results.First(result => result.CommandId == command.CommandId);
-
-            if (result.Status == SyncCommandStatus.Rejected)
-            {
-                entry.IsRejected = true;
-            }
-            else
-            {
-                entry.Command = null;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Checks whether the collection shows the scan of a command
-    /// </summary>
-    /// <param name="command">Command that is not being sent</param>
-    /// <returns><see langword="true"/> if the scan is stored</returns>
-    private bool IsStored(CreateUnresolvedScanCommand command)
-    {
-        return _store.GetUnresolvedScans().Any(scan => scan.Id == command.EntityId);
-    }
-
-    /// <summary>
-    /// Gives up the commands of unanswered scans a later pull shows as stored
-    /// </summary>
-    private void DropStoredCommands()
-    {
-        var stored = _entries.Values
-                             .Where(entry => entry.IsWaiting && entry.Command is { } command && IsStored(command))
-                             .ToList();
-
-        if (stored.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var entry in stored)
-        {
-            entry.Command = null;
+            GetOrAdd(isbn).Problem = problem;
         }
 
         NotifyChanged();
     }
 
     /// <summary>
-    /// Sends all waiting scans when the connection has returned
+    /// Dispatches commands and waits for the answer, however long it takes
     /// </summary>
-    private void SendWaiting()
+    /// <param name="commands">Commands</param>
+    /// <returns>Results in the order of the commands</returns>
+    private async Task<IReadOnlyList<SyncCommandResult>> DispatchAsync(IReadOnlyList<SyncCommand> commands)
     {
-        if (_connectivity.IsOnline == false)
-        {
-            return;
-        }
+        var submission = await _dispatcher.DispatchAsync(commands, null, _ => AreScansShown);
 
-        var waiting = _entries.Values
-                              .Where(entry => entry.IsWaiting)
-                              .ToList();
-
-        if (waiting.Count > 0)
-        {
-            Send(waiting);
-        }
+        return submission.Results ?? await submission.Completion;
     }
 
     /// <summary>
@@ -605,7 +385,7 @@ public sealed class UnresolvedScanQueue
     private void NotifyChanged()
     {
         var empty = _entries.Values
-                            .Where(entry => entry.Command == null && entry.Assignment == null && entry.Problem == UnresolvedScanProblem.None)
+                            .Where(entry => entry is { RejectedCommand: null, Assignment: null, Problem: UnresolvedScanProblem.None })
                             .Select(entry => entry.Isbn)
                             .ToList();
 

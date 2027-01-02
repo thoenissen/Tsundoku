@@ -5,7 +5,7 @@
 <section class="card isbn-assignment">
     <h2 @ref="_heading" tabindex="-1">@L["IsbnAssignment.Title"]</h2>
 
-    @* While the assignment is running or unanswered, the result above shows its state. *@
+    @* While the assignment is not answered, the result above shows its state. *@
     @if (View == IsbnAssignmentView.Assigned && Owner is { } owner)
     {
         <VolumeEntry Volume="owner" Href="@($"volumes/{owner.Id}")">

@@ -20,9 +20,7 @@ public static class UnresolvedScanText
     /// <returns>The text</returns>
     public static string GetState(UnresolvedScanState state, IStringLocalizer<SharedResources> localizer)
     {
-        return state == UnresolvedScanState.Unconfirmed
-                   ? localizer["SeriesDetail.Unconfirmed"]
-                   : localizer[$"Scan.{state}"];
+        return localizer[$"Scan.{state}"];
     }
 
     /// <summary>
